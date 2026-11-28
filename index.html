@@ -207,7 +207,8 @@
             gap: 6px;
         }
         .slider-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); }
-        .slider-val   { font-size: 0.82rem; font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--thumb-color, var(--ink-soft)); }
+        .slider-val   { font-size: 0.82rem; font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--thumb-color, var(--ink-soft)); white-space: nowrap; }
+        .slider-header { flex-wrap: nowrap; }
 
         .knob-btn-row {
             display: flex;
@@ -460,6 +461,11 @@
             gap: 8px;
         }
         .preset-btn:active { background: rgba(255,255,255,0.14); }
+        .preset-btn.preset-active {
+            background: var(--brand);
+            border-color: var(--brand);
+            color: #fff;
+        }
         .preset-del {
             opacity: 0.85; font-size: 0.85em;
             padding: 4px;
@@ -968,8 +974,18 @@ function loadState() {
     });
 }
 
+let _applyingPreset = false;
+let activePresetName = null;
+function highlightActivePreset() {
+    document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('preset-active'));
+    if (!activePresetName) return;
+    document.querySelectorAll('.preset-btn').forEach(b => {
+        if (b.dataset.presetName === activePresetName) b.classList.add('preset-active');
+    });
+}
 function saveState() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (!_applyingPreset && activePresetName) { activePresetName = null; highlightActivePreset(); }
 }
 
 const BUILTIN_PRESETS = [
@@ -991,7 +1007,10 @@ function loadUserPresets() {
 }
 function saveUserPresets(list) { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(list)); }
 
-function applyPreset(ps) {
+let activePresetName = null;
+
+function applyPreset(ps, name) {
+    _applyingPreset = true;
     Object.assign(state, ps);
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
     state.sweepHi = Math.max(state.sweepLo + 10, Math.min(1200, state.sweepHi || 900));
@@ -999,6 +1018,9 @@ function applyPreset(ps) {
     saveState();
     syncAllUI();
     if (audioInit) { updateModBuffer(); updatePanBuffer(); updateAudioParams(); }
+    _applyingPreset = false;
+    activePresetName = name || null;
+    highlightActivePreset();
 }
 
 // --- AUDIO ---
@@ -2134,7 +2156,8 @@ function renderPresets() {
     bi.innerHTML = '';
     BUILTIN_PRESETS.forEach(p => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'preset-btn'; b.textContent = p.name;
-        b.addEventListener('click', () => applyPreset(p.state));
+        b.dataset.presetName = p.name;
+        b.addEventListener('click', () => applyPreset(p.state, p.name));
         bi.appendChild(b);
     });
     renderUserPresets();
@@ -2145,6 +2168,7 @@ function renderUserPresets() {
     row.innerHTML = '';
     loadUserPresets().forEach((p, i) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'preset-btn preset-user';
+        b.dataset.presetName = p.name;
         b.appendChild(document.createTextNode(p.name + ' '));
         const x = document.createElement('span');
         x.className = 'preset-del';
@@ -2157,7 +2181,7 @@ function renderUserPresets() {
             if (e.target.dataset.idx !== undefined) {
                 const list = loadUserPresets(); list.splice(+e.target.dataset.idx, 1);
                 saveUserPresets(list); renderUserPresets();
-            } else { applyPreset(p.state); }
+            } else { applyPreset(p.state, p.name); }
         });
         row.appendChild(b);
     });
