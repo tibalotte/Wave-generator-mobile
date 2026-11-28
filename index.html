@@ -944,7 +944,7 @@ function applyPreset(ps) {
 let ctx = null, audioInit = false;
 let merger, masterG, analyserL, analyserR;
 let carrierOsc, carrierMix1;
-let balL, balR, amGainL, amGainR, depthGainL, depthGainR;
+let balL, balR, amGain, depthGain;
 let modOsc, sweepShaper, sweepLFOGain;
 let panOsc, panShaperL, panShaperR;
 
@@ -972,10 +972,11 @@ function initAudio() {
     carrierMix1.gain.value = 1;
     carrierOsc.connect(carrierMix1);
 
-    amGainL = ctx.createGain(); amGainR = ctx.createGain();
+    amGain = ctx.createGain();
     balL = ctx.createGain(); balR = ctx.createGain();
-    carrierMix1.connect(amGainL); amGainL.connect(balL); balL.connect(merger, 0, 0);
-    carrierMix1.connect(amGainR); amGainR.connect(balR); balR.connect(merger, 0, 1);
+    carrierMix1.connect(amGain);
+    amGain.connect(balL); balL.connect(merger, 0, 0);
+    amGain.connect(balR); balR.connect(merger, 0, 1);
 
     // Auto-pan : la Balance fixe la position centrale du panoramique et le
     // LFO (buffer warpPhase) fait osciller cette position autour du centre.
@@ -988,8 +989,8 @@ function initAudio() {
     panShaperR = ctx.createWaveShaper(); panShaperR.curve = panCurve('R', state.balance/100, 0);
     panShaperL.connect(balL.gain); panShaperR.connect(balR.gain);
 
-    depthGainL = ctx.createGain(); depthGainR = ctx.createGain();
-    depthGainL.connect(amGainL.gain); depthGainR.connect(amGainR.gain);
+    depthGain = ctx.createGain();
+    depthGain.connect(amGain.gain);
 
     sweepShaper = ctx.createWaveShaper();
     sweepLFOGain = ctx.createGain();
@@ -1022,7 +1023,7 @@ function updateModBuffer() {
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
     newOsc.playbackRate.value = state.hold ? 0 : state.rythm;
-    newOsc.connect(sweepShaper); newOsc.connect(depthGainL); newOsc.connect(depthGainR);
+    newOsc.connect(sweepShaper); newOsc.connect(depthGain);
 
     const now = ctx.currentTime;
     newOsc.start(now, (currentPhaseIntegrator % 1.0) * buf.duration);
@@ -1094,10 +1095,8 @@ function updateAudioParams() {
 
     const depth = state.depth / 100;
     const amBase = 1.0 - depth/2;
-    amGainL.gain.setTargetAtTime(amBase, now, 0.05);
-    amGainR.gain.setTargetAtTime(amBase, now, 0.05);
-    depthGainL.gain.setTargetAtTime(depth/2, now, 0.05);
-    depthGainR.gain.setTargetAtTime(depth/2, now, 0.05);
+    amGain.gain.setTargetAtTime(amBase, now, 0.05);
+    depthGain.gain.setTargetAtTime(depth/2, now, 0.05);
 
     // Balance = centre du panoramique ; l'auto-pan (largeur pd) fait osciller
     // la position autour de ce centre. Les WaveShapers appliquent la loi de
