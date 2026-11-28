@@ -3,28 +3,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0e3a48">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     <title>Wave Generator</title>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
 
         :root {
             /* Marque */
-            --brand:        #0e5366;   /* teal app */
-            --brand-deep:   #0a3a48;   /* teal foncé (header / barres) */
-            --bg:           #07171d;   /* fond global */
-            --surface:      #fbfbfa;   /* cartes claires */
-            --surface-2:    rgba(255,255,255,0.07); /* panneaux translucides */
-            --line:         rgba(255,255,255,0.12);
-            /* Texte — contrastes WCAG AA vérifiés */
-            --on-brand:     #ffffff;        /* blanc sur teal = 5.8:1  AA */
-            --ink:          #16242b;        /* texte sur surface claire */
-            --ink-soft:     #4a5860;        /* valeurs / secondaire ≈ 5:1 */
-            --ink-mute:     #5e6c73;
-            /* Actions */
-            --go:           #1f9d57;   /* play actif */
-            --stop:         #c8372f;   /* stop */
-            --hold:         #b8860b;   /* hold actif */
-            --focus:        #ffd24a;   /* anneau de focus (haut contraste) */
+            --brand:        #0e5366;
+            --brand-deep:   #0a1e26;
+            --bg:           #07171d;
+            --surface:      #0f2630;
+            --surface-2:    rgba(255,255,255,0.05);
+            --line:         rgba(255,255,255,0.10);
+            --on-brand:     #ffffff;
+            --ink:          #d8e8ed;
+            --ink-soft:     #7ea0ab;
+            --ink-mute:     #4a6570;
+            --go:           #1f9d57;
+            --stop:         #c8372f;
+            --hold:         #b8860b;
+            --focus:        #ffd24a;
             --radius:       16px;
         }
 
@@ -107,7 +108,7 @@
             padding: 16px 14px;
             margin-bottom: 14px;
             color: var(--ink);
-            box-shadow: 0 6px 18px rgba(0,0,0,0.28);
+            border: 1px solid var(--line);
         }
         .panel {
             background: var(--surface-2);
@@ -121,7 +122,10 @@
             align-items: center;
             gap: 8px;
             font-weight: 700;
-            font-size: 1rem;
+            font-size: 0.72rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--ink-soft);
             margin-bottom: 12px;
         }
 
@@ -141,11 +145,11 @@
             margin-bottom: 18px;
         }
         .wave-btn {
-            min-height: 56px;            /* cible tactile généreuse */
-            border-radius: 12px;
-            border: 1.5px solid #5d717a; /* contour ≥3:1 sur carte claire (1.4.11) */
-            background: #e8eef0;
-            color: #12343d;
+            min-height: 48px;
+            border-radius: 10px;
+            border: 1.5px solid var(--line);
+            background: rgba(255,255,255,0.06);
+            color: var(--ink-soft);
             font-size: 0.78rem;
             font-weight: 700;
             display: flex;
@@ -185,21 +189,21 @@
             align-items: baseline;
             gap: 6px;
         }
-        .slider-label { font-size: 0.9rem; font-weight: 700; color: var(--ink); }
-        .slider-val   { font-size: 0.82rem; font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-soft); }
+        .slider-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); }
+        .slider-val   { font-size: 0.82rem; font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--thumb-color, var(--ink-soft)); }
 
         .knob-btn-row {
             display: flex;
             gap: 8px;
         }
         .knob-btn, .hs-btn {
-            background: #e8eef0;
-            border: 1.5px solid #5d717a;   /* contour ≥3:1 sur la carte claire (1.4.11) */
+            background: rgba(255,255,255,0.06);
+            border: 1.5px solid var(--line);
             border-radius: 10px;
             font-size: 1.5rem;
             font-weight: 700;
             line-height: 1;
-            color: #12343d;
+            color: var(--ink-soft);
             display: flex; align-items: center; justify-content: center;
             cursor: pointer;
             user-select: none;
@@ -210,7 +214,7 @@
             flex: 1;
             height: 44px;                  /* cible tactile 44px (2.5.5 AAA) */
         }
-        .knob-btn:active, .hs-btn:active { background: #c3d0d4; }
+        .knob-btn:active, .hs-btn:active { background: rgba(255,255,255,0.14); }
         button:disabled { cursor: default; }
 
         /* ---- Sliders verticaux (knobs) ---- */
@@ -228,7 +232,7 @@
             height: 10px; border-radius: 5px;
             background: linear-gradient(to right,
                 var(--thumb-color, #0f6b7a) var(--fill-pct, 0%),
-                #d4dadd var(--fill-pct, 0%));
+                #0f2630 var(--fill-pct, 0%));
         }
         .knob-slider::-webkit-slider-thumb {
             -webkit-appearance: none;
@@ -239,7 +243,7 @@
             border: 3px solid #fff;
             box-shadow: 0 1px 5px rgba(0,0,0,0.45);
         }
-        .knob-slider::-moz-range-track { height: 10px; border-radius: 5px; background: #d4dadd; }
+        .knob-slider::-moz-range-track { height: 10px; border-radius: 5px; background: #0f2630; }
         .knob-slider::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--thumb-color, #0f6b7a); }
         .knob-slider::-moz-range-thumb {
             width: 28px; height: 28px; border-radius: 50%;
@@ -253,12 +257,14 @@
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            font-size: 0.9rem;
+            font-size: 0.72rem;
             font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
             margin-bottom: 8px;
-            color: var(--ink);
+            color: var(--ink-soft);
         }
-        .hs-val { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink-soft); font-size: 0.82rem; font-weight: 600; }
+        .hs-val { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-soft); font-size: 0.82rem; font-weight: 600; }
         .horiz-slider-wrap {
             display: flex;
             align-items: center;
@@ -273,7 +279,7 @@
             height: 10px; border-radius: 5px;
             background: linear-gradient(to right,
                 #0f6b7a var(--hs-fill, 50%),
-                #d4dadd var(--hs-fill, 50%));
+                #0f2630 var(--hs-fill, 50%));
         }
         .hs-range::-webkit-slider-thumb {
             -webkit-appearance: none;
@@ -284,7 +290,7 @@
             border: 3px solid #fff;
             box-shadow: 0 1px 5px rgba(0,0,0,0.4);
         }
-        .hs-range::-moz-range-track { height: 10px; border-radius: 5px; background: #d4dadd; }
+        .hs-range::-moz-range-track { height: 10px; border-radius: 5px; background: #0f2630; }
         .hs-range::-moz-range-progress { height: 10px; border-radius: 5px; background: #0f6b7a; }
         .hs-range::-moz-range-thumb {
             width: 28px; height: 28px; border-radius: 50%;
@@ -304,9 +310,9 @@
         .seg-btn {
             min-height: 42px;
             border-radius: 10px;
-            border: 1.5px solid #5d717a;
-            background: #e8eef0;
-            color: #12343d;
+            border: 1.5px solid var(--line);
+            background: rgba(255,255,255,0.06);
+            color: var(--ink-soft);
             font-size: 0.92rem;
             font-weight: 700;
             cursor: pointer;
@@ -362,7 +368,7 @@
 
         .sweep-label {
             text-align: center;
-            font-family: ui-monospace, "SF Mono", Menlo, monospace;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
             font-size: 0.95rem;
             font-weight: 600;
             margin: 12px 0 4px;
@@ -370,16 +376,16 @@
         .dual-slider-wrap {
             position: relative;
             height: 48px;
-            background: #e8eef0;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--line);
             border-radius: 24px;
             margin: 10px 0;
             touch-action: none;
-            box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
         }
         .ds-track {
             position: absolute;
             top: 21px; left: 12px; right: 12px;
-            height: 6px; background: #cfd6d9; border-radius: 3px;
+            height: 6px; background: #0a1e26; border-radius: 3px;
         }
         .ds-fill {
             position: absolute;
@@ -423,10 +429,10 @@
         .preset-btn {
             min-height: 44px;
             padding: 8px 16px;
-            background: #e8eef0;
-            border: 1.5px solid #5d717a;  /* contour visible 1.4.11 */
+            background: rgba(255,255,255,0.06);
+            border: 1.5px solid var(--line);
             border-radius: 12px;
-            color: #12343d;
+            color: var(--ink);
             font-size: 0.95rem;
             font-weight: 600;
             cursor: pointer;
@@ -435,7 +441,7 @@
             align-items: center;
             gap: 8px;
         }
-        .preset-btn:active { background: #c3d0d4; }
+        .preset-btn:active { background: rgba(255,255,255,0.14); }
         .preset-del {
             opacity: 0.85; font-size: 0.85em;
             padding: 4px;
@@ -450,13 +456,13 @@
             min-height: 44px;
             padding: 8px 14px;
             border-radius: 12px;
-            border: 1.5px solid rgba(255,255,255,0.5);
-            background: rgba(255,255,255,0.95);
+            border: 1.5px solid var(--line);
+            background: rgba(255,255,255,0.08);
             color: var(--ink);
-            font-size: 16px;            /* ≥16px : évite le zoom auto iOS */
+            font-size: 16px;
             outline: none;
         }
-        .preset-name-input::placeholder { color: #67757c; }
+        .preset-name-input::placeholder { color: var(--ink-mute); }
         .btn-save-preset {
             min-height: 44px;
             padding: 8px 18px;
@@ -481,9 +487,9 @@
             min-height: 44px;
             padding: 8px 12px;
             border-radius: 12px;
-            border: 1.5px solid rgba(255,255,255,0.5);
+            border: 1.5px solid var(--line);
             font-size: 16px;
-            background: rgba(255,255,255,0.95);
+            background: rgba(255,255,255,0.08);
             color: var(--ink);
         }
         .ios-msg { margin-top: 8px; font-size: 0.9rem; color: var(--on-brand); display: none; }
@@ -1391,6 +1397,7 @@ function renderKnobs() {
         const cur = (state[k.id] !== undefined) ? state[k.id] : k.min;
         input.value = cur;
         input.style.setProperty('--thumb-color', k.color);
+        wrap.style.setProperty('--thumb-color', k.color);
 
         const setTrack = (v) => {
             const pct = Math.max(0, Math.min(100, ((v - k.min) / (k.max - k.min)) * 100));
