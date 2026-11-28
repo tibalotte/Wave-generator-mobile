@@ -1574,13 +1574,13 @@ function initCurvePresets() {
 }
 
 const knobsDef = [
-    { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => v+' Hz',               group:'main' },
-    { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',    group:'main' },
-    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(2)+' Hz', group:'env'  },
-    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',    group:'env'  },
-    { id:'attack',  label:'Montée',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => Math.round(v)+' %',    group:'env'  },
-    { id:'detente', label:'Descente',  min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => Math.round(v)+' %',    group:'env'  },
-    { id:'ratio',   label:'Actif',     min:5,   max:95,   step:1,    color:'#a04335', fmt: v => Math.round(v)+' %',    group:'env'  }
+    { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => Math.round(v)+' Hz',          group:'main' },
+    { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',           group:'main' },
+    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'env'  },
+    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'env'  },
+    { id:'attack',  label:'Montée',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => Math.round(v)+' %',           group:'env'  },
+    { id:'detente', label:'Descente',  min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => Math.round(v)+' %',           group:'env'  },
+    { id:'ratio',   label:'Actif',     min:5,   max:95,   step:1,    color:'#a04335', fmt: v => Math.round(v)+' %',           group:'env'  }
 ];
 const knobRefs = {};
 
@@ -2040,7 +2040,7 @@ function updatePanUI() {
 
     document.getElementById('panRateVal').textContent = synced
         ? '⟲ ' + state.panSync.replace('half','÷2').replace('x1','×1').replace('x2','×2')
-        : (+state.panRate).toFixed(2) + ' Hz';
+        : (+state.panRate).toFixed(1) + ' Hz';
     document.getElementById('panDepthVal').textContent = state.panDepth === 0 ? 'Centre' : state.panDepth + ' %';
     document.getElementById('panRatioVal').textContent = effRatio + '/' + (100 - effRatio) + (state.panLinkRatio ? ' 🔗' : '');
     let pv = state.panPhase + '°';
