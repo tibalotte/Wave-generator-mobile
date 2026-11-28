@@ -1198,6 +1198,83 @@ function drawEnvPreview() {
     ctx2.setLineDash([3, 4]);
     ctx2.beginPath(); ctx2.moveTo(activeW, 4); ctx2.lineTo(activeW, H - 4); ctx2.stroke();
     ctx2.setLineDash([]);
+
+    // Zone labels with curve value
+    ctx2.font = '10px ui-monospace, monospace';
+    ctx2.fillStyle = 'rgba(255,255,255,0.35)';
+    const riseEnd = attack * activeW;
+    const cAv = state.attackCurve ?? 0;
+    const cDv = state.detenteCurve ?? 0;
+    const cALabel = cAv > 0 ? `▲${cAv}` : cAv < 0 ? `▼${-cAv}` : '↕';
+    const cDLabel = cDv > 0 ? `▲${cDv}` : cDv < 0 ? `▼${-cDv}` : '↕';
+    ctx2.textAlign = 'center';
+    ctx2.fillText(cALabel, riseEnd / 2, H - 4);
+    ctx2.fillText(cDLabel, riseEnd + (activeW - riseEnd) / 2, H - 4);
+}
+
+function initEnvCanvasInteraction() {
+    const canvas = document.getElementById('envPreviewCanvas');
+    if (!canvas) return;
+    // Draw zone hints on the canvas labels
+    canvas.title = 'Glisser ↕ sur la montée ou la descente pour courber';
+    canvas.style.cursor = 'ns-resize';
+
+    let dragZone = null; // 'attack' | 'detente'
+    let dragStartY = 0, dragStartVal = 0;
+
+    function zoneAtX(x) {
+        // First cycle occupies W/2 pixels; active window = ratio/100 of that
+        const W = canvas.getBoundingClientRect().width;
+        const cycleW = W / 2;
+        const ratio  = (state.ratio ?? 50) / 100;
+        const attack = (state.attack ?? 50) / 100;
+        const activeW = ratio * cycleW;
+        const riseEnd = attack * activeW;
+        if (x < riseEnd) return 'attack';
+        if (x < activeW) return 'detente';
+        return null;
+    }
+
+    function applyDrag(dy) {
+        if (!dragZone) return;
+        const delta = -dy * 0.8; // px → curve units, inverted (up = more convex)
+        const key = dragZone === 'attack' ? 'attackCurve' : 'detenteCurve';
+        const nv = Math.max(-100, Math.min(100, Math.round((dragStartVal + delta) / 5) * 5));
+        if (nv === state[key]) return;
+        state[key] = nv;
+        updateModBuffer(); drawEnvPreview();
+        if (audioInit) updateAudioParams();
+        saveState();
+    }
+
+    canvas.addEventListener('pointerdown', e => {
+        const rect = canvas.getBoundingClientRect();
+        dragZone = zoneAtX(e.clientX - rect.left);
+        if (!dragZone) return;
+        dragStartY = e.clientY;
+        dragStartVal = state[dragZone === 'attack' ? 'attackCurve' : 'detenteCurve'] ?? 0;
+        canvas.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+    canvas.addEventListener('pointermove', e => {
+        if (!dragZone) return;
+        applyDrag(e.clientY - dragStartY);
+    });
+    canvas.addEventListener('pointerup',   () => { dragZone = null; });
+    canvas.addEventListener('pointercancel', () => { dragZone = null; });
+
+    // Double-tap to reset both curves to 0
+    let lastTap = 0;
+    canvas.addEventListener('pointerdown', e => {
+        const now = Date.now();
+        if (now - lastTap < 300) {
+            state.attackCurve = 0; state.detenteCurve = 0;
+            updateModBuffer(); drawEnvPreview();
+            if (audioInit) updateAudioParams();
+            saveState();
+        }
+        lastTap = now;
+    });
 }
 
 // --- SMOOTH INTERPOLATION ---
@@ -1642,9 +1719,7 @@ function syncKnob(id, overrideVal) {
 
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
-    { id:'balance',      label:'Balance',            min:-100, max:100,  step:1,  container:'balanceWrap'    },
-    { id:'attackCurve',  label:'Forme ↑',            min:-100, max:100,  step:5,  container:'envSlidersWrap' },
-    { id:'detenteCurve', label:'Forme ↓',            min:-100, max:100,  step:5,  container:'envSlidersWrap' }
+    { id:'balance', label:'Balance', min:-100, max:100, step:1, container:'balanceWrap' }
 ];
 const hsRefs = {};
 
@@ -2280,6 +2355,7 @@ window.addEventListener('load', () => {
     renderKnobs();
     renderSliders();
     drawEnvPreview();
+    initEnvCanvasInteraction();
     bindSweep();
     bindAutoPan();
     renderPresets();
