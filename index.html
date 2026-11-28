@@ -550,7 +550,11 @@
             font-size: 16px;
             background: rgba(255,255,255,0.08);
             color: var(--ink);
+            color-scheme: dark; /* liste déroulante sombre (Windows/Chrome) */
         }
+        /* Options : fond opaque sombre, sinon texte clair sur fond blanc */
+        select option { background: var(--surface); color: var(--ink); }
+        select option:checked { background: var(--brand); color: var(--on-brand); }
 
         .btn-main {
             width: 60px;
@@ -1651,11 +1655,22 @@ function randomize() {
 // courbes des WaveShapers à chaque image (copie + verrou côté audio) et
 // empiler ~60 événements/s sur chaque AudioParam faisait craquer le son sur
 // les petits téléphones.
+//
+// v1.20 : plus de setTargetAtTime. Sur le téléphone AHLO, ces courbes
+// relancées ~60 fois/s depuis l'instant « présent » faisaient glisser la
+// porteuse vers le grave pendant ~15 ms puis remonter d'un coup (clic),
+// plusieurs fois par seconde, avec la Variation de fréquence. Chrome y rend
+// l'audio par blocs de 1024 échantillons (21 ms) : le « présent » vu par la
+// page est souvent déjà joué. On enchaîne donc des rampes linéaires qui se
+// terminent un peu dans le futur : chaque rampe part de la fin de la
+// précédente, la valeur reste continue quel que soit le retard.
 const _ap = {};
+function audioLead() { return Math.max(0.03, 2 * (ctx.baseLatency || 0)); }
 function setParam(key, param, value, now) {
     if (_ap[key] === value) return;
+    if (!(key in _ap)) { param.cancelScheduledValues(0); param.setValueAtTime(param.value, now); }
     _ap[key] = value;
-    param.setTargetAtTime(value, now, 0.05);
+    param.linearRampToValueAtTime(value, now + audioLead());
 }
 function updateAudioParams() {
     if (!ctx) return;
@@ -2805,7 +2820,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.19';
+const APP_VERSION = '1.20';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
