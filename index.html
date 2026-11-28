@@ -558,6 +558,16 @@
             * { transition: none !important; }
         }
 
+        /* ---- Variation automatique ---- */
+        .var-targets { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+        .var-target-row { display: flex; flex-direction: column; gap: 6px; }
+        .var-target-label { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; cursor: pointer; min-height: 44px; }
+        .var-depth-wrap { display: flex; align-items: center; gap: 8px; padding-left: 4px; }
+        .var-depth-wrap .hs-range { flex: 1; }
+        .var-depth-wrap .hs-val { font-size: 0.78rem; color: var(--ink-soft); min-width: 40px; text-align: right; }
+        @keyframes varPulse { from { opacity: 1; } to { opacity: 0.6; } }
+        .var-pulse-active { animation: varPulse 1.2s ease-in-out infinite alternate; }
+
         /* ---- Éditeur de courbe LFO ---- */
         .curve-canvas {
             width: 100%; height: 160px; display: block;
@@ -597,9 +607,30 @@
     </header>
 
     <main class="scroller">
-        <section class="card" aria-label="Réglages principaux">
+        <section class="card" aria-label="Porteuse">
+            <div class="section-title">🎵 Porteuse</div>
             <div class="wave-select" id="waveSelect" role="group" aria-label="Forme d'onde"></div>
-            <div class="sliders-grid" id="knobsGrid"></div>
+            <div class="sliders-grid" id="knobsGridMain"></div>
+        </section>
+
+        <section class="card acc collapsed" data-acc="env">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
+            <div class="acc-body">
+                <div class="sliders-grid" id="knobsGridEnv"></div>
+                <div id="envSlidersWrap"></div>
+                <div class="curve-presets" id="curvePresets">
+                    <button class="curve-preset-btn" data-preset="douce">Douce</button>
+                    <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
+                    <button class="curve-preset-btn" data-preset="vague">Vague</button>
+                    <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
+                </div>
+                <canvas id="curveCanvas" class="curve-canvas"></canvas>
+                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter</div>
+                <label class="curve-enable-row">
+                    <input type="checkbox" class="toggle-ios" id="curveEnabled" aria-label="Activer la courbe personnalisée">
+                    <span>Activer la courbe personnalisée</span>
+                </label>
+            </div>
         </section>
 
         <section class="card acc collapsed" data-acc="sweep">
@@ -628,17 +659,67 @@
             </div>
         </section>
 
-        <section class="card acc collapsed" data-acc="detune" aria-label="Réglages stéréo">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎚 Stéréo</div>
-            <div id="slidersWrap" class="acc-body"></div>
+
+        <section class="card acc collapsed" data-acc="var">
+            <div class="sweep-header acc-toggle">
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> ✦ Variation</span>
+                <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
+            </div>
+            <div id="varBody" class="acc-body">
+                <div class="hs-row">
+                    <div class="hs-label-row">
+                        <label for="varSpeedRange">Période</label>
+                        <span class="hs-val" id="varSpeedVal">40 s</span>
+                    </div>
+                    <div class="horiz-slider-wrap">
+                        <button type="button" class="hs-btn" id="varSpeedMinus" aria-label="Période plus longue">−</button>
+                        <input type="range" class="hs-range" id="varSpeedRange" min="0.005" max="0.2" step="0.005">
+                        <button type="button" class="hs-btn" id="varSpeedPlus" aria-label="Période plus courte">+</button>
+                    </div>
+                </div>
+                <div class="var-targets">
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varRythmOn" aria-label="Varier le rythme">
+                            <span>Rythme</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varRythmDepth" min="5" max="80" step="5">
+                            <span class="hs-val" id="varRythmDepthVal">±40%</span>
+                        </div>
+                    </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varDepthOn" aria-label="Varier la profondeur">
+                            <span>Profondeur</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varDepthDepth" min="5" max="80" step="5">
+                            <span class="hs-val" id="varDepthDepthVal">±40%</span>
+                        </div>
+                    </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varFreqOn" aria-label="Varier la fréquence">
+                            <span>Fréquence</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varFreqDepth" min="5" max="50" step="5">
+                            <span class="hs-val" id="varFreqDepthVal">±20%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </section>
 
         <section class="card acc collapsed" id="autoPanPanel" data-acc="pan">
             <div class="sweep-header acc-toggle">
-                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🔄 Auto-Pan / Orbit</span>
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🎚 Stéréo</span>
                 <input type="checkbox" class="toggle-ios" id="panToggle" aria-label="Activer l'auto-pan stéréo">
             </div>
             <div id="panBody" class="acc-body">
+                <div id="balanceWrap"></div>
+                <div class="hs-label-row" style="margin-top:14px; padding-bottom:4px; border-top:1px solid var(--line); padding-top:12px"><label>Auto-Pan</label></div>
                 <div class="hs-label-row"><label>Sync rythme</label></div>
                 <div class="seg-row" id="panSyncSeg" role="group" aria-label="Synchronisation du pan sur le rythme">
                     <button type="button" class="seg-btn" data-sync="free" aria-label="Pan libre">Libre</button>
@@ -697,23 +778,6 @@
             </div>
         </section>
 
-        <section class="card acc collapsed" data-acc="curve">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Courbe LFO</div>
-            <div class="acc-body">
-                <div class="curve-presets" id="curvePresets">
-                    <button class="curve-preset-btn" data-preset="douce">Douce</button>
-                    <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
-                    <button class="curve-preset-btn" data-preset="vague">Vague</button>
-                    <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
-                </div>
-                <canvas id="curveCanvas" class="curve-canvas"></canvas>
-                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter</div>
-                <label class="curve-enable-row">
-                    <input type="checkbox" class="toggle-ios" id="curveEnabled" aria-label="Activer la courbe personnalisée">
-                    <span>Activer la courbe personnalisée</span>
-                </label>
-            </div>
-        </section>
 
         <section class="card acc collapsed" data-acc="presets">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Préréglages</div>
@@ -809,6 +873,10 @@ const defaultState = {
     curveEnabled: false,
     sweepActive: false, sweepLo: 500, sweepHi: 900, invertSweep: false, doubleSweep: false,
     balance: 0,
+    varActive: false, varSpeed: 0.025,
+    varRythmOn: false, varRythmDepth: 40,
+    varDepthOn: false, varDepthDepth: 40,
+    varFreqOn: false,  varFreqDepth: 20,
     panActive: false, panRate: 0.3, panDepth: 70, panRatio: 50,
     panSync: 'free', panPhase: 0, panLinkRatio: false
 };
@@ -828,6 +896,10 @@ function loadState() {
     if (!['free','half','x1','x2'].includes(state.panSync)) state.panSync = 'free';
     state.panPhase = Math.max(0, Math.min(360, state.panPhase || 0));
     state.panLinkRatio = !!state.panLinkRatio;
+    state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
+    state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
+    state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
+    state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
     state.attack       = Math.max(5,    Math.min(95,  state.attack       ?? 50));
     state.detente      = Math.max(5,    Math.min(95,  state.detente      ?? 50));
     state.attackCurve  = Math.max(-100, Math.min(100, state.attackCurve  ?? 0));
@@ -875,6 +947,9 @@ let carrierOsc, carrierMix1;
 let balL, balR, amGainL, amGainR, depthGainL, depthGainR;
 let modOsc, sweepShaper, sweepLFOGain;
 let panOsc, panShaperL, panShaperR;
+
+// --- VARIATION ---
+let varPhase = 0, varPrevTime = null, varBase = {};
 
 function initAudio() {
     if (audioInit) return;
@@ -1252,14 +1327,13 @@ function initCurvePresets() {
 }
 
 const knobsDef = [
-    { id:'freq',     label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => v+' Hz' },
-    { id:'volume',   label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => v+' %' },
-    { id:'rythm',    label:'Rythm',     min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(2)+' Hz' },
-    { id:'depth',    label:'Depth',     min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => v+' %' },
-    { id:'attack',   label:'Attack',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => v+' %' },
-    { id:'detente',  label:'Détente',   min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => v+' %' },
-    { id:'emphasis', label:'Emphasis',  min:0,   max:100,  step:1,    color:'#6d3f80', fmt: v => v+' %', disabled:true },
-    { id:'ratio',    label:'Ratio',     min:20,  max:80,   step:1,    color:'#a04335', fmt: v => v+'/'+(100-v) }
+    { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => v+' Hz',               group:'main' },
+    { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => v+' %',                group:'main' },
+    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(2)+' Hz', group:'env'  },
+    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => v+' %',                group:'env'  },
+    { id:'attack',  label:'Attack',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => v+' %',                group:'env'  },
+    { id:'detente', label:'Détente',   min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => v+' %',                group:'env'  },
+    { id:'ratio',   label:'Ratio',     min:20,  max:80,   step:1,    color:'#a04335', fmt: v => v+'/'+(100-v),         group:'env'  }
 ];
 const knobRefs = {};
 
@@ -1278,9 +1352,13 @@ function holdRepeat(el, fn) {
 }
 
 function renderKnobs() {
-    const grid = document.getElementById('knobsGrid');
-    grid.innerHTML = '';
+    const gridMain = document.getElementById('knobsGridMain');
+    const gridEnv  = document.getElementById('knobsGridEnv');
+    if (gridMain) gridMain.innerHTML = '';
+    if (gridEnv)  gridEnv.innerHTML  = '';
     knobsDef.forEach(k => {
+        const grid = k.group === 'main' ? gridMain : gridEnv;
+        if (!grid) return;
         const wrap = document.createElement('div');
         wrap.className = 'slider-wrap' + (k.disabled ? ' disabled-slider' : '');
         wrap.id = 'wrap_' + k.id;
@@ -1368,9 +1446,9 @@ function syncKnob(id, overrideVal) {
 
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
-    { id:'balance',      label:'Balance',            min:-100, max:100,  step:1   },
-    { id:'attackCurve',  label:'Courbe Attack',      min:-100, max:100,  step:5   },
-    { id:'detenteCurve', label:'Courbe Détente',     min:-100, max:100,  step:5   }
+    { id:'balance',      label:'Balance',            min:-100, max:100,  step:1,  container:'balanceWrap'    },
+    { id:'attackCurve',  label:'Courbe Attack',      min:-100, max:100,  step:5,  container:'envSlidersWrap' },
+    { id:'detenteCurve', label:'Courbe Détente',     min:-100, max:100,  step:5,  container:'envSlidersWrap' }
 ];
 const hsRefs = {};
 
@@ -1386,9 +1464,15 @@ function fmtHS(id, v) {
 }
 
 function renderSliders() {
-    const wrap = document.getElementById('slidersWrap');
-    wrap.innerHTML = '';
+    // group by container, clear each container once
+    const seen = new Set();
     hsDef.forEach(s => {
+        const cid = s.container || 'slidersWrap';
+        if (!seen.has(cid)) { seen.add(cid); const el = document.getElementById(cid); if (el) el.innerHTML = ''; }
+    });
+    hsDef.forEach(s => {
+        const wrap = document.getElementById(s.container || 'slidersWrap');
+        if (!wrap) return;
         const row = document.createElement('div');
         row.className = 'hs-row';
 
@@ -1447,6 +1531,87 @@ function updateHSDisplays() {
     });
 }
 
+function tickVariation(ts) {
+    if (!state.varActive) { varPrevTime = null; return; }
+    if (varPrevTime === null) { varPrevTime = ts; return; }
+    const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
+    varPrevTime = ts;
+    varPhase = (varPhase + state.varSpeed * dt) % 1;
+    const osc = Math.sin(2 * Math.PI * varPhase);
+    let changed = false;
+    if (state.varRythmOn) {
+        const base = varBase.rythm ?? state.rythm;
+        const v = Math.max(0.05, Math.min(5, base * (1 + osc * state.varRythmDepth / 100)));
+        if (Math.abs(v - state.rythm) > 0.005) { state.rythm = v; syncKnob('rythm'); changed = true; }
+    }
+    if (state.varDepthOn) {
+        const base = varBase.depth ?? state.depth;
+        const v = Math.max(0, Math.min(100, base * (1 + osc * state.varDepthDepth / 100)));
+        if (Math.abs(v - state.depth) > 0.5) { state.depth = v; syncKnob('depth'); changed = true; }
+    }
+    if (state.varFreqOn && !state.sweepActive) {
+        const base = varBase.freq ?? state.freq;
+        const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
+        if (Math.abs(v - state.freq) > 1) { state.freq = v; syncKnob('freq'); changed = true; }
+    }
+    if (changed && audioInit) updateAudioParams();
+}
+
+function initVariation() {
+    const toggle     = document.getElementById('varToggle');
+    const speedRange = document.getElementById('varSpeedRange');
+    const speedMinus = document.getElementById('varSpeedMinus');
+    const speedPlus  = document.getElementById('varSpeedPlus');
+    const speedVal   = document.getElementById('varSpeedVal');
+
+    const fmtSpeed = v => `${(1/v).toFixed(0)} s`;
+    const setSpeed = v => {
+        v = Math.max(0.005, Math.min(0.2, Math.round(v / 0.005) * 0.005));
+        state.varSpeed = v;
+        speedRange.value = v;
+        speedVal.textContent = fmtSpeed(v);
+        speedRange.style.setProperty('--hs-fill', ((v - 0.005) / (0.2 - 0.005) * 100) + '%');
+        saveState();
+    };
+    setSpeed(state.varSpeed);
+    speedRange.addEventListener('input', e => setSpeed(parseFloat(e.target.value)));
+    holdRepeat(speedMinus, () => setSpeed(state.varSpeed - 0.005));
+    holdRepeat(speedPlus,  () => setSpeed(state.varSpeed + 0.005));
+
+    toggle.checked = !!state.varActive;
+    toggle.addEventListener('change', () => {
+        state.varActive = toggle.checked;
+        if (state.varActive) {
+            varBase = { rythm: state.rythm, depth: state.depth, freq: state.freq };
+            varPhase = 0; varPrevTime = null;
+        }
+        saveState();
+    });
+
+    const TARGETS = [
+        { onId:'varRythmOn', depthId:'varRythmDepth', depthValId:'varRythmDepthVal', onKey:'varRythmOn', depthKey:'varRythmDepth', max:80 },
+        { onId:'varDepthOn', depthId:'varDepthDepth', depthValId:'varDepthDepthVal', onKey:'varDepthOn', depthKey:'varDepthDepth', max:80 },
+        { onId:'varFreqOn',  depthId:'varFreqDepth',  depthValId:'varFreqDepthVal',  onKey:'varFreqOn',  depthKey:'varFreqDepth',  max:50 },
+    ];
+    TARGETS.forEach(t => {
+        const cb = document.getElementById(t.onId);
+        const dr = document.getElementById(t.depthId);
+        const dv = document.getElementById(t.depthValId);
+        cb.checked = !!state[t.onKey];
+        dr.value = state[t.depthKey];
+        dv.textContent = `±${state[t.depthKey]}%`;
+        dr.style.setProperty('--hs-fill', ((state[t.depthKey] - 5) / (t.max - 5) * 100) + '%');
+        cb.addEventListener('change', () => { state[t.onKey] = cb.checked; saveState(); });
+        dr.addEventListener('input', () => {
+            const v = parseInt(dr.value);
+            state[t.depthKey] = v;
+            dv.textContent = `±${v}%`;
+            dr.style.setProperty('--hs-fill', ((v - 5) / (t.max - 5) * 100) + '%');
+            saveState();
+        });
+    });
+}
+
 function syncAllUI() {
     renderWaveSelect();
     renderKnobs();
@@ -1458,6 +1623,21 @@ function syncAllUI() {
     const ce = document.getElementById('curveEnabled');
     if (ce) ce.checked = !!state.curveEnabled;
     drawCurveEditor();
+    // sync variation
+    const vt = document.getElementById('varToggle');
+    if (vt) {
+        vt.checked = !!state.varActive;
+        const sr = document.getElementById('varSpeedRange');
+        const sv = document.getElementById('varSpeedVal');
+        if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
+        [['Rythm', 80], ['Depth', 80], ['Freq', 50]].forEach(([p, mx]) => {
+            const cb = document.getElementById('var'+p+'On');
+            const dr = document.getElementById('var'+p+'Depth');
+            const dv = document.getElementById('var'+p+'DepthVal');
+            if (cb) cb.checked = !!state['var'+p+'On'];
+            if (dr && dv) { dr.value = state['var'+p+'Depth']; dv.textContent = `±${state['var'+p+'Depth']}%`; dr.style.setProperty('--hs-fill', ((state['var'+p+'Depth'] - 5) / (mx - 5) * 100) + '%'); }
+        });
+    }
 }
 
 // --- SWEEP ---
@@ -1758,6 +1938,7 @@ function animate() {
         }
     }
 
+    tickVariation(now);
     if (state.sweepActive && state.playing && !state.hold) {
         let lfo = state.curveEnabled
             ? sampleCustomCurve(currentPhaseIntegrator) * 2 - 1
@@ -1902,6 +2083,7 @@ window.addEventListener('load', () => {
     initAccordion();
     initCurveEditor();
     initCurvePresets();
+    initVariation();
 
     function waitForLayout(attempts) {
         initCanvas();
