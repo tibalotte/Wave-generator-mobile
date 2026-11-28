@@ -144,6 +144,16 @@
             margin-bottom: 12px;
         }
 
+        /* Numéro de version : sur la ligne du titre Porteuse, aucune ligne ajoutée */
+        .app-version {
+            margin-left: auto;
+            font-family: 'JetBrains Mono', ui-monospace, monospace;
+            font-weight: 600; letter-spacing: 0; text-transform: none;
+            opacity: 0.6;
+        }
+        /* Freq Sweep intégré à Porteuse : réglages visibles seulement s'il est actif */
+        .porteuse-sweep { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
+
         /* ---- Accordéon (replier les sections) ---- */
         .acc-toggle { cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
         .acc-chevron { display: inline-block; transition: transform 0.2s; font-size: 0.8em; opacity: 0.85; }
@@ -643,32 +653,14 @@
 
     <main class="scroller">
         <section class="card" aria-label="Porteuse">
-            <div class="section-title">🎵 Porteuse</div>
+            <div class="section-title">🎵 Porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
             <div class="wave-select" id="waveSelect" role="group" aria-label="Forme d'onde"></div>
             <div class="sliders-grid" id="knobsGridMain"></div>
-        </section>
-
-        <section class="card acc collapsed" data-acc="env">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
-            <div class="acc-body">
-                <div class="curve-presets" id="curvePresets">
-                    <button class="curve-preset-btn" data-preset="douce">Douce</button>
-                    <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
-                    <button class="curve-preset-btn" data-preset="vague">Vague</button>
-                    <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
-                </div>
-                <canvas id="curveCanvas" class="curve-canvas"></canvas>
-                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
-                <div class="sliders-grid" id="knobsGridEnv"></div>
-            </div>
-        </section>
-
-        <section class="card acc collapsed" data-acc="sweep">
-            <div class="sweep-header acc-toggle">
-                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> ⟷ Freq Sweep</span>
+            <div class="sweep-header porteuse-sweep">
+                <span class="section-title" style="margin:0">⟷ Freq Sweep</span>
                 <input type="checkbox" class="toggle-ios" id="sweepToggle" aria-label="Activer le balayage de fréquence">
             </div>
-            <div id="sweepBody" class="acc-body">
+            <div id="sweepBody">
                 <div class="sweep-label" id="sweepLabel">50 Hz — 1200 Hz</div>
                 <div class="dual-slider-wrap" id="sweepSlider">
                     <div class="ds-track"></div>
@@ -688,6 +680,22 @@
                 </div>
             </div>
         </section>
+
+        <section class="card acc collapsed" data-acc="env">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
+            <div class="acc-body">
+                <div class="curve-presets" id="curvePresets">
+                    <button class="curve-preset-btn" data-preset="douce">Douce</button>
+                    <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
+                    <button class="curve-preset-btn" data-preset="vague">Vague</button>
+                    <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
+                </div>
+                <canvas id="curveCanvas" class="curve-canvas"></canvas>
+                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
+                <div class="sliders-grid" id="knobsGridEnv"></div>
+            </div>
+        </section>
+
 
 
         <section class="card acc collapsed" data-acc="var">
@@ -1998,6 +2006,9 @@ function syncAllUI() {
 let sWrap, sFill, sH1, sH2, sBody;
 
 function updateSweepUI() {
+    // Réglages du balayage affichés seulement quand il est actif (avant la
+    // mesure de largeur ci-dessous, nulle si le bloc est caché).
+    sBody.style.display = state.sweepActive ? '' : 'none';
     const minF = 50, maxF = 1200;
     const w = sWrap.offsetWidth - 24;
     const p1 = (state.sweepLo - minF) / (maxF - minF);
@@ -2007,8 +2018,6 @@ function updateSweepUI() {
     sFill.style.left = `calc(12px + ${p1*w}px)`;
     sFill.style.width = `${(p2-p1)*w}px`;
     document.getElementById('sweepLabel').textContent = `${state.sweepLo} Hz — ${state.sweepHi} Hz`;
-    sBody.style.opacity = state.sweepActive ? '1' : '0.5';
-    sBody.style.pointerEvents = state.sweepActive ? 'auto' : 'none';
     document.getElementById('sweepToggle').checked = state.sweepActive;
     const fw = document.getElementById('wrap_freq');
     if (fw) {
@@ -2415,9 +2424,6 @@ function initAccordion() {
             sec.classList.toggle('collapsed', collapsed);
             head.setAttribute('aria-expanded', String(!collapsed));
             const s = loadAccState(); s[id] = collapsed; saveAccState(s);
-            // Le balayage positionne ses poignées d'après la largeur du conteneur,
-            // nulle tant que la section est repliée : on recalcule à l'ouverture.
-            if (!collapsed && id === 'sweep' && typeof updateSweepUI === 'function') updateSweepUI();
             if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
         };
         head.addEventListener('click', e => { if (!fromControl(e.target)) toggle(); });
@@ -2427,6 +2433,10 @@ function initAccordion() {
     });
 }
 
+// Version affichée à droite du titre « Porteuse ». = numéro de la pull request
+// qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
+const APP_VERSION = '1.11';
+
 // --- BOOT ---
 window.addEventListener('load', () => {
     sWrap = document.getElementById('sweepSlider');
@@ -2434,6 +2444,7 @@ window.addEventListener('load', () => {
     sH1   = document.getElementById('sweepH1');
     sH2   = document.getElementById('sweepH2');
     sBody = document.getElementById('sweepBody');
+    document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
     scopeCanvas = document.getElementById('scopeCanvas');
     vuCanvas    = document.getElementById('vuCanvas');
     sCtx = scopeCanvas.getContext('2d');
