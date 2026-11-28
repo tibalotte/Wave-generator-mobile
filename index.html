@@ -183,7 +183,10 @@
             border-radius: 8px;
             margin-bottom: 12px;
             background: var(--surface-2, #0a2535);
+            touch-action: none; /* sinon le glissé vertical fait défiler la page */
+            cursor: ns-resize;
         }
+        #envPreviewCanvas + .curve-hint { margin: -6px 0 12px; }
 
         /* ---- Grille de knobs ---- */
         .sliders-grid {
@@ -645,6 +648,7 @@
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
             <div class="acc-body">
                 <canvas id="envPreviewCanvas" width="358" height="80"></canvas>
+                <div class="curve-hint" id="envCurveHint">Glisser sur la montée ou la descente : ↑ convexe · ↓ concave · double-tap = remise à zéro</div>
                 <div class="sliders-grid" id="knobsGridEnv"></div>
                 <div id="envSlidersWrap"></div>
                 <div class="curve-presets" id="curvePresets">
@@ -1218,6 +1222,17 @@ function updatePanBuffer() {
     panOsc = newOsc;
 }
 
+// Bornes des zones montée/descente dans un cycle, en fraction du cycle [0,1].
+// Même normalisation que lfoShape(), sinon les zones affichées/touchées sont décalées.
+function envZones() {
+    const r = Math.max(0.01, Math.min(1, (state.ratio ?? 50) / 100));
+    const a = Math.max(0.02, (state.attack ?? 50) / 100);
+    const d = Math.max(0.02, (state.detente ?? 50) / 100);
+    const sum = a + d;
+    const na = sum > 1 ? a / sum : a, nd = sum > 1 ? d / sum : d;
+    return { riseEnd: na * r, fallEnd: (na + nd) * r, activeEnd: r };
+}
+
 function drawEnvPreview() {
     const canvas = document.getElementById('envPreviewCanvas');
     if (!canvas) return;
@@ -1259,25 +1274,32 @@ function drawEnvPreview() {
 
     // Zone boundaries for first cycle
     const cycleW  = W / cycles;
-    const activeW = ratio * cycleW;
-    const riseEnd = attack * activeW;
-    const fallEnd = riseEnd + detente * (1 - attack) * activeW;
+    const z = envZones();
+    const activeW = z.activeEnd * cycleW;
+    const riseEnd = z.riseEnd * cycleW;
+    const fallEnd = z.fallEnd * cycleW;
     const cAv = state.attackCurve  ?? 0;
     const cDv = state.detenteCurve ?? 0;
 
     // Zone separators — attack | detente | rest
     ctx2.lineWidth = 1; ctx2.setLineDash([2, 3]);
     ctx2.strokeStyle = 'rgba(255,255,255,0.18)';
-    [riseEnd, fallEnd, activeW].forEach(x => {
-        ctx2.beginPath(); ctx2.moveTo(x, 2); ctx2.lineTo(x, H - 2); ctx2.stroke();
-    });
+    for (let c = 0; c < cycles; c++) {
+        const o = c * cycleW;
+        [riseEnd, fallEnd, activeW].forEach(x => {
+            ctx2.beginPath(); ctx2.moveTo(o + x, 2); ctx2.lineTo(o + x, H - 2); ctx2.stroke();
+        });
+    }
     ctx2.setLineDash([]);
 
-    // Colored zone bands (subtle)
-    ctx2.fillStyle = 'rgba(46,122,110,0.08)';  // attack tint
-    ctx2.fillRect(0, 0, riseEnd, H);
-    ctx2.fillStyle = 'rgba(46,90,142,0.08)';    // detente tint
-    ctx2.fillRect(riseEnd, 0, fallEnd - riseEnd, H);
+    // Bandes colorées montée / descente (zones tactiles)
+    for (let c = 0; c < cycles; c++) {
+        const o = c * cycleW;
+        ctx2.fillStyle = 'rgba(46,160,140,0.16)';
+        ctx2.fillRect(o, 0, riseEnd, H);
+        ctx2.fillStyle = 'rgba(61,114,184,0.16)';
+        ctx2.fillRect(o + riseEnd, 0, fallEnd - riseEnd, H);
+    }
 
     // Zone labels — show curve value or drag hint
     ctx2.font = 'bold 11px ui-monospace, monospace';
@@ -1289,8 +1311,18 @@ function drawEnvPreview() {
         ctx2.fillStyle = val !== 0 ? color : 'rgba(255,255,255,0.25)';
         ctx2.fillText(label, x + w / 2, H - 9);
     };
-    drawZoneLabel(0,       riseEnd,            cAv, 'rgba(62,160,144,0.9)');
-    drawZoneLabel(riseEnd, fallEnd - riseEnd,   cDv, 'rgba(61,114,184,0.9)');
+    for (let c = 0; c < cycles; c++) {
+        const o = c * cycleW;
+        drawZoneLabel(o,           riseEnd,           cAv, 'rgba(62,190,160,1)');
+        drawZoneLabel(o + riseEnd, fallEnd - riseEnd, cDv, 'rgba(100,160,230,1)');
+    }
+
+    // Courbe personnalisée active : convexe/concave n'a aucun effet sur le son
+    const hint = document.getElementById('envCurveHint');
+    canvas.style.opacity = state.curveEnabled ? '0.45' : '';
+    if (hint) hint.textContent = state.curveEnabled
+        ? 'Convexe/concave inactif : la courbe personnalisée est activée (désactive-la plus bas)'
+        : 'Glisser sur la montée ou la descente : ↑ convexe · ↓ concave · double-tap = remise à zéro';
 }
 
 function initEnvCanvasInteraction() {
@@ -1305,20 +1337,19 @@ function initEnvCanvasInteraction() {
 
     function zoneAtX(x) {
         // First cycle occupies W/2 pixels; active window = ratio/100 of that
+        if (state.curveEnabled) return null;
         const W = canvas.getBoundingClientRect().width;
         const cycleW = W / 2;
-        const ratio  = (state.ratio ?? 50) / 100;
-        const attack = (state.attack ?? 50) / 100;
-        const activeW = ratio * cycleW;
-        const riseEnd = attack * activeW;
-        if (x < riseEnd) return 'attack';
-        if (x < activeW) return 'detente';
+        const u = (x % cycleW) / cycleW; // position dans le cycle touché
+        const z = envZones();
+        if (u < z.riseEnd) return 'attack';
+        if (u < z.fallEnd) return 'detente';
         return null;
     }
 
     function applyDrag(dy) {
         if (!dragZone) return;
-        const delta = -dy * 0.8; // px → curve units, inverted (up = more convex)
+        const delta = -dy * 1.5; // px → curve units, inverted (up = more convex)
         const key = dragZone === 'attack' ? 'attackCurve' : 'detenteCurve';
         const nv = Math.max(-100, Math.min(100, Math.round((dragStartVal + delta) / 5) * 5));
         if (nv === state[key]) return;
@@ -1647,7 +1678,7 @@ function initCurvePresets() {
         });
     });
     document.getElementById('curveEnabled')?.addEventListener('change',e=>{
-        state.curveEnabled=e.target.checked; updateModBuffer(); saveState(); drawCurveEditor();
+        state.curveEnabled=e.target.checked; updateModBuffer(); saveState(); drawCurveEditor(); drawEnvPreview();
     });
 }
 
