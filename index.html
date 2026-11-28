@@ -1331,8 +1331,8 @@ const knobsDef = [
     { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => v+' %',                group:'main' },
     { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(2)+' Hz', group:'env'  },
     { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => v+' %',                group:'env'  },
-    { id:'attack',  label:'Attack',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => v+' %',                group:'env'  },
-    { id:'detente', label:'Détente',   min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => v+' %',                group:'env'  },
+    { id:'attack',  label:'Durée ↑',   min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => v+' %',                group:'env'  },
+    { id:'detente', label:'Durée ↓',   min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => v+' %',                group:'env'  },
     { id:'ratio',   label:'Ratio',     min:20,  max:80,   step:1,    color:'#a04335', fmt: v => v+'/'+(100-v),         group:'env'  }
 ];
 const knobRefs = {};
@@ -1447,8 +1447,8 @@ function syncKnob(id, overrideVal) {
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
     { id:'balance',      label:'Balance',            min:-100, max:100,  step:1,  container:'balanceWrap'    },
-    { id:'attackCurve',  label:'Courbe Attack',      min:-100, max:100,  step:5,  container:'envSlidersWrap' },
-    { id:'detenteCurve', label:'Courbe Détente',     min:-100, max:100,  step:5,  container:'envSlidersWrap' }
+    { id:'attackCurve',  label:'Forme ↑',            min:-100, max:100,  step:5,  container:'envSlidersWrap' },
+    { id:'detenteCurve', label:'Forme ↓',            min:-100, max:100,  step:5,  container:'envSlidersWrap' }
 ];
 const hsRefs = {};
 
