@@ -190,6 +190,7 @@
             display: flex;
             flex-direction: column;
             gap: 8px;
+            touch-action: pan-y;
         }
         .slider-wrap.disabled-slider { opacity: 0.4; }
         .slider-wrap.knob-sweep-active { opacity: 0.5; pointer-events: none; }
@@ -237,6 +238,7 @@
             outline: none;
             cursor: pointer;
             padding: 0; margin: 0;
+            touch-action: none;
         }
         .knob-slider::-webkit-slider-runnable-track {
             height: 10px; border-radius: 5px;
@@ -279,6 +281,7 @@
             display: flex;
             align-items: center;
             gap: 10px;
+            touch-action: pan-y;
         }
         .hs-btn {
             width: 44px; height: 44px;
@@ -1512,6 +1515,33 @@ function holdRepeat(el, fn) {
         if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') { e.preventDefault(); fn(); }
     });
 }
+
+(function installSliderScrollGuard() {
+    let startX, startY, activeSlider, locked = false;
+    document.addEventListener('touchstart', e => {
+        const el = e.target.closest('input[type="range"]');
+        if (!el) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        activeSlider = el;
+        locked = false;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        if (!activeSlider) return;
+        const dx = Math.abs(e.touches[0].clientX - startX);
+        const dy = Math.abs(e.touches[0].clientY - startY);
+        if (!locked && dy > dx + 8) {
+            activeSlider.blur();
+            activeSlider = null;
+            return;
+        }
+        if (dx > 6) {
+            locked = true;
+            e.preventDefault();
+        }
+    }, { passive: false });
+    document.addEventListener('touchend', () => { activeSlider = null; locked = false; }, { passive: true });
+})();
 
 function renderKnobs() {
     const gridMain = document.getElementById('knobsGridMain');
