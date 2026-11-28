@@ -151,6 +151,19 @@
             font-weight: 600; letter-spacing: 0; text-transform: none;
             opacity: 0.6;
         }
+        .app-version { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        /* Diagnostic audio (touche sur le numéro de version) */
+        #diagPanel {
+            position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 50;
+            max-width: 480px; margin: 0 auto; padding: 12px 14px;
+            background: #0a151a; color: var(--ink); border: 1px solid var(--line);
+            border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+            font: 12px/1.45 'JetBrains Mono', ui-monospace, monospace;
+        }
+        #diagPanel[hidden] { display: none; }
+        #diagPanel .diag-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+        #diagPanel select, #diagPanel button { font: inherit; padding: 4px 6px; }
+        #diagPanel pre { margin: 0; white-space: pre-wrap; }
         /* Freq Sweep intégré à Porteuse : réglages visibles seulement s'il est actif */
         .porteuse-sweep { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -901,6 +914,26 @@
         </section>
     </main>
 </div>
+<div id="diagPanel" hidden>
+    <pre id="diagText">Diagnostic audio</pre>
+    <div class="diag-row">
+        <label for="diagLatency">Latence</label>
+        <select id="diagLatency">
+            <option value="auto">auto</option>
+            <option value="interactive">interactive</option>
+            <option value="balanced">balanced</option>
+            <option value="playback">playback</option>
+            <option value="0.02">0,02 s</option>
+            <option value="0.05">0,05 s</option>
+            <option value="0.1">0,1 s</option>
+            <option value="0.2">0,2 s</option>
+        </select>
+        <button type="button" id="diagClose">Fermer</button>
+    </div>
+    <div class="diag-row">
+        <label><input type="checkbox" id="diagNoScope"> Couper oscillo/VU</label>
+    </div>
+</div>
 
 
 <script>
@@ -1254,12 +1287,96 @@ function restoreVarBase(k) {
     targets[k] = b;
 }
 
+// --- LATENCE DU MOTEUR AUDIO ---
+// v1.13 à v1.17 : latencyHint 'playback' partout. Sur certains petits Android
+// (AHLO), Chrome passe alors par une sortie à gros tampon qui « décroche »
+// plusieurs fois par seconde. Par défaut (auto) : 'playback' seulement sur
+// iPhone/iPad (où il marche), sinon la valeur par défaut du navigateur
+// ('interactive'). Réglable dans le diagnostic (touche sur le n° de version).
+const LATENCY_KEY = 'stimgen_latency';
+const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function latencyPref() {
+    try { return localStorage.getItem(LATENCY_KEY) || 'auto'; } catch (e) { return 'auto'; }
+}
+function latencyHintFor(pref) {
+    if (pref === 'auto') return isIOSDevice() ? 'playback' : undefined;
+    const n = parseFloat(pref);
+    return isFinite(n) ? n : pref;
+}
+
+// --- DIAGNOSTIC AUDIO ---
+// Affiche ce que le navigateur a vraiment choisi (fréquence, tampon) et, si
+// Chrome le permet (AudioContext.playbackStats / playoutStats), le nombre de
+// trous de lecture (« underruns ») : c'est le compteur des micro-coupures.
+let diagNoScope = false, diagTimer = null, diagPrev = null;
+function readPlayStats() {
+    const st = ctx && (ctx.playbackStats || ctx.playoutStats);
+    if (!st) return null;
+    const ev = st.underrunEvents ?? st.fallbackFramesEvents;
+    const dur = st.underrunDuration ?? st.fallbackFramesDuration;
+    const tot = st.totalDuration ?? st.totalFramesDuration;
+    if (ev === undefined) return null;
+    return { ev, dur, tot, avgLat: st.averageLatency };
+}
+function diagUpdate() {
+    const el = document.getElementById('diagText');
+    if (!el) return;
+    const L = [];
+    L.push('Latence demandée : ' + latencyPref() + ' → ' + (latencyHintFor(latencyPref()) ?? 'défaut'));
+    if (!ctx) { L.push('Moteur audio pas encore lancé (appuyer sur Play)'); el.textContent = L.join('\n'); return; }
+    const ms = v => (typeof v === 'number' && isFinite(v)) ? (v * 1000).toFixed(1) + ' ms' : '—';
+    L.push('État : ' + ctx.state + '   Fréquence : ' + ctx.sampleRate + ' Hz');
+    L.push('baseLatency : ' + ms(ctx.baseLatency) + '   outputLatency : ' + ms(ctx.outputLatency));
+    if (typeof ctx.baseLatency === 'number') L.push('Tampon ≈ ' + Math.round(ctx.baseLatency * ctx.sampleRate) + ' échantillons');
+    const s = readPlayStats();
+    if (s) {
+        const now = performance.now();
+        let rate = '';
+        if (diagPrev) {
+            const dt = (now - diagPrev.t) / 1000;
+            if (dt > 0) rate = '   (' + ((s.ev - diagPrev.ev) / dt).toFixed(1) + ' /s)';
+        }
+        diagPrev = { t: now, ev: s.ev };
+        L.push('Trous de lecture : ' + s.ev + rate);
+        if (typeof s.dur === 'number' && s.tot > 0) L.push('Part de son perdue : ' + (100 * s.dur / s.tot).toFixed(3) + ' %');
+    } else {
+        L.push('Compteur de trous : non disponible dans ce navigateur');
+    }
+    el.textContent = L.join('\n');
+}
+function diagStart() {
+    if (diagTimer === null && !document.getElementById('diagPanel').hidden) diagTimer = setInterval(diagUpdate, 1000);
+    diagUpdate();
+}
+function setupDiag() {
+    const panel = document.getElementById('diagPanel');
+    const sel = document.getElementById('diagLatency');
+    const noScope = document.getElementById('diagNoScope');
+    sel.value = latencyPref();
+    document.getElementById('appVersion').addEventListener('click', e => {
+        e.stopPropagation();
+        panel.hidden = !panel.hidden;
+        if (panel.hidden) { clearInterval(diagTimer); diagTimer = null; diagPrev = null; }
+        else diagStart();
+    });
+    document.getElementById('diagClose').addEventListener('click', () => {
+        panel.hidden = true; clearInterval(diagTimer); diagTimer = null; diagPrev = null;
+    });
+    // la latence est fixée à la création du moteur audio : on recharge la page
+    sel.addEventListener('change', () => {
+        try { localStorage.setItem(LATENCY_KEY, sel.value); } catch (e) {}
+        location.reload();
+    });
+    noScope.addEventListener('change', () => { diagNoScope = noScope.checked; });
+}
+
 function initAudio() {
     if (audioInit) return;
-    // latencyHint 'playback' : tampon audio plus grand. La latence ne compte pas
-    // ici, et un petit tampon craque (sous-alimentation) sur les téléphones modestes.
     const AC = window.AudioContext || window.webkitAudioContext;
-    try { ctx = new AC({ latencyHint: 'playback' }); } catch (e) { ctx = new AC(); }
+    const hint = latencyHintFor(latencyPref());
+    try { ctx = hint === undefined ? new AC() : new AC({ latencyHint: hint }); } catch (e) { ctx = new AC(); }
+    diagStart();
 
     merger = ctx.createChannelMerger(2);
     masterG = ctx.createGain(); masterG.gain.value = 0;
@@ -2542,7 +2659,7 @@ function animate() {
     }
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
-    if ((animFrame++ & 1) === 0) drawScope();
+    if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
     requestAnimationFrame(animate);
 }
 
@@ -2571,15 +2688,36 @@ function setupDevices() {
         const ds = document.getElementById('deviceSection');
         if (ds) ds.style.display = 'none';
     } else {
-        navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ audio: true }).then(() => {
-            navigator.mediaDevices.enumerateDevices().then(devices => {
-                devices.filter(d => d.kind === 'audiooutput').forEach((d, i) => {
-                    const o = document.createElement('option');
-                    o.value = d.deviceId; o.text = d.label || `Speaker ${i+1}`;
-                    sel.appendChild(o);
-                });
+        // Avant : getUserMedia({audio}) au chargement, micro jamais relâché.
+        // Sur Android, un micro ouvert met Chrome en mode « communication »
+        // (traitement d'appel vocal) pendant toute la lecture. On ne demande
+        // donc le micro (pour lire les noms des sorties) qu'en ouvrant la
+        // liste, et on le relâche aussitôt.
+        const md = navigator.mediaDevices;
+        const fill = () => md.enumerateDevices().then(devices => {
+            while (sel.options.length > 1) sel.remove(1);
+            devices.filter(d => d.kind === 'audiooutput').forEach((d, i) => {
+                const o = document.createElement('option');
+                o.value = d.deviceId; o.text = d.label || `Sortie ${i+1}`;
+                sel.appendChild(o);
             });
-        }).catch(() => {});
+            return devices.some(d => d.kind === 'audiooutput' && d.label);
+        });
+        let asked = false;
+        if (md && md.enumerateDevices) fill().catch(() => {});
+        const askLabels = () => {
+            if (asked || !md || !md.getUserMedia) return;
+            asked = true;
+            fill().then(hasLabels => {
+                if (hasLabels) return;
+                return md.getUserMedia({ audio: true }).then(stream => {
+                    stream.getTracks().forEach(t => t.stop());
+                    return fill();
+                });
+            }).catch(() => {});
+        };
+        sel.addEventListener('pointerdown', askLabels);
+        sel.addEventListener('focus', askLabels);
         sel.addEventListener('change', e => {
             if (ctx && typeof ctx.setSinkId === 'function') ctx.setSinkId(e.target.value).catch(console.error);
         });
@@ -2618,7 +2756,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.17';
+const APP_VERSION = '1.18';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -2656,6 +2794,7 @@ window.addEventListener('load', () => {
     sH2   = document.getElementById('sweepH2');
     sBody = document.getElementById('sweepBody');
     document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
+    setupDiag();
     scopeCanvas = document.getElementById('scopeCanvas');
     vuCanvas    = document.getElementById('vuCanvas');
     sCtx = scopeCanvas.getContext('2d');
