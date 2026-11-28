@@ -287,7 +287,7 @@
             margin-bottom: 8px;
             color: var(--ink-soft);
         }
-        .hs-val { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-soft); font-size: 0.82rem; font-weight: 600; }
+        .hs-val { font-family: 'JetBrains Mono', ui-monospace, monospace; color: var(--ink-soft); font-size: 0.82rem; font-weight: 600; text-transform: none; letter-spacing: 0; }
         .horiz-slider-wrap {
             display: flex;
             align-items: center;
@@ -609,7 +609,7 @@
             text-align: center; margin-top: 6px; opacity: 0.8;
         }
         .curve-presets {
-            display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+            display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 10px;
         }
         .curve-preset-btn {
             flex: 1 1 auto; min-width: 56px; padding: 6px 10px;
@@ -653,7 +653,7 @@
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
             <div class="acc-body">
                 <canvas id="envPreviewCanvas" width="358" height="80"></canvas>
-                <div class="curve-hint" id="envCurveHint">Glisser sur le 1er ou le 2e 180° (vert / bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro</div>
+                <div class="curve-hint" id="envCurveHint">Glisser sur la montée (vert) ou la descente (bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro</div>
                 <div id="envSlidersWrap"></div>
                 <div class="sliders-grid" id="knobsGridEnv"></div>
                 <div class="curve-presets" id="curvePresets">
@@ -933,13 +933,17 @@ function lfoShape(t, ratio, attack, detente, cA, cD) {
     return -1;                                    // repos interne (attack+detente < 1)
 }
 
-// Enveloppe finale : forme Montée/Descente/Actif, puis courbure en amplitude
-// propre à chaque moitié du cycle (0→180° et 180→360°).
+// Enveloppe finale. L'impulsion est un cycle cosinus complet :
+// montée = 1er 180° (−cos 0→π), descente = 2e 180° (cos 0→π).
+// halfCurve1 courbe la montée, halfCurve2 la descente, en amplitude :
 // +100 = convexe (bombée vers le haut), −100 = concave (creusée), 0 = neutre.
+// Les deux courbes se rejoignent au sommet (1) et en bas (0) : aucun saut.
 // Les durées (Montée, Descente, Actif) ne changent pas.
 function envShape(t) {
+    t = ((t % 1) + 1) % 1;
     const v = lfoShape(t, state.ratio/100, state.attack/100, state.detente/100, 0, 0);
-    const c = (t % 1) < 0.5 ? (state.halfCurve1 ?? 0) : (state.halfCurve2 ?? 0);
+    const z = envZones();
+    const c = t < z.riseEnd ? (state.halfCurve1 ?? 0) : t < z.fallEnd ? (state.halfCurve2 ?? 0) : 0;
     if (!c) return v;
     return 2 * shapedHalf((v + 1) / 2, c / 100) - 1;
 }
@@ -1281,7 +1285,13 @@ function drawEnvPreview() {
     const canvas = document.getElementById('envPreviewCanvas');
     if (!canvas) return;
     const ctx2 = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    // Résolution réelle de l'écran, sinon le canvas 358×80 est étiré et flou
+    const W = canvas.clientWidth || 358, H = canvas.clientHeight || 80;
+    const pr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(W * pr) || canvas.height !== Math.round(H * pr)) {
+        canvas.width = Math.round(W * pr); canvas.height = Math.round(H * pr);
+    }
+    ctx2.setTransform(pr, 0, 0, pr, 0, 0);
     ctx2.clearRect(0, 0, W, H);
 
     ctx2.fillStyle = '#0a2535';
@@ -1320,7 +1330,6 @@ function drawEnvPreview() {
     const activeW = z.activeEnd * cycleW;
     const riseEnd = z.riseEnd * cycleW;
     const fallEnd = z.fallEnd * cycleW;
-    const halfW = cycleW / 2;
     const c1 = state.halfCurve1 ?? 0;
     const c2 = state.halfCurve2 ?? 0;
 
@@ -1335,13 +1344,13 @@ function drawEnvPreview() {
     }
     ctx2.setLineDash([]);
 
-    // Bandes colorées : 1er 180° / 2e 180° de chaque cycle (zones tactiles)
+    // Bandes colorées : montée (1er 180°) / descente (2e 180°) — zones tactiles
     for (let c = 0; c < cycles; c++) {
         const o = c * cycleW;
         ctx2.fillStyle = 'rgba(46,160,140,0.16)';
-        ctx2.fillRect(o, 0, halfW, H);
+        ctx2.fillRect(o, 0, riseEnd, H);
         ctx2.fillStyle = 'rgba(61,114,184,0.16)';
-        ctx2.fillRect(o + halfW, 0, halfW, H);
+        ctx2.fillRect(o + riseEnd, 0, fallEnd - riseEnd, H);
     }
 
     // Zone labels — show curve value or drag hint
@@ -1356,8 +1365,8 @@ function drawEnvPreview() {
     };
     for (let c = 0; c < cycles; c++) {
         const o = c * cycleW;
-        drawZoneLabel(o,         halfW, c1, 'rgba(62,190,160,1)');
-        drawZoneLabel(o + halfW, halfW, c2, 'rgba(100,160,230,1)');
+        drawZoneLabel(o,           riseEnd,           c1, 'rgba(62,190,160,1)');
+        drawZoneLabel(o + riseEnd, fallEnd - riseEnd, c2, 'rgba(100,160,230,1)');
     }
 
     // Courbe personnalisée active : convexe/concave n'a aucun effet sur le son
@@ -1380,8 +1389,8 @@ function drawEnvPreview() {
         if (wrap) wrap.classList.toggle('curve-locked', !!state.curveEnabled);
     });
     if (hint) hint.textContent = state.curveEnabled
-        ? 'Courbe personnalisée activée : Montée, Descente, Actif et courbes 180° sont ignorés (désactive-la plus bas)'
-        : 'Glisser sur le 1er ou le 2e 180° (vert / bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro';
+        ? 'Courbe personnalisée activée : Montée, Descente, Actif et leurs courbes sont ignorés (désactive-la plus bas)'
+        : 'Glisser sur la montée (vert) ou la descente (bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro';
 }
 
 function initEnvCanvasInteraction() {
@@ -1400,7 +1409,10 @@ function initEnvCanvasInteraction() {
         const W = canvas.getBoundingClientRect().width;
         const cycleW = W / 2;
         const u = (x % cycleW) / cycleW; // position dans le cycle touché
-        return u < 0.5 ? 'halfCurve1' : 'halfCurve2';
+        const z = envZones();
+        if (u < z.riseEnd) return 'halfCurve1';
+        if (u < z.fallEnd) return 'halfCurve2';
+        return null;
     }
 
     function applyDrag(dy) {
@@ -1874,8 +1886,8 @@ function syncKnob(id, overrideVal) {
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
     { id:'balance',      label:'Balance',              min:-100, max:100, step:1, container:'balanceWrap' },
-    { id:'halfCurve1', label:'Courbe 1er 180° (0→180°)',   min:-100, max:100, step:5, container:'envSlidersWrap' },
-    { id:'halfCurve2', label:'Courbe 2e 180° (180→360°)', min:-100, max:100, step:5, container:'envSlidersWrap' }
+    { id:'halfCurve1', label:'Courbe montée (1er 180°)',   min:-100, max:100, step:5, container:'envSlidersWrap' },
+    { id:'halfCurve2', label:'Courbe descente (2e 180°)', min:-100, max:100, step:5, container:'envSlidersWrap' }
 ];
 const hsRefs = {};
 
@@ -2580,6 +2592,9 @@ window.addEventListener('load', () => {
     renderSliders();
     drawEnvPreview();
     initEnvCanvasInteraction();
+    // L'aperçu est caché tant que la carte est repliée : redessiner à l'ouverture / rotation
+    document.querySelector('[data-acc="env"] .acc-toggle')?.addEventListener('click', () => requestAnimationFrame(drawEnvPreview));
+    window.addEventListener('resize', () => requestAnimationFrame(drawEnvPreview));
     bindSweep();
     bindAutoPan();
     renderPresets();
