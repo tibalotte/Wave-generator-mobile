@@ -1687,10 +1687,12 @@ function bindCurveEditor() {
         state.customCurve.forEach((pt,i)=>{ const c=pt2cv(pt,w,h); const d=(c.x-px)**2+(c.y-py)**2; if(d<bd){bd=d;best=i;} });
         return best;
     };
+    // Position du toucher initial, partagée avec pointermove (seuil anti-tremblement)
+    let downX = 0, downY = 0;
     curveCanvas.addEventListener('pointerdown', e => {
         e.preventDefault(); curveCanvas.setPointerCapture(e.pointerId);
         const {x,y,w,h}=getP(e); curveDragMoved=false;
-        let downX=x, downY=y;
+        downX=x; downY=y;
         const idx=nearPt(x,y,w,h);
         if (idx>=0) {
             curveDragIdx=idx;
