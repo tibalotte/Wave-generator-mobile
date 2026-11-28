@@ -1561,7 +1561,7 @@ function renderKnobs() {
         input.addEventListener('input', () => {
             if (k.id === 'freq' && state.sweepActive) return;
             const v = Math.round(parseFloat(input.value) / k.step) * k.step;
-            state[k.id] = v;
+            state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
             setTrack(v); valEl.textContent = k.fmt(v);
             if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
             if (k.id === 'attack' || k.id === 'detente') updateModBuffer();
@@ -1580,7 +1580,7 @@ function renderKnobs() {
         const updateKnob = (nv) => {
             if (k.id === 'freq' && state.sweepActive) return;
             nv = Math.round(Math.max(k.min, Math.min(k.max, nv)) / k.step) * k.step;
-            state[k.id] = nv;
+            state[k.id] = nv; if (targets[k.id] !== undefined) targets[k.id] = nv;
             input.value = nv;
             setTrack(nv); valEl.textContent = k.fmt(nv);
             if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
