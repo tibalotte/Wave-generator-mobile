@@ -190,7 +190,10 @@
             touch-action: pan-y;
         }
         .slider-wrap.var-locked > input { opacity: 0.45; pointer-events: none; }
-        .slider-wrap.var-locked .knob-btn { opacity: 0.3; pointer-events: none; }
+        /* Pendant la variation : slider grisé, mais − / + déplacent la valeur de base */
+        .knob-btn-row { position: relative; }
+        .slider-base { display: none; position: absolute; left: 0; right: 0; top: -14px; font-size: 0.72rem; line-height: 1; color: var(--ink-soft); text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; pointer-events: none; }
+        .slider-wrap.var-locked .slider-base { display: block; }
         .slider-wrap.var-locked .slider-label::after { content: ' ⟳'; font-size: 0.7em; opacity: 0.6; }
         .slider-wrap.disabled-slider { opacity: 0.4; }
         .slider-wrap.knob-sweep-active { opacity: 0.5; pointer-events: none; }
@@ -1680,13 +1683,26 @@ function renderKnobs() {
             if (audioInit) updateAudioParams();
             saveState(); updateHSDisplays();
         };
-        holdRepeat(btnM, () => updateKnob(state[k.id] - k.step));
-        holdRepeat(btnP, () => updateKnob(state[k.id] + k.step));
+        // Variation active sur ce paramètre : − / + déplacent la base autour de
+        // laquelle il varie ; tickVariation() en tire la nouvelle cible et
+        // interpolateToTargets() y amène la valeur en douceur.
+        const baseEl = document.createElement('div');
+        baseEl.className = 'slider-base'; baseEl.id = 'base_' + k.id;
+        const isVarLocked = () => !!(state.varActive && state[VAR_LOCK_MAP[k.id]]);
+        const shiftBase = (dir) => {
+            const nb = Math.round(Math.max(k.min, Math.min(k.max, varBaseOf(k.id) + dir * k.step)) / k.step) * k.step;
+            state.varBase = Object.assign({}, state.varBase, { [k.id]: nb });
+            baseEl.textContent = 'base ' + k.fmt(nb);
+            saveState();
+        };
+        holdRepeat(btnM, () => isVarLocked() ? shiftBase(-1) : updateKnob(state[k.id] - k.step));
+        holdRepeat(btnP, () => isVarLocked() ? shiftBase(+1) : updateKnob(state[k.id] + k.step));
 
         btnRow.appendChild(btnM); btnRow.appendChild(btnP);
+        btnRow.appendChild(baseEl);
         wrap.appendChild(hdr); wrap.appendChild(input); wrap.appendChild(btnRow);
         grid.appendChild(wrap);
-        knobRefs[k.id] = { input, valEl, def: k, setTrack };
+        knobRefs[k.id] = { input, valEl, baseEl, def: k, setTrack };
     });
 }
 
@@ -1857,6 +1873,8 @@ function updateVarLocks() {
         const flag = VAR_LOCK_MAP[param];
         const locked = !!(state.varActive && flag && state[flag]);
         wrap.classList.toggle('var-locked', locked);
+        const ref = knobRefs[param];
+        if (locked && ref && ref.baseEl) ref.baseEl.textContent = 'base ' + ref.def.fmt(varBaseOf(param));
     });
 }
 
