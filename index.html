@@ -2214,31 +2214,75 @@ function drawScope() {
     for (let y = 0; y < h; y += 28) { sCtx.moveTo(0,y); sCtx.lineTo(w,y); }
     sCtx.stroke();
 
-    if (!ctx || !state.playing) return;
-    analyserL.getFloatTimeDomainData(bufL);
-    analyserR.getFloatTimeDomainData(bufR);
-
-    const trace = (buf, color, lw) => {
-        sCtx.beginPath(); sCtx.strokeStyle = color; sCtx.lineWidth = lw;
-        for (let i = 0; i < buf.length; i += 4) {
-            const x = (i/buf.length)*w, y = (0.5 - buf[i]*0.5)*h;
-            i === 0 ? sCtx.moveTo(x,y) : sCtx.lineTo(x,y);
-        }
-        sCtx.stroke();
-    };
-
-    trace(bufL, '#3b86d6', 2.5);
-    trace(bufR, '#ff5c69', 2.5);
-
     let pkL = 0, pkR = 0;
-    for (let i = 0; i < bufL.length; i++) {
-        if (Math.abs(bufL[i]) > pkL) pkL = Math.abs(bufL[i]);
-        if (Math.abs(bufR[i]) > pkR) pkR = Math.abs(bufR[i]);
+    if (ctx && state.playing) {
+        analyserL.getFloatTimeDomainData(bufL);
+        analyserR.getFloatTimeDomainData(bufR);
+
+        const trace = (buf, color, lw) => {
+            sCtx.beginPath(); sCtx.strokeStyle = color; sCtx.lineWidth = lw;
+            for (let i = 0; i < buf.length; i += 4) {
+                const x = (i/buf.length)*w, y = (0.5 - buf[i]*0.5)*h;
+                i === 0 ? sCtx.moveTo(x,y) : sCtx.lineTo(x,y);
+            }
+            sCtx.stroke();
+        };
+        trace(bufL, '#3b86d6', 2.5);
+        trace(bufR, '#ff5c69', 2.5);
+
+        for (let i = 0; i < bufL.length; i++) {
+            const a = Math.abs(bufL[i]), b = Math.abs(bufR[i]);
+            if (a > pkL) pkL = a;
+            if (b > pkR) pkR = b;
+        }
     }
+    drawVU(pkL, pkR, h);
+}
+
+// VU: échelle dB (-48..0), attaque instantanée, retombée lissée, peak-hold
+const VU_MIN_DB = -48, VU_SEGS = 16;
+const vu = { L: 0, R: 0, pL: 0, pR: 0, tL: 0, tR: 0, last: performance.now() };
+function ampToNorm(a) {
+    if (a <= 0) return 0;
+    const db = 20 * Math.log10(a);
+    return Math.max(0, Math.min(1, (db - VU_MIN_DB) / -VU_MIN_DB));
+}
+function drawVU(pkL, pkR, h) {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - vu.last) / 1000);
+    vu.last = now;
+    const fall = dt * 1.5; // ~0.67 s pour retomber à zéro
+    const step = (cur, target) => target > cur ? target : Math.max(target, cur - fall);
+    vu.L = step(vu.L, ampToNorm(pkL));
+    vu.R = step(vu.R, ampToNorm(pkR));
+    const hold = (p, v, tKey) => {
+        if (v >= p) { vu[tKey] = now; return v; }
+        return now - vu[tKey] > 800 ? Math.max(v, p - dt * 0.8) : p;
+    };
+    vu.pL = hold(vu.pL, vu.L, 'tL');
+    vu.pR = hold(vu.pR, vu.R, 'tR');
+
     const vw = vuCanvas.offsetWidth || 30;
-    vCtx.clearRect(0,0,vw,h);
-    vCtx.fillStyle = '#3b86d6'; vCtx.fillRect(2, h-pkL*h, vw/2-3, pkL*h);
-    vCtx.fillStyle = '#ff5c69'; vCtx.fillRect(vw/2+1, h-pkR*h, vw/2-3, pkR*h);
+    vCtx.fillStyle = '#0a151a';
+    vCtx.fillRect(0, 0, vw, h);
+    const pad = 3, gap = 2, colW = (vw - pad*2 - gap) / 2;
+    const segH = (h - pad*2) / VU_SEGS;
+    const segColor = (i, on) => {
+        const r = (i + 1) / VU_SEGS;
+        const c = r > 0.875 ? [255,92,105] : r > 0.7 ? [255,196,61] : [61,214,140];
+        return `rgba(${c[0]},${c[1]},${c[2]},${on ? 1 : 0.12})`;
+    };
+    const col = (x, level, peak) => {
+        const lit = Math.round(level * VU_SEGS);
+        const pk = Math.min(VU_SEGS - 1, Math.round(peak * VU_SEGS) - 1);
+        for (let i = 0; i < VU_SEGS; i++) {
+            const y = h - pad - (i + 1) * segH;
+            vCtx.fillStyle = segColor(i, i < lit || (i === pk && peak > 0.02));
+            vCtx.fillRect(x, y + 1, colW, segH - 1.5);
+        }
+    };
+    col(pad, vu.L, vu.pL);
+    col(pad + colW + gap, vu.R, vu.pR);
 }
 
 let lastTime = performance.now();
