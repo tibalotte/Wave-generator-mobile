@@ -323,6 +323,8 @@
 
         /* ---- Auto-Pan : lignes désactivées ---- */
         #autoPanPanel .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
+        #envSlidersWrap .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
+        #envSlidersWrap { margin-bottom: 18px; }
 
         /* ---- Contrôle segmenté (sync du pan) — thème carte claire ---- */
         .seg-row {
@@ -649,8 +651,8 @@
             <div class="acc-body">
                 <canvas id="envPreviewCanvas" width="358" height="80"></canvas>
                 <div class="curve-hint" id="envCurveHint">Glisser sur la montée ou la descente : ↑ convexe · ↓ concave · double-tap = remise à zéro</div>
-                <div class="sliders-grid" id="knobsGridEnv"></div>
                 <div id="envSlidersWrap"></div>
+                <div class="sliders-grid" id="knobsGridEnv"></div>
                 <div class="curve-presets" id="curvePresets">
                     <button class="curve-preset-btn" data-preset="douce">Douce</button>
                     <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
@@ -1320,6 +1322,17 @@ function drawEnvPreview() {
     // Courbe personnalisée active : convexe/concave n'a aucun effet sur le son
     const hint = document.getElementById('envCurveHint');
     canvas.style.opacity = state.curveEnabled ? '0.45' : '';
+    // Sliders horizontaux synchronisés avec le glissé sur l'aperçu
+    ['attackCurve','detenteCurve'].forEach(id => {
+        const ref = typeof hsRefs !== 'undefined' && hsRefs[id];
+        if (!ref) return;
+        const v = state[id] ?? 0;
+        if (+ref.range.value !== v) ref.range.value = v;
+        ref.range.style.setProperty('--hs-fill', ((v + 100) / 200 * 100) + '%');
+        ref.valEl.textContent = fmtHS(id, v);
+        const row = ref.range.closest('.hs-row');
+        if (row) row.classList.toggle('row-disabled', !!state.curveEnabled);
+    });
     if (hint) hint.textContent = state.curveEnabled
         ? 'Convexe/concave inactif : la courbe personnalisée est activée (désactive-la plus bas)'
         : 'Glisser sur la montée ou la descente : ↑ convexe · ↓ concave · double-tap = remise à zéro';
@@ -1814,7 +1827,9 @@ function syncKnob(id, overrideVal) {
 
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
-    { id:'balance', label:'Balance', min:-100, max:100, step:1, container:'balanceWrap' }
+    { id:'balance',      label:'Balance',              min:-100, max:100, step:1, container:'balanceWrap' },
+    { id:'attackCurve',  label:'Courbe de la montée',   min:-100, max:100, step:5, container:'envSlidersWrap' },
+    { id:'detenteCurve', label:'Courbe de la descente', min:-100, max:100, step:5, container:'envSlidersWrap' }
 ];
 const hsRefs = {};
 
@@ -1824,7 +1839,7 @@ function fmtHS(id, v) {
     if (id === 'attackCurve' || id === 'detenteCurve') {
         if (v > 0) return `convexe +${v}`;
         if (v < 0) return `concave ${v}`;
-        return 'cosinus';
+        return 'neutre';
     }
     return v;
 }
@@ -1878,7 +1893,7 @@ function renderSliders() {
             range.value = nv;
             valEl.textContent = fmtHS(s.id, nv);
             setHSTrack(nv);
-            if (s.id === 'attackCurve' || s.id === 'detenteCurve') updateModBuffer();
+            if (s.id === 'attackCurve' || s.id === 'detenteCurve') { updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState();
         };
