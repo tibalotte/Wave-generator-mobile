@@ -1190,25 +1190,40 @@ function drawEnvPreview() {
     ctx2.fillStyle = grad;
     ctx2.fill();
 
-    // dashed separator at active window end (first cycle)
-    const activeW = ratio * W / cycles;
-    ctx2.strokeStyle = 'rgba(255,255,255,0.15)';
-    ctx2.lineWidth = 1;
-    ctx2.setLineDash([3, 4]);
-    ctx2.beginPath(); ctx2.moveTo(activeW, 4); ctx2.lineTo(activeW, H - 4); ctx2.stroke();
+    // Zone boundaries for first cycle
+    const cycleW  = W / cycles;
+    const activeW = ratio * cycleW;
+    const riseEnd = attack * activeW;
+    const fallEnd = riseEnd + detente * (1 - attack) * activeW;
+    const cAv = state.attackCurve  ?? 0;
+    const cDv = state.detenteCurve ?? 0;
+
+    // Zone separators — attack | detente | rest
+    ctx2.lineWidth = 1; ctx2.setLineDash([2, 3]);
+    ctx2.strokeStyle = 'rgba(255,255,255,0.18)';
+    [riseEnd, fallEnd, activeW].forEach(x => {
+        ctx2.beginPath(); ctx2.moveTo(x, 2); ctx2.lineTo(x, H - 2); ctx2.stroke();
+    });
     ctx2.setLineDash([]);
 
-    // Zone labels with curve value
-    ctx2.font = '10px ui-monospace, monospace';
-    ctx2.fillStyle = 'rgba(255,255,255,0.35)';
-    const riseEnd = attack * activeW;
-    const cAv = state.attackCurve ?? 0;
-    const cDv = state.detenteCurve ?? 0;
-    const cALabel = cAv > 0 ? `▲${cAv}` : cAv < 0 ? `▼${-cAv}` : '↕';
-    const cDLabel = cDv > 0 ? `▲${cDv}` : cDv < 0 ? `▼${-cDv}` : '↕';
+    // Colored zone bands (subtle)
+    ctx2.fillStyle = 'rgba(46,122,110,0.08)';  // attack tint
+    ctx2.fillRect(0, 0, riseEnd, H);
+    ctx2.fillStyle = 'rgba(46,90,142,0.08)';    // detente tint
+    ctx2.fillRect(riseEnd, 0, fallEnd - riseEnd, H);
+
+    // Zone labels — show curve value or drag hint
+    ctx2.font = 'bold 11px ui-monospace, monospace';
     ctx2.textAlign = 'center';
-    ctx2.fillText(cALabel, riseEnd / 2, H - 4);
-    ctx2.fillText(cDLabel, riseEnd + (activeW - riseEnd) / 2, H - 4);
+    ctx2.textBaseline = 'middle';
+    const drawZoneLabel = (x, w, val, color) => {
+        if (w < 18) return; // too narrow to label
+        const label = val > 0 ? `+${val}` : val < 0 ? `${val}` : '↕';
+        ctx2.fillStyle = val !== 0 ? color : 'rgba(255,255,255,0.25)';
+        ctx2.fillText(label, x + w / 2, H - 9);
+    };
+    drawZoneLabel(0,       riseEnd,            cAv, 'rgba(62,160,144,0.9)');
+    drawZoneLabel(riseEnd, fallEnd - riseEnd,   cDv, 'rgba(61,114,184,0.9)');
 }
 
 function initEnvCanvasInteraction() {
