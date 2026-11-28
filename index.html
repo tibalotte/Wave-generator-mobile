@@ -629,6 +629,44 @@
             display: flex; align-items: center; gap: 10px;
             margin-top: 10px; font-size: 0.85rem; cursor: pointer;
         }
+
+        /* ================================================================
+           Grand écran 16/9 (ex. 1920×1080 moins le navigateur ≈ 1920×950) :
+           toutes les cartes ouvertes, en 4 colonnes, sans défilement.
+           Les téléphones et écrans étroits gardent la colonne unique.
+           ================================================================ */
+        @media (min-width: 1280px) and (min-aspect-ratio: 3/2) {
+            .app { max-width: none; height: 100vh; min-height: 0; }
+            .app-header { padding: 10px 24px; }
+            .vis-container { height: 100px; gap: 12px; }
+            .vu-canvas { width: 48px; }
+            .vis-controls { gap: 10px; }
+            .btn-main { width: 130px; font-size: 1rem; gap: 6px; border-radius: 14px; }
+            .btn-main .icon { font-size: 1.4rem; }
+            .scroller {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                grid-template-rows: auto auto 1fr;
+                gap: 16px;
+                align-items: start;
+                padding: 16px 24px 20px;
+            }
+            .scroller > section { margin: 0; }
+            /* colonne 1 : Porteuse (grandit avec le Freq Sweep) ; 2 : Variation ;
+               3 : Stéréo ; 4 : Préréglages, Enveloppe, Sortie audio */
+            .scroller > section[aria-label="Porteuse"] { grid-column: 1; grid-row: 1 / span 3; }
+            .scroller > [data-acc="var"]     { grid-column: 2; grid-row: 1 / span 3; }
+            .scroller > [data-acc="pan"]     { grid-column: 3; grid-row: 1 / span 3; }
+            .scroller > [data-acc="presets"] { grid-column: 4; grid-row: 1; }
+            .scroller > [data-acc="env"]     { grid-column: 4; grid-row: 2; }
+            .scroller > [data-acc="device"]  { grid-column: 4; grid-row: 3; }
+            /* tout est visible : pas d'accordéon */
+            .acc.collapsed .acc-body { display: block; }
+            .acc-chevron { display: none; }
+            .acc-toggle { cursor: default; }
+            .acc.collapsed .section-title.acc-toggle,
+            .acc.collapsed .sweep-header.acc-toggle { margin-bottom: 12px; }
+        }
     </style>
 </head>
 
@@ -2538,7 +2576,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.16';
+const APP_VERSION = '1.17';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
