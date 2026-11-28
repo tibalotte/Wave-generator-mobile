@@ -1653,22 +1653,13 @@ function renderKnobs() {
         setTrack(cur);
         valEl.textContent = k.fmt(cur);
 
-        // iOS Safari: tap on track doesn't move thumb — handle touchstart on track manually
+        // Block track taps — only the thumb (circle) moves the slider
         input.addEventListener('touchstart', (e) => {
-            if (k.disabled) return;
-            if (state.varActive && state[VAR_LOCK_MAP[k.id]]) return;
-            const rect = input.getBoundingClientRect();
-            const pct  = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / rect.width));
-            const raw  = +k.min + pct * (k.max - k.min);
-            const v    = Math.round(raw / k.step) * k.step;
-            input.value = v;
-            state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
-            setTrack(v); valEl.textContent = k.fmt(v);
-            if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
-            if (k.id === 'attack' || k.id === 'detente') updateModBuffer();
-            if (audioInit) updateAudioParams();
-            saveState(); updateHSDisplays();
-        }, { passive: true });
+            const rect  = input.getBoundingClientRect();
+            const pct   = Math.max(0, Math.min(1, (input.value - input.min) / (input.max - input.min)));
+            const thumbX = rect.left + pct * rect.width;
+            if (Math.abs(e.touches[0].clientX - thumbX) > 30) e.preventDefault();
+        }, { passive: false });
 
         input.addEventListener('input', () => {
             if (k.id === 'freq' && state.sweepActive) return;
