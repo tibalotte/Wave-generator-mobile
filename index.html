@@ -463,8 +463,9 @@
         }
         .preset-save-row {
             display: flex;
-            gap: 10px;
+            gap: 8px;
             margin-top: 10px;
+            align-items: center;
         }
         .preset-name-input {
             flex-grow: 1;
@@ -479,8 +480,9 @@
         }
         .preset-name-input::placeholder { color: var(--ink-mute); }
         .btn-save-preset {
+            flex-shrink: 0;
             min-height: 44px;
-            padding: 8px 18px;
+            padding: 8px 14px;
             background: var(--go);
             border: 1.5px solid #0d7a3e;
             border-radius: 12px;
@@ -1650,6 +1652,23 @@ function renderKnobs() {
         };
         setTrack(cur);
         valEl.textContent = k.fmt(cur);
+
+        // iOS Safari: tap on track doesn't move thumb — handle touchstart on track manually
+        input.addEventListener('touchstart', (e) => {
+            if (k.disabled) return;
+            if (state.varActive && state[VAR_LOCK_MAP[k.id]]) return;
+            const rect = input.getBoundingClientRect();
+            const pct  = Math.max(0, Math.min(1, (e.touches[0].clientX - rect.left) / rect.width));
+            const raw  = +k.min + pct * (k.max - k.min);
+            const v    = Math.round(raw / k.step) * k.step;
+            input.value = v;
+            state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
+            setTrack(v); valEl.textContent = k.fmt(v);
+            if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
+            if (k.id === 'attack' || k.id === 'detente') updateModBuffer();
+            if (audioInit) updateAudioParams();
+            saveState(); updateHSDisplays();
+        }, { passive: true });
 
         input.addEventListener('input', () => {
             if (k.id === 'freq' && state.sweepActive) return;
