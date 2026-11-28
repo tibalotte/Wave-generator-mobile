@@ -629,6 +629,44 @@
             display: flex; align-items: center; gap: 10px;
             margin-top: 10px; font-size: 0.85rem; cursor: pointer;
         }
+
+        /* ================================================================
+           Grand écran 16/9 (ex. 1920×1080 moins le navigateur ≈ 1920×950) :
+           toutes les cartes ouvertes, en 4 colonnes, sans défilement.
+           Les téléphones et écrans étroits gardent la colonne unique.
+           ================================================================ */
+        @media (min-width: 1280px) and (min-aspect-ratio: 3/2) {
+            .app { max-width: none; height: 100vh; min-height: 0; }
+            .app-header { padding: 10px 24px; }
+            .vis-container { height: 100px; gap: 12px; }
+            .vu-canvas { width: 48px; }
+            .vis-controls { gap: 10px; }
+            .btn-main { width: 130px; font-size: 1rem; gap: 6px; border-radius: 14px; }
+            .btn-main .icon { font-size: 1.4rem; }
+            .scroller {
+                display: grid;
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+                grid-template-rows: auto auto 1fr;
+                gap: 16px;
+                align-items: start;
+                padding: 16px 24px 20px;
+            }
+            .scroller > section { margin: 0; }
+            /* colonne 1 : Porteuse (grandit avec le Freq Sweep) ; 2 : Variation ;
+               3 : Stéréo ; 4 : Préréglages, Enveloppe, Sortie audio */
+            .scroller > section[aria-label="Porteuse"] { grid-column: 1; grid-row: 1 / span 3; }
+            .scroller > [data-acc="var"]     { grid-column: 2; grid-row: 1 / span 3; }
+            .scroller > [data-acc="pan"]     { grid-column: 3; grid-row: 1 / span 3; }
+            .scroller > [data-acc="presets"] { grid-column: 4; grid-row: 1; }
+            .scroller > [data-acc="env"]     { grid-column: 4; grid-row: 2; }
+            .scroller > [data-acc="device"]  { grid-column: 4; grid-row: 3; }
+            /* tout est visible : pas d'accordéon */
+            .acc.collapsed .acc-body { display: block; }
+            .acc-chevron { display: none; }
+            .acc-toggle { cursor: default; }
+            .acc.collapsed .section-title.acc-toggle,
+            .acc.collapsed .sweep-header.acc-toggle { margin-bottom: 12px; }
+        }
     </style>
 </head>
 
@@ -1095,33 +1133,78 @@ function applyPreset(ps, name) {
 let ctx = null, audioInit = false;
 let merger, masterG, analyserL, analyserR;
 let carrierMix1;
-// Porteuse = 4 oscillateurs (une forme chacun), démarrés au même instant et
-// pilotés par la même fréquence : ils restent en phase. Leur mélange donne la
-// forme jouée ; sans variation, seule la forme choisie a un gain de 1.
+// Porteuse = UN seul oscillateur dont la forme est une PeriodicWave (série de
+// Fourier). Une forme intermédiaire = mélange des harmoniques de deux formes
+// voisines. (La v1.14 faisait tourner 4 oscillateurs en parallèle : ~2× le
+// calcul audio, ce qui faisait couper le son sur les petits téléphones.)
 // Axe de forme, du plus doux au plus riche en harmoniques :
 const CARRIER_TYPES = ['sine', 'triangle', 'sawtooth', 'square'];
-const carrierOscs = [], carrierGains = [];
-let liveShape = null; // position variée sur l'axe [0, 3] (null = forme choisie)
-// Compensation d'intensité entre formes d'onde : même énergie (RMS) pour toutes,
-// donc même intensité ressentie quand on change de forme ou qu'elle varie.
-// RMS mesurées des oscillateurs (crête ≈ 1) : sinus 0.707, triangle 0.577,
-// scie 0.487, carré 0.845. Cible 0.48 : la plus haute que la scie atteint sans
-// écrêter (crête 0.95), avec une petite marge. Gain = cible / RMS.
-const WAVE_RMS = { sine: 0.707, triangle: 0.577, sawtooth: 0.487, square: 0.845 };
+let carrierOsc = null;
+let liveShape = null;   // position variée sur l'axe [0, 3] (null = forme choisie)
+let shownShape = null;  // forme actuellement jouée (quantifiée), glisse vers la cible
+// Intensité égale : chaque forme (et chaque mélange) est mise à la même valeur
+// efficace (RMS), calculée exactement depuis ses harmoniques. 0.48 = la plus
+// haute que la scie atteint sans écrêter.
 const WAVE_TARGET_RMS = 0.48;
-const WAVE_GAIN = CARRIER_TYPES.map(t => WAVE_TARGET_RMS / WAVE_RMS[t]);
-// Mélange de deux formes voisines : elles ne sont pas parfaitement corrélées,
-// l'énergie creuse à mi-chemin. Corrélation mesurée entre voisines
-// (sinus-triangle, triangle-scie, scie-carré) pour compenser ce creux.
-const WAVE_NEIGHBOR_CORR = [0.993, 0.765, 0.86];
+const WAVE_HARMONICS = 128;
+const SHAPE_STEP = 0.05;  // formes pré-calculées tous les 5 % de l'axe (61 au plus)
+// Coefficients sinus (b_n) des formes de base, mêmes définitions que les
+// oscillateurs intégrés de Web Audio (donc mêmes phases).
+function baseCoeffs(type) {
+    const b = new Float32Array(WAVE_HARMONICS);
+    for (let n = 1; n < WAVE_HARMONICS; n++) {
+        if (type === 'sine') b[n] = n === 1 ? 1 : 0;
+        else if (type === 'square') b[n] = (n % 2) ? 4 / (Math.PI * n) : 0;
+        else if (type === 'sawtooth') b[n] = ((n % 2) ? 1 : -1) * 2 / (Math.PI * n);
+        else if (type === 'triangle') b[n] = 8 * Math.sin(n * Math.PI / 2) / (Math.PI * Math.PI * n * n);
+    }
+    return b;
+}
+const BASE_COEFFS = CARRIER_TYPES.map(baseCoeffs);
+const shapeWaveCache = new Map();
+function shapeWave(sp) {
+    const key = Math.round(sp / SHAPE_STEP);
+    if (shapeWaveCache.has(key)) return shapeWaveCache.get(key);
+    const q = key * SHAPE_STEP;
+    const i0 = Math.min(CARRIER_TYPES.length - 2, Math.floor(q)), f = q - i0;
+    const a = BASE_COEFFS[i0], c = BASE_COEFFS[i0 + 1];
+    // chaque forme ramenée à RMS 1 avant le mélange, puis le mélange à la cible
+    const rms = v => Math.sqrt(v.reduce((acc, x) => acc + x * x, 0) / 2);
+    const ra = rms(a), rc = rms(c);
+    const im = new Float32Array(WAVE_HARMONICS);
+    for (let n = 1; n < WAVE_HARMONICS; n++) im[n] = (1 - f) * a[n] / ra + f * c[n] / rc;
+    const k = WAVE_TARGET_RMS / rms(im);
+    for (let n = 1; n < WAVE_HARMONICS; n++) im[n] *= k;
+    const w = ctx.createPeriodicWave(new Float32Array(WAVE_HARMONICS), im, { disableNormalization: true });
+    shapeWaveCache.set(key, w);
+    return w;
+}
 function baseShape() { return Math.max(0, CARRIER_TYPES.indexOf(state.waveform || 'sine')); }
-function applyCarrierShape(now) {
-    if (!carrierGains.length) return;
-    const sp = Math.max(0, Math.min(CARRIER_TYPES.length - 1, liveShape ?? baseShape()));
-    const i0 = Math.min(CARRIER_TYPES.length - 2, Math.floor(sp)), f = sp - i0;
-    const rho = WAVE_NEIGHBOR_CORR[i0];
-    const mixNorm = 1 / Math.sqrt((1 - f) * (1 - f) + f * f + 2 * f * (1 - f) * rho);
-    carrierGains.forEach((g, i) => setParam('shape' + i, g.gain, Math.max(0, 1 - Math.abs(sp - i)) * WAVE_GAIN[i] * mixNorm, now));
+function targetShape() { return Math.max(0, Math.min(CARRIER_TYPES.length - 1, liveShape ?? baseShape())); }
+// Applique la forme jouée. Appelé à chaque image : la forme glisse vers la
+// cible par pas de 5 % (≈ 0,15 s pour passer d'une forme à la voisine), et
+// l'oscillateur ne change de table que si le pas quantifié a changé.
+function applyCarrierShape(dt) {
+    if (!carrierOsc) return;
+    const target = targetShape();
+    if (shownShape === null) shownShape = target;
+    else {
+        const maxStep = Math.max(SHAPE_STEP, (dt || 0) * 6);
+        shownShape += Math.max(-maxStep, Math.min(maxStep, target - shownShape));
+    }
+    const key = Math.round(shownShape / SHAPE_STEP);
+    if (carrierOsc._shapeKey === key) return;
+    carrierOsc._shapeKey = key;
+    carrierOsc.setPeriodicWave(shapeWave(shownShape));
+}
+// Le Sweep module la fréquence échantillon par échantillon : ce branchement
+// coûte du calcul, on ne le fait que s'il est actif.
+let sweepConnected = false;
+function connectSweep(on) {
+    if (!carrierOsc || on === sweepConnected) return;
+    if (on) sweepLFOGain.connect(carrierOsc.frequency);
+    else { try { sweepLFOGain.disconnect(carrierOsc.frequency); } catch (e) {} }
+    sweepConnected = on;
 }
 let balL, balR, amGain, depthGain;
 let modOsc, sweepShaper, sweepLFOGain;
@@ -1193,12 +1276,8 @@ function initAudio() {
 
     carrierMix1 = ctx.createGain();
     carrierMix1.gain.value = 1;
-    CARRIER_TYPES.forEach((type, i) => {
-        const o = ctx.createOscillator(); o.type = type;
-        const g = ctx.createGain(); g.gain.value = (i === baseShape()) ? WAVE_GAIN[i] : 0;
-        o.connect(g); g.connect(carrierMix1);
-        carrierOscs.push(o); carrierGains.push(g);
-    });
+    carrierOsc = ctx.createOscillator();
+    carrierOsc.connect(carrierMix1);
 
     amGain = ctx.createGain();
     balL = ctx.createGain(); balR = ctx.createGain();
@@ -1223,10 +1302,10 @@ function initAudio() {
     sweepShaper = ctx.createWaveShaper();
     sweepLFOGain = ctx.createGain();
     sweepShaper.connect(sweepLFOGain);
-    carrierOscs.forEach(o => sweepLFOGain.connect(o.frequency));
 
-    const tStart = ctx.currentTime + 0.05;          // même instant pour les 4 : en phase
-    carrierOscs.forEach(o => { o.frequency.value = state.freq; o.start(tStart); });
+    carrierOsc.frequency.value = state.freq;
+    applyCarrierShape(0);
+    carrierOsc.start();
 
     updateModBuffer();
     updatePanBuffer();
@@ -1419,10 +1498,11 @@ function updateAudioParams() {
     setParam('master', masterG.gain, state.playing ? state.volume / 100 : 0, now);
     if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : state.rythm);
 
-    applyCarrierShape(now);
+    applyCarrierShape(0);
+    connectSweep(!!state.sweepActive);
 
     const cf = state.sweepActive ? (state.sweepLo + state.sweepHi)/2 : state.freq;
-    carrierOscs.forEach((o, i) => setParam('cf' + i, o.frequency, cf, now));
+    setParam('cf', carrierOsc.frequency, cf, now);
 
     const depth = state.depth / 100;
     const amBase = 1.0 - depth/2;
@@ -1905,7 +1985,7 @@ function updateHSDisplays() {
 function tickVariation(ts) {
     if (!(state.varActive && state.varCurveOn)) stopCurveVariation();
     if (!(state.varActive && state.varShapeOn) && liveShape !== null) {
-        liveShape = null; if (audioInit) applyCarrierShape(ctx.currentTime);
+        liveShape = null;
     }
     if (!state.varActive) { varPrevTime = null; return; }
     if (varPrevTime === null) { varPrevTime = ts; return; }
@@ -1937,7 +2017,6 @@ function tickVariation(ts) {
         // ± profondeur % de l'axe complet (Sinus → Carré), autour de la forme choisie
         const span = CARRIER_TYPES.length - 1;
         liveShape = Math.max(0, Math.min(span, baseShape() + oscOf('shape') * state.varShapeDepth / 100 * span));
-        if (audioInit) applyCarrierShape(ctx.currentTime);
     }
     // interpolateToTargets() in animate() handles the actual state/audio updates
 }
@@ -2451,6 +2530,7 @@ function animate() {
     }
 
     tickVariation(now);
+    if (audioInit) applyCarrierShape(dt);
     interpolateToTargets(dt);
     if (state.sweepActive && state.playing && !state.hold) {
         let lfo = sampleCustomCurve(currentPhaseIntegrator) * 2 - 1;
@@ -2538,7 +2618,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.16';
+const APP_VERSION = '1.17';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
