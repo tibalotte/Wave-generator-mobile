@@ -78,17 +78,18 @@
             gap: 8px;
             height: 54px;
             margin: 0;
-            position: relative;
+            align-items: stretch;
         }
         .vis-controls {
-            position: absolute;
-            top: 6px; left: 8px;
             display: flex;
-            gap: 6px;
-            z-index: 5;
+            flex-direction: column;
+            gap: 5px;
+            justify-content: center;
+            flex-shrink: 0;
         }
         .scope-canvas {
-            flex-grow: 1;
+            flex: 1 1 0;
+            min-width: 0;
             background: #0a151a;
             border-radius: 12px;
             display: block;
@@ -516,20 +517,20 @@
         .ios-msg { margin-top: 8px; font-size: 0.9rem; color: var(--on-brand); display: none; }
 
         .btn-main {
-            height: 34px;
-            padding: 0 12px;
-            border-radius: 10px;
-            font-size: 0.85rem;
+            height: 26px;
+            padding: 0 8px;
+            border-radius: 8px;
+            font-size: 0.72rem;
             font-weight: 700;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
+            gap: 4px;
             cursor: pointer;
             user-select: none;
             touch-action: none;
             -webkit-tap-highlight-color: transparent;
-            border: 2px solid transparent;
+            border: 1.5px solid transparent;
         }
         .btn-play {
             background: var(--go);
@@ -550,7 +551,7 @@
             border-color: #8c6708;
             color: #fff;
         }
-        .btn-main .icon { font-size: 0.9rem; }
+        .btn-main .icon { font-size: 0.72rem; }
 
         /* ---- Focus visible (2.4.7 / 2.4.13) ---- */
         button:focus-visible,
@@ -610,6 +611,7 @@
 <div class="app">
     <header class="app-header">
         <div class="vis-container">
+            <canvas class="scope-canvas" id="scopeCanvas" aria-hidden="true"></canvas>
             <div class="vis-controls">
                 <button type="button" class="btn-main btn-play" id="btnPlay" aria-pressed="false">
                     <span class="icon" aria-hidden="true">▶</span><span>Play</span>
@@ -618,7 +620,6 @@
                     <span class="icon" aria-hidden="true">⏸</span><span>Hold</span>
                 </button>
             </div>
-            <canvas class="scope-canvas" id="scopeCanvas" aria-hidden="true"></canvas>
             <canvas class="vu-canvas" id="vuCanvas" aria-hidden="true"></canvas>
         </div>
     </header>
