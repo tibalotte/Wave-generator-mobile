@@ -550,7 +550,11 @@
             font-size: 16px;
             background: rgba(255,255,255,0.08);
             color: var(--ink);
+            color-scheme: dark; /* liste déroulante sombre (Windows/Chrome) */
         }
+        /* Options : fond opaque sombre, sinon texte clair sur fond blanc */
+        select option { background: var(--surface); color: var(--ink); }
+        select option:checked { background: var(--brand); color: var(--on-brand); }
 
         .btn-main {
             width: 60px;
