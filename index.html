@@ -1137,7 +1137,10 @@ function restoreVarBase(k) {
 
 function initAudio() {
     if (audioInit) return;
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // latencyHint 'playback' : tampon audio plus grand. La latence ne compte pas
+    // ici, et un petit tampon craque (sous-alimentation) sur les téléphones modestes.
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: 'playback' }); } catch (e) { ctx = new AC(); }
 
     merger = ctx.createChannelMerger(2);
     masterG = ctx.createGain(); masterG.gain.value = 0;
@@ -1356,23 +1359,34 @@ function randomize() {
     if (audioInit) { updateModBuffer(); if (state.panLinkRatio) updatePanBuffer(); }
 }
 
+// updateAudioParams() est appelé à chaque image pendant la Variation : on
+// n'envoie au moteur audio que ce qui a réellement changé. Réassigner les
+// courbes des WaveShapers à chaque image (copie + verrou côté audio) et
+// empiler ~60 événements/s sur chaque AudioParam faisait craquer le son sur
+// les petits téléphones.
+const _ap = {};
+function setParam(key, param, value, now) {
+    if (_ap[key] === value) return;
+    _ap[key] = value;
+    param.setTargetAtTime(value, now, 0.05);
+}
 function updateAudioParams() {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    masterG.gain.setTargetAtTime(state.playing ? state.volume / 100 : 0, now, 0.05);
+    setParam('master', masterG.gain, state.playing ? state.volume / 100 : 0, now);
     if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : state.rythm);
 
     const wf = state.waveform || 'sine';
     if (carrierOsc.type !== wf) carrierOsc.type = wf;
 
     const cf = state.sweepActive ? (state.sweepLo + state.sweepHi)/2 : state.freq;
-    carrierOsc.frequency.setTargetAtTime(cf, now, 0.05);
+    setParam('cf', carrierOsc.frequency, cf, now);
 
     const depth = state.depth / 100;
     const amBase = 1.0 - depth/2;
-    amGain.gain.setTargetAtTime(amBase, now, 0.05);
-    depthGain.gain.setTargetAtTime(depth/2, now, 0.05);
+    setParam('am', amGain.gain, amBase, now);
+    setParam('depth', depthGain.gain, depth/2, now);
 
     // Balance = centre du panoramique ; l'auto-pan (largeur pd) fait osciller
     // la position autour de ce centre. Les WaveShapers appliquent la loi de
@@ -1380,23 +1394,30 @@ function updateAudioParams() {
     // pd=0 ⇒ courbe plate = Balance statique.
     const b = state.balance / 100;
     const pd = state.panActive ? state.panDepth / 100 : 0;
-    panShaperL.curve = panCurve('L', b, pd);
-    panShaperR.curve = panCurve('R', b, pd);
+    const panKey = b + '|' + pd;
+    if (_ap.pan !== panKey) {
+        _ap.pan = panKey;
+        panShaperL.curve = panCurve('L', b, pd);
+        panShaperR.curve = panCurve('R', b, pd);
+    }
     const panMult = PAN_MULTS[state.panSync];
     const panRate = panMult !== null ? state.rythm * panMult : state.panRate;
     if (panOsc) setLfoRate(panClock, panOsc, state.hold ? 0 : panRate);
 
     let sr = state.sweepActive ? (state.sweepHi - state.sweepLo)/2 : 0;
     if (state.invertSweep) sr = -sr;
-    sweepLFOGain.gain.setTargetAtTime(sr, now, 0.05);
+    setParam('sr', sweepLFOGain.gain, sr, now);
 
-    if (state.doubleSweep && state.sweepActive) {
-        const c = new Float32Array(2048);
-        for (let i = 0; i < 2048; i++) c[i] = 2 * Math.abs((i/2047)*2 - 1) - 1;
-        sweepShaper.curve = c;
-    } else {
-        const c = new Float32Array([-1, 1]);
-        sweepShaper.curve = c;
+    const dbl = !!(state.doubleSweep && state.sweepActive);
+    if (_ap.dbl !== dbl) {
+        _ap.dbl = dbl;
+        if (dbl) {
+            const c = new Float32Array(2048);
+            for (let i = 0; i < 2048; i++) c[i] = 2 * Math.abs((i/2047)*2 - 1) - 1;
+            sweepShaper.curve = c;
+        } else {
+            sweepShaper.curve = new Float32Array([-1, 1]);
+        }
     }
 }
 
@@ -2359,7 +2380,7 @@ function drawVU(pkL, pkR, h) {
     col(pad + colW + gap, vu.R, vu.pR);
 }
 
-let lastTime = performance.now();
+let lastTime = performance.now(), animFrame = 0;
 function animate() {
     const now = performance.now();
     const dt = (now - lastTime) / 1000;
@@ -2389,7 +2410,8 @@ function animate() {
         if (r) r.valEl.textContent = r.def.fmt(Math.round(instFreq));
     }
 
-    drawScope();
+    // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
+    if ((animFrame++ & 1) === 0) drawScope();
     requestAnimationFrame(animate);
 }
 
@@ -2466,7 +2488,35 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
+
+// iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
+// coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
+// Versions plus anciennes : un élément <audio> (silencieux, en boucle) lancé
+// dans le geste de l'utilisateur fait passer la page en catégorie lecture.
+let iosKeepAlive = null;
+function silentWavURL() {
+    const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function unlockIOSPlayback() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+                  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (!isIOS || iosKeepAlive) return;
+    try {
+        iosKeepAlive = new Audio(silentWavURL());
+        iosKeepAlive.loop = true;
+        iosKeepAlive.setAttribute('playsinline', '');
+        const pr = iosKeepAlive.play();
+        if (pr && pr.catch) pr.catch(() => { iosKeepAlive = null; });
+    } catch (e) { iosKeepAlive = null; }
+}
 
 // --- BOOT ---
 window.addEventListener('load', () => {
@@ -2491,14 +2541,8 @@ window.addEventListener('load', () => {
     renderPresets();
 
     document.getElementById('btnPlay').addEventListener('click', () => {
+        unlockIOSPlayback();
         if (!audioInit) initAudio();
-        // iOS : jouer un buffer silencieux d'1 sample dans ce geste utilisateur
-        // force Safari à basculer en catégorie "playback" (non muté par le switch silencieux).
-        try {
-            const ub = ctx.createBuffer(1, 1, ctx.sampleRate);
-            const us = ctx.createBufferSource(); us.buffer = ub;
-            us.connect(ctx.destination); us.start(0);
-        } catch(e) {}
         if (ctx.state === 'suspended') ctx.resume().then(togglePlay).catch(togglePlay);
         else togglePlay();
     });
