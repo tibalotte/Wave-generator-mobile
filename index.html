@@ -538,7 +538,6 @@
             background: rgba(255,255,255,0.08);
             color: var(--ink);
         }
-        .ios-msg { margin-top: 8px; font-size: 0.9rem; color: var(--on-brand); display: none; }
 
         .btn-main {
             width: 60px;
@@ -864,7 +863,6 @@
                 </select>
             </div>
         </section>
-        <p class="ios-msg" id="iosDeviceMsg">⚠️ iOS : vérifiez que le commutateur silencieux est désactivé et que le volume est monté. Le son est dirigé vers la sortie par défaut (jack ou Bluetooth).</p>
     </main>
 </div>
 
@@ -2494,7 +2492,6 @@ function setupDevices() {
     if (isIOS) {
         const ds = document.getElementById('deviceSection');
         if (ds) ds.style.display = 'none';
-        document.getElementById('iosDeviceMsg').style.display = 'block';
     } else {
         navigator.mediaDevices && navigator.mediaDevices.getUserMedia({ audio: true }).then(() => {
             navigator.mediaDevices.enumerateDevices().then(devices => {
@@ -2543,7 +2540,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
