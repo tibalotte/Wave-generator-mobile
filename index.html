@@ -725,6 +725,36 @@
                             <span class="hs-val" id="varFreqDepthVal">±20%</span>
                         </div>
                     </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varRatioOn" aria-label="Varier la fenêtre active">
+                            <span>Actif</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varRatioDepth" min="5" max="60" step="5">
+                            <span class="hs-val" id="varRatioDepthVal">±30%</span>
+                        </div>
+                    </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varAttackOn" aria-label="Varier la montée">
+                            <span>Montée</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varAttackDepth" min="5" max="60" step="5">
+                            <span class="hs-val" id="varAttackDepthVal">±30%</span>
+                        </div>
+                    </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varDetenteOn" aria-label="Varier la descente">
+                            <span>Descente</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varDetenteDepth" min="5" max="60" step="5">
+                            <span class="hs-val" id="varDetenteDepthVal">±30%</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -899,6 +929,9 @@ const defaultState = {
     varRythmOn: false, varRythmDepth: 40,
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
+    varRatioOn: false,  varRatioDepth: 30,
+    varAttackOn: false, varAttackDepth: 30,
+    varDetenteOn: false, varDetenteDepth: 30,
     panActive: false, panRate: 0.3, panDepth: 70, panRatio: 50,
     panSync: 'free', panPhase: 0, panLinkRatio: false
 };
@@ -922,6 +955,9 @@ function loadState() {
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
+    state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
+    state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
+    state.varDetenteDepth = Math.max(5, Math.min(60, state.varDetenteDepth ?? 30));
     state.attack       = Math.max(5,    Math.min(95,  state.attack       ?? 50));
     state.detente      = Math.max(5,    Math.min(95,  state.detente      ?? 50));
     state.attackCurve  = Math.max(-100, Math.min(100, state.attackCurve  ?? 0));
@@ -1630,7 +1666,24 @@ function tickVariation(ts) {
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
         if (Math.abs(v - state.freq) > 1) { state.freq = v; syncKnob('freq'); changed = true; }
     }
-    if (changed && audioInit) updateAudioParams();
+    let shapeChanged = false;
+    if (state.varRatioOn) {
+        const base = varBase.ratio ?? state.ratio;
+        const v = Math.max(5, Math.min(95, base * (1 + osc * state.varRatioDepth / 100)));
+        if (Math.abs(v - state.ratio) > 0.5) { state.ratio = v; syncKnob('ratio'); shapeChanged = true; }
+    }
+    if (state.varAttackOn) {
+        const base = varBase.attack ?? state.attack;
+        const v = Math.max(5, Math.min(95, base * (1 + osc * state.varAttackDepth / 100)));
+        if (Math.abs(v - state.attack) > 0.5) { state.attack = v; syncKnob('attack'); shapeChanged = true; }
+    }
+    if (state.varDetenteOn) {
+        const base = varBase.detente ?? state.detente;
+        const v = Math.max(5, Math.min(95, base * (1 + osc * state.varDetenteDepth / 100)));
+        if (Math.abs(v - state.detente) > 0.5) { state.detente = v; syncKnob('detente'); shapeChanged = true; }
+    }
+    if (shapeChanged && audioInit) { updateModBuffer(); drawEnvPreview(); }
+    if ((changed || shapeChanged) && audioInit) updateAudioParams();
 }
 
 function initVariation() {
@@ -1658,7 +1711,7 @@ function initVariation() {
     toggle.addEventListener('change', () => {
         state.varActive = toggle.checked;
         if (state.varActive) {
-            varBase = { rythm: state.rythm, depth: state.depth, freq: state.freq };
+            varBase = { rythm: state.rythm, depth: state.depth, freq: state.freq, ratio: state.ratio, attack: state.attack, detente: state.detente };
             varPhase = 0; varPrevTime = null;
         }
         saveState();
@@ -1667,7 +1720,10 @@ function initVariation() {
     const TARGETS = [
         { onId:'varRythmOn', depthId:'varRythmDepth', depthValId:'varRythmDepthVal', onKey:'varRythmOn', depthKey:'varRythmDepth', max:80 },
         { onId:'varDepthOn', depthId:'varDepthDepth', depthValId:'varDepthDepthVal', onKey:'varDepthOn', depthKey:'varDepthDepth', max:80 },
-        { onId:'varFreqOn',  depthId:'varFreqDepth',  depthValId:'varFreqDepthVal',  onKey:'varFreqOn',  depthKey:'varFreqDepth',  max:50 },
+        { onId:'varFreqOn',     depthId:'varFreqDepth',     depthValId:'varFreqDepthVal',     onKey:'varFreqOn',     depthKey:'varFreqDepth',     max:50 },
+        { onId:'varRatioOn',    depthId:'varRatioDepth',    depthValId:'varRatioDepthVal',    onKey:'varRatioOn',    depthKey:'varRatioDepth',    max:60 },
+        { onId:'varAttackOn',   depthId:'varAttackDepth',   depthValId:'varAttackDepthVal',   onKey:'varAttackOn',   depthKey:'varAttackDepth',   max:60 },
+        { onId:'varDetenteOn',  depthId:'varDetenteDepth',  depthValId:'varDetenteDepthVal',  onKey:'varDetenteOn',  depthKey:'varDetenteDepth',  max:60 },
     ];
     TARGETS.forEach(t => {
         const cb = document.getElementById(t.onId);
@@ -1706,7 +1762,7 @@ function syncAllUI() {
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
         if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
-        [['Rythm', 80], ['Depth', 80], ['Freq', 50]].forEach(([p, mx]) => {
+        [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Ratio', 60], ['Attack', 60], ['Detente', 60]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
             const dv = document.getElementById('var'+p+'DepthVal');
