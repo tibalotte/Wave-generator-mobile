@@ -728,6 +728,16 @@
                             <span class="hs-val" id="varFreqDepthVal">±20%</span>
                         </div>
                     </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varCurveOn" aria-label="Varier la forme de la courbe">
+                            <span>Courbe</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varCurveDepth" min="5" max="50" step="5">
+                            <span class="hs-val" id="varCurveDepthVal">±25 pts</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -942,6 +952,7 @@ const defaultState = {
     varRythmOn: false, varRythmDepth: 40,
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
+    varCurveOn: false, varCurveDepth: 25,
     varRatioOn: false,  varRatioDepth: 30,
     varAttackOn: false, varAttackDepth: 30,
     varDetenteOn: false, varDetenteDepth: 30,
@@ -970,6 +981,7 @@ function loadState() {
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
+    state.varCurveDepth = Math.max(5, Math.min(50, state.varCurveDepth ?? 25));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
     state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
     state.varDetenteDepth = Math.max(5, Math.min(60, state.varDetenteDepth ?? 30));
@@ -1061,7 +1073,7 @@ let panOsc, panShaperL, panShaperR;
 let varPhase = 0, varPrevTime = null;
 // Rythme et fréquence : variation relative (base × (1 ± %)).
 // Profondeur, Actif, Montée, Descente sont déjà en % : variation en points (base ± n).
-const VAR_POINT_KEYS = ['varDepthDepth'];
+const VAR_POINT_KEYS = ['varDepthDepth', 'varCurveDepth'];
 // Mode aléatoire : bruit lissé indépendant par paramètre.
 // Points de contrôle tirés au hasard dans [-1, 1], ~2 par période,
 // reliés par une spline Catmull-Rom (pas d'arrêt aux points, pas d'à-coup).
@@ -1370,7 +1382,10 @@ function catmullRomY(pts, x) {
     return Math.max(0, Math.min(1, y));
 }
 
-function sampleCustomCurve(t) { return catmullRomY(state.customCurve, t); }
+// liveCurve : copie variée de la courbe (Variation › Courbe). La courbe de
+// l'utilisateur (state.customCurve) reste la base et n'est jamais modifiée.
+let liveCurve = null, liveCurveLastBuild = 0;
+function sampleCustomCurve(t) { return catmullRomY(liveCurve || state.customCurve, t); }
 
 let curveCanvas, curveCx, curveDragIdx = -1, curveLongPressTimer = null, curveDragMoved = false;
 
@@ -1430,6 +1445,18 @@ function drawCurveEditor() {
         }
         cx.strokeStyle = '#1f9d57';
         cx.lineWidth = 2.5; cx.stroke();
+    }
+
+    // courbe réellement jouée pendant la variation
+    if (liveCurve) {
+        cx.save();
+        cx.setLineDash([5, 4]); cx.strokeStyle = 'rgba(255,255,255,0.7)'; cx.lineWidth = 1.8;
+        cx.beginPath();
+        for (let i = 0; i <= 120; i++) {
+            const t = i / 120, y = catmullRomY(liveCurve, t);
+            i ? cx.lineTo(t * w, (1 - y) * h) : cx.moveTo(t * w, (1 - y) * h);
+        }
+        cx.stroke(); cx.restore();
     }
 
     // points de contrôle
@@ -1722,6 +1749,7 @@ function updateHSDisplays() {
 }
 
 function tickVariation(ts) {
+    if (!(state.varActive && state.varCurveOn)) stopCurveVariation();
     if (!state.varActive) { varPrevTime = null; return; }
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
@@ -1747,7 +1775,42 @@ function tickVariation(ts) {
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
         if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
+    if (state.varCurveOn) tickCurveVariation(ts, dPhase, random);
     // interpolateToTargets() in animate() handles the actual state/audio updates
+}
+
+// Chaque point bouge autour de sa position de base :
+// hauteur ± profondeur (points), position ± profondeur/2 (%), sans jamais
+// dépasser 40 % de l'écart avec ses voisins (l'ordre des points est conservé).
+// Les deux extrémités bougent ensemble : pas de saut entre deux cycles.
+// Aléatoire : chaque point dérive indépendamment. Cyclique : même sinusoïde,
+// décalée d'un point à l'autre (la forme ondule).
+function tickCurveVariation(ts, dPhase, random) {
+    const base = state.customCurve, n = base.length, amp = state.varCurveDepth / 100;
+    const osc = (key, i) => random ? noiseOsc(key + i, dPhase) : Math.sin(2 * Math.PI * (varPhase + i * 0.37 + (key === 'cx' ? 0.25 : 0)));
+    // une seule lecture par point et par image (le bruit avance à chaque lecture)
+    const oy = base.map((q, i) => i === n - 1 ? null : osc('cy', i));
+    oy[n - 1] = oy[0];                              // dernière extrémité = première
+    const out = base.map((q, i) => {
+        const y = Math.max(0, Math.min(1, q.y + oy[i] * amp));
+        if (i === 0 || i === n - 1) return { x: q.x, y };
+        const gap = Math.min(q.x - base[i-1].x, base[i+1].x - q.x);
+        const ax = Math.min(amp / 2, 0.4 * gap);
+        return { x: q.x + osc('cx', i) * ax, y };
+    });
+    liveCurve = out;
+    // Reconstruire le buffer audio ~12 fois/s (assez pour une variation lente)
+    if (ts - liveCurveLastBuild > 80) {
+        liveCurveLastBuild = ts;
+        if (audioInit) updateModBuffer();
+        if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
+    }
+}
+function stopCurveVariation() {
+    if (!liveCurve) return;
+    liveCurve = null;
+    if (audioInit) updateModBuffer();
+    drawCurveEditor();
 }
 
 const VAR_LOCK_MAP = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn' };
@@ -1811,6 +1874,7 @@ function initVariation() {
         { onId:'varRythmOn', depthId:'varRythmDepth', depthValId:'varRythmDepthVal', onKey:'varRythmOn', depthKey:'varRythmDepth', max:80 },
         { onId:'varDepthOn', depthId:'varDepthDepth', depthValId:'varDepthDepthVal', onKey:'varDepthOn', depthKey:'varDepthDepth', max:80 },
         { onId:'varFreqOn',     depthId:'varFreqDepth',     depthValId:'varFreqDepthVal',     onKey:'varFreqOn',     depthKey:'varFreqDepth',     max:50 },
+        { onId:'varCurveOn',    depthId:'varCurveDepth',    depthValId:'varCurveDepthVal',    onKey:'varCurveOn',    depthKey:'varCurveDepth',    max:50 },
     ];
     TARGETS.forEach(t => {
         const cb = document.getElementById(t.onId);
@@ -1857,7 +1921,7 @@ function syncAllUI() {
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
         if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
-        [['Rythm', 80], ['Depth', 80], ['Freq', 50]].forEach(([p, mx]) => {
+        [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Curve', 50]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
             const dv = document.getElementById('var'+p+'DepthVal');
