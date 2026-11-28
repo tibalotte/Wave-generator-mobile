@@ -799,7 +799,7 @@
                 </select>
             </div>
         </section>
-        <p class="ios-msg" id="iosDeviceMsg">Le son est dirigé vers le périphérique iOS par défaut.</p>
+        <p class="ios-msg" id="iosDeviceMsg">⚠️ iOS : vérifiez que le commutateur silencieux est désactivé et que le volume est monté. Le son est dirigé vers la sortie par défaut (jack ou Bluetooth).</p>
     </main>
 </div>
 
@@ -2049,7 +2049,14 @@ window.addEventListener('load', () => {
 
     document.getElementById('btnPlay').addEventListener('click', () => {
         if (!audioInit) initAudio();
-        if (ctx.state === 'suspended') ctx.resume().then(togglePlay);
+        // iOS : jouer un buffer silencieux d'1 sample dans ce geste utilisateur
+        // force Safari à basculer en catégorie "playback" (non muté par le switch silencieux).
+        try {
+            const ub = ctx.createBuffer(1, 1, ctx.sampleRate);
+            const us = ctx.createBufferSource(); us.buffer = ub;
+            us.connect(ctx.destination); us.start(0);
+        } catch(e) {}
+        if (ctx.state === 'suspended') ctx.resume().then(togglePlay).catch(togglePlay);
         else togglePlay();
     });
     document.getElementById('btnHold').addEventListener('click', () => {
