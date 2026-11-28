@@ -82,9 +82,9 @@
         }
         .vis-controls {
             display: flex;
-            flex-direction: column;
-            gap: 5px;
-            justify-content: center;
+            flex-direction: row;
+            gap: 6px;
+            align-items: stretch;
             flex-shrink: 0;
         }
         .scope-canvas {
@@ -517,15 +517,16 @@
         .ios-msg { margin-top: 8px; font-size: 0.9rem; color: var(--on-brand); display: none; }
 
         .btn-main {
-            height: 26px;
-            padding: 0 8px;
-            border-radius: 8px;
+            width: 60px;
+            padding: 0;
+            border-radius: 10px;
             font-size: 0.72rem;
             font-weight: 700;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 3px;
             cursor: pointer;
             user-select: none;
             touch-action: none;
@@ -620,7 +621,7 @@
                     <span class="icon" aria-hidden="true">⏸</span><span>Hold</span>
                 </button>
             </div>
-            <canvas class="vu-canvas" id="vuCanvas" aria-hidden="true"></canvas>
+            <canvas class="vu-canvas" id="vuCanvas" aria-hidden="true" style="display:none"></canvas>
         </div>
     </header>
 
