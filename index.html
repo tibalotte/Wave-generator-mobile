@@ -974,6 +974,7 @@ function loadState() {
     Object.keys(defaultState).forEach(k => {
         if (state[k] === undefined) state[k] = defaultState[k];
     });
+    if (!state.varBase || typeof state.varBase !== 'object') captureAllVarBases();
 }
 
 let _applyingPreset = false;
@@ -1012,6 +1013,13 @@ function saveUserPresets(list) { localStorage.setItem(USER_PRESETS_KEY, JSON.str
 function applyPreset(ps, name) {
     _applyingPreset = true;
     Object.assign(state, ps);
+    if (ps.varBase && typeof ps.varBase === 'object') {
+        state.varBase = Object.assign({}, ps.varBase);
+        VAR_PARAMS.forEach(k => { if (typeof state.varBase[k] === 'number') state[k] = state.varBase[k]; });
+    } else {
+        captureAllVarBases();
+    }
+    VAR_PARAMS.forEach(k => { delete targets[k]; });
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
     state.sweepHi = Math.max(state.sweepLo + 10, Math.min(1200, state.sweepHi || 900));
     Object.keys(defaultState).forEach(k => { if (state[k] === undefined) state[k] = defaultState[k]; });
@@ -1032,7 +1040,27 @@ let modOsc, sweepShaper, sweepLFOGain;
 let panOsc, panShaperL, panShaperR;
 
 // --- VARIATION ---
-let varPhase = 0, varPrevTime = null, varBase = {};
+let varPhase = 0, varPrevTime = null;
+// Valeur de base (réglée par l'utilisateur) autour de laquelle chaque paramètre varie.
+// Stockée dans state pour survivre au rechargement : sinon on repartirait de la
+// valeur déjà modulée et la base dériverait.
+const VAR_PARAMS = ['rythm','depth','freq','ratio','attack','detente'];
+const VAR_FLAG = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn', ratio:'varRatioOn', attack:'varAttackOn', detente:'varDetenteOn' };
+function captureVarBase(k) {
+    // nouvel objet : ne jamais muter une base partagée avec un preset sauvegardé
+    const prev = (state.varBase && typeof state.varBase === 'object') ? state.varBase : {};
+    state.varBase = Object.assign({}, prev, { [k]: state[k] });
+}
+function captureAllVarBases() { VAR_PARAMS.forEach(captureVarBase); }
+function varBaseOf(k) {
+    const b = state.varBase && state.varBase[k];
+    return (typeof b === 'number' && isFinite(b)) ? b : state[k];
+}
+// Ramène un paramètre à sa base quand sa variation s'arrête
+function restoreVarBase(k) {
+    const b = varBaseOf(k);
+    targets[k] = b;
+}
 
 function initAudio() {
     if (audioInit) return;
@@ -1820,32 +1848,32 @@ function tickVariation(ts) {
     const osc = Math.sin(2 * Math.PI * varPhase);
     let changed = false;
     if (state.varRythmOn) {
-        const base = varBase.rythm ?? state.rythm;
+        const base = varBaseOf('rythm');
         const v = Math.max(0.05, Math.min(5, base * (1 + osc * state.varRythmDepth / 100)));
         if (Math.abs(v - (targets.rythm ?? state.rythm)) > 0.005) { targets.rythm = v; changed = true; }
     }
     if (state.varDepthOn) {
-        const base = varBase.depth ?? state.depth;
+        const base = varBaseOf('depth');
         const v = Math.max(0, Math.min(100, base * (1 + osc * state.varDepthDepth / 100)));
         if (Math.abs(v - (targets.depth ?? state.depth)) > 0.5) { targets.depth = v; changed = true; }
     }
     if (state.varFreqOn && !state.sweepActive) {
-        const base = varBase.freq ?? state.freq;
+        const base = varBaseOf('freq');
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
         if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
     if (state.varRatioOn) {
-        const base = varBase.ratio ?? state.ratio;
+        const base = varBaseOf('ratio');
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varRatioDepth / 100)));
         if (Math.abs(v - (targets.ratio ?? state.ratio)) > 0.5) { targets.ratio = v; changed = true; }
     }
     if (state.varAttackOn) {
-        const base = varBase.attack ?? state.attack;
+        const base = varBaseOf('attack');
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varAttackDepth / 100)));
         if (Math.abs(v - (targets.attack ?? state.attack)) > 0.5) { targets.attack = v; changed = true; }
     }
     if (state.varDetenteOn) {
-        const base = varBase.detente ?? state.detente;
+        const base = varBaseOf('detente');
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varDetenteDepth / 100)));
         if (Math.abs(v - (targets.detente ?? state.detente)) > 0.5) { targets.detente = v; changed = true; }
     }
@@ -1894,8 +1922,10 @@ function initVariation() {
     toggle.addEventListener('change', () => {
         state.varActive = toggle.checked;
         if (state.varActive) {
-            varBase = { rythm: state.rythm, depth: state.depth, freq: state.freq, ratio: state.ratio, attack: state.attack, detente: state.detente };
+            captureAllVarBases();
             varPhase = 0; varPrevTime = null;
+        } else {
+            VAR_PARAMS.forEach(k => { if (state[VAR_FLAG[k]]) restoreVarBase(k); });
         }
         saveState(); updateVarLocks();
     });
@@ -1916,7 +1946,14 @@ function initVariation() {
         dr.value = state[t.depthKey];
         dv.textContent = `±${state[t.depthKey]}%`;
         dr.style.setProperty('--hs-fill', ((state[t.depthKey] - 5) / (t.max - 5) * 100) + '%');
-        cb.addEventListener('change', () => { state[t.onKey] = cb.checked; saveState(); updateVarLocks(); });
+        cb.addEventListener('change', () => {
+            const param = Object.keys(VAR_FLAG).find(k => VAR_FLAG[k] === t.onKey);
+            if (state.varActive && param) {
+                if (cb.checked) captureVarBase(param);   // base = valeur actuelle du slider
+                else restoreVarBase(param);              // retour à la base
+            }
+            state[t.onKey] = cb.checked; saveState(); updateVarLocks();
+        });
         dr.addEventListener('input', () => {
             const v = parseInt(dr.value);
             state[t.depthKey] = v;
