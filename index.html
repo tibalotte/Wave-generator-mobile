@@ -931,6 +931,17 @@
         <button type="button" id="diagClose">Fermer</button>
     </div>
     <div class="diag-row">
+        <label for="diagRate">Fréquence moteur</label>
+        <select id="diagRate">
+            <option value="auto">auto</option>
+            <option value="44100">44100 Hz</option>
+            <option value="48000">48000 Hz</option>
+        </select>
+    </div>
+    <div class="diag-row">
+        <button type="button" id="diagTone">Tonalité test 440 Hz (sans Web Audio)</button>
+    </div>
+    <div class="diag-row">
         <label><input type="checkbox" id="diagNoScope"> Couper oscillo/VU</label>
     </div>
 </div>
@@ -1299,6 +1310,31 @@ const isIOSDevice = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
 function latencyPref() {
     try { return localStorage.getItem(LATENCY_KEY) || 'auto'; } catch (e) { return 'auto'; }
 }
+const RATE_KEY = 'stimgen_samplerate';
+function ratePref() {
+    try { return localStorage.getItem(RATE_KEY) || 'auto'; } catch (e) { return 'auto'; }
+}
+// Tonalité de contrôle jouée par un simple lecteur <audio> (pas de Web Audio) :
+// si elle coupe aussi, le défaut vient de la sortie audio du téléphone.
+let diagToneEl = null;
+function toneWavURL() {
+    const sr = 48000, n = sr, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, 'data'); v.setUint32(40, n * 2, true);
+    // 440 périodes exactes en 1 s : la boucle se raccorde sans saut
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 440 * i / sr) * 0.5 * 32767), true);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+function toggleDiagTone(btn) {
+    if (diagToneEl) { diagToneEl.pause(); diagToneEl = null; btn.textContent = 'Tonalité test 440 Hz (sans Web Audio)'; return; }
+    if (state.playing) togglePlay();
+    diagToneEl = new Audio(toneWavURL()); diagToneEl.loop = true;
+    diagToneEl.play().catch(() => {});
+    btn.textContent = 'Arrêter la tonalité test';
+}
 function latencyHintFor(pref) {
     if (pref === 'auto') return isIOSDevice() ? 'playback' : undefined;
     const n = parseFloat(pref);
@@ -1326,6 +1362,7 @@ function diagUpdate() {
     L.push('Latence demandée : ' + latencyPref() + ' → ' + (latencyHintFor(latencyPref()) ?? 'défaut'));
     if (!ctx) { L.push('Moteur audio pas encore lancé (appuyer sur Play)'); el.textContent = L.join('\n'); return; }
     const ms = v => (typeof v === 'number' && isFinite(v)) ? (v * 1000).toFixed(1) + ' ms' : '—';
+    L.push('Fréquence demandée : ' + ratePref());
     L.push('État : ' + ctx.state + '   Fréquence : ' + ctx.sampleRate + ' Hz');
     L.push('baseLatency : ' + ms(ctx.baseLatency) + '   outputLatency : ' + ms(ctx.outputLatency));
     if (typeof ctx.baseLatency === 'number') L.push('Tampon ≈ ' + Math.round(ctx.baseLatency * ctx.sampleRate) + ' échantillons');
@@ -1369,13 +1406,25 @@ function setupDiag() {
         location.reload();
     });
     noScope.addEventListener('change', () => { diagNoScope = noScope.checked; });
+    const rateSel = document.getElementById('diagRate');
+    rateSel.value = ratePref();
+    rateSel.addEventListener('change', () => {
+        try { localStorage.setItem(RATE_KEY, rateSel.value); } catch (e) {}
+        location.reload();
+    });
+    const toneBtn = document.getElementById('diagTone');
+    toneBtn.addEventListener('click', () => toggleDiagTone(toneBtn));
 }
 
 function initAudio() {
     if (audioInit) return;
     const AC = window.AudioContext || window.webkitAudioContext;
+    const opts = {};
     const hint = latencyHintFor(latencyPref());
-    try { ctx = hint === undefined ? new AC() : new AC({ latencyHint: hint }); } catch (e) { ctx = new AC(); }
+    if (hint !== undefined) opts.latencyHint = hint;
+    const rate = parseInt(ratePref(), 10);
+    if (rate) opts.sampleRate = rate;
+    try { ctx = new AC(opts); } catch (e) { ctx = new AC(); }
     diagStart();
 
     merger = ctx.createChannelMerger(2);
@@ -2756,7 +2805,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.18';
+const APP_VERSION = '1.19';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
