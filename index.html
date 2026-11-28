@@ -343,6 +343,7 @@
         }
         .seg-btn[aria-pressed="true"] { background: var(--go); border-color: #0d7a3e; color: #fff; }
         .seg-btn:active { filter: brightness(0.95); }
+        .seg-row-2 { grid-template-columns: repeat(2, 1fr); }
         .pan-link-label {
             display: flex;
             align-items: center;
@@ -694,6 +695,10 @@
                 <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
             </div>
             <div id="varBody" class="acc-body">
+                <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
+                    <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
+                    <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique sinusoïdale, tous paramètres synchronisés">Cyclique</button>
+                </div>
                 <div class="hs-row">
                     <div class="hs-label-row">
                         <label for="varSpeedRange">Période</label>
@@ -931,7 +936,7 @@ const defaultState = {
     curveEnabled: false,
     sweepActive: false, sweepLo: 500, sweepHi: 900, invertSweep: false, doubleSweep: false,
     balance: 0,
-    varActive: false, varSpeed: 0.025,
+    varActive: false, varSpeed: 0.025, varMode: 'random',
     varRythmOn: false, varRythmDepth: 40,
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
@@ -958,6 +963,7 @@ function loadState() {
     state.panPhase = Math.max(0, Math.min(360, state.panPhase || 0));
     state.panLinkRatio = !!state.panLinkRatio;
     state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
+    if (!['random','cyclic'].includes(state.varMode)) state.varMode = 'random';
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
@@ -1044,6 +1050,23 @@ let varPhase = 0, varPrevTime = null;
 // Rythme et fréquence : variation relative (base × (1 ± %)).
 // Profondeur, Actif, Montée, Descente sont déjà en % : variation en points (base ± n).
 const VAR_POINT_KEYS = ['varDepthDepth','varRatioDepth','varAttackDepth','varDetenteDepth'];
+// Mode aléatoire : bruit lissé indépendant par paramètre.
+// Points de contrôle tirés au hasard dans [-1, 1], ~2 par période,
+// reliés par une spline Catmull-Rom (pas d'arrêt aux points, pas d'à-coup).
+const varNoise = {};
+function noiseOsc(k, dPhase) {
+    let n = varNoise[k];
+    if (!n) {
+        const r = () => Math.random() * 2 - 1;
+        n = varNoise[k] = { t: Math.random(), p: [r(), r(), r(), r()] };
+    }
+    n.t += dPhase * 2; // 2 points de contrôle par période
+    while (n.t >= 1) { n.t -= 1; n.p.shift(); n.p.push(Math.random() * 2 - 1); }
+    const [p0, p1, p2, p3] = n.p, t = n.t, t2 = t * t, t3 = t2 * t;
+    const v = 0.5 * (2*p1 + (-p0 + p2)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t2 + (-p0 + 3*p1 - 3*p2 + p3)*t3);
+    return Math.max(-1, Math.min(1, v));
+}
+function resetVarNoise() { Object.keys(varNoise).forEach(k => delete varNoise[k]); }
 const fmtVarDepth = (key, v) => VAR_POINT_KEYS.includes(key) ? `±${v} pts` : `±${v}%`;
 // Valeur de base (réglée par l'utilisateur) autour de laquelle chaque paramètre varie.
 // Stockée dans state pour survivre au rechargement : sinon on repartirait de la
@@ -1848,36 +1871,39 @@ function tickVariation(ts) {
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
     varPrevTime = ts;
-    varPhase = (varPhase + state.varSpeed * dt) % 1;
-    const osc = Math.sin(2 * Math.PI * varPhase);
+    const dPhase = state.varSpeed * dt;
+    varPhase = (varPhase + dPhase) % 1;
+    const sinOsc = Math.sin(2 * Math.PI * varPhase);
+    const random = state.varMode === 'random';
+    const oscOf = k => random ? noiseOsc(k, dPhase) : sinOsc;
     let changed = false;
     if (state.varRythmOn) {
-        const base = varBaseOf('rythm');
+        const base = varBaseOf('rythm'), osc = oscOf('rythm');
         const v = Math.max(0.05, Math.min(5, base * (1 + osc * state.varRythmDepth / 100)));
         if (Math.abs(v - (targets.rythm ?? state.rythm)) > 0.005) { targets.rythm = v; changed = true; }
     }
     if (state.varDepthOn) {
-        const base = varBaseOf('depth');
+        const base = varBaseOf('depth'), osc = oscOf('depth');
         const v = Math.max(0, Math.min(100, base + osc * state.varDepthDepth));
         if (Math.abs(v - (targets.depth ?? state.depth)) > 0.5) { targets.depth = v; changed = true; }
     }
     if (state.varFreqOn && !state.sweepActive) {
-        const base = varBaseOf('freq');
+        const base = varBaseOf('freq'), osc = oscOf('freq');
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
         if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
     if (state.varRatioOn) {
-        const base = varBaseOf('ratio');
+        const base = varBaseOf('ratio'), osc = oscOf('ratio');
         const v = Math.max(5, Math.min(95, base + osc * state.varRatioDepth));
         if (Math.abs(v - (targets.ratio ?? state.ratio)) > 0.5) { targets.ratio = v; changed = true; }
     }
     if (state.varAttackOn) {
-        const base = varBaseOf('attack');
+        const base = varBaseOf('attack'), osc = oscOf('attack');
         const v = Math.max(5, Math.min(95, base + osc * state.varAttackDepth));
         if (Math.abs(v - (targets.attack ?? state.attack)) > 0.5) { targets.attack = v; changed = true; }
     }
     if (state.varDetenteOn) {
-        const base = varBaseOf('detente');
+        const base = varBaseOf('detente'), osc = oscOf('detente');
         const v = Math.max(5, Math.min(95, base + osc * state.varDetenteDepth));
         if (Math.abs(v - (targets.detente ?? state.detente)) > 0.5) { targets.detente = v; changed = true; }
     }
@@ -1922,12 +1948,19 @@ function initVariation() {
     holdRepeat(speedMinus, () => setSpeed(state.varSpeed - 0.005));
     holdRepeat(speedPlus,  () => setSpeed(state.varSpeed + 0.005));
 
+    const syncVarMode = () => document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
+        b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
+    document.querySelectorAll('#varModeSeg .seg-btn').forEach(b => b.addEventListener('click', () => {
+        state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); saveState();
+    }));
+    syncVarMode();
+
     toggle.checked = !!state.varActive;
     toggle.addEventListener('change', () => {
         state.varActive = toggle.checked;
         if (state.varActive) {
             captureAllVarBases();
-            varPhase = 0; varPrevTime = null;
+            varPhase = 0; varPrevTime = null; resetVarNoise();
         } else {
             VAR_PARAMS.forEach(k => { if (state[VAR_FLAG[k]]) restoreVarBase(k); });
         }
@@ -1984,6 +2017,8 @@ function syncAllUI() {
     const vt = document.getElementById('varToggle');
     if (vt) {
         vt.checked = !!state.varActive;
+        document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
+            b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
         if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
