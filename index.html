@@ -2019,7 +2019,7 @@ function initAccordion() {
             // Le balayage positionne ses poignées d'après la largeur du conteneur,
             // nulle tant que la section est repliée : on recalcule à l'ouverture.
             if (!collapsed && id === 'sweep' && typeof updateSweepUI === 'function') updateSweepUI();
-            if (!collapsed && id === 'curve') setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
+            if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
         };
         head.addEventListener('click', e => { if (!fromControl(e.target)) toggle(); });
         head.addEventListener('keydown', e => {
