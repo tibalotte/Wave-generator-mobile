@@ -56,16 +56,10 @@
             z-index: 20;
             background: var(--brand-deep);
             border-bottom: 1px solid var(--line);
-            padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+            padding: calc(env(safe-area-inset-top) + 8px) 16px 8px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
-        }
-        .app-header h1 {
-            font-size: 1.05rem;
-            font-weight: 700;
-            letter-spacing: 0.02em;
-            margin: 0;
+            gap: 0;
         }
 
         /* ---- Zone scrollable ---- */
@@ -73,7 +67,7 @@
             flex: 1;
             overflow-y: auto;
             -webkit-overflow-scrolling: touch;
-            padding: 16px 16px calc(env(safe-area-inset-bottom) + 116px);
+            padding: 16px 16px calc(env(safe-area-inset-bottom) + 20px);
             padding-left: max(16px, env(safe-area-inset-left));
             padding-right: max(16px, env(safe-area-inset-right));
         }
@@ -82,8 +76,16 @@
         .vis-container {
             display: flex;
             gap: 8px;
-            height: 84px;
+            height: 54px;
             margin: 0;
+            position: relative;
+        }
+        .vis-controls {
+            position: absolute;
+            top: 6px; left: 8px;
+            display: flex;
+            gap: 6px;
+            z-index: 5;
         }
         .scope-canvas {
             flex-grow: 1;
@@ -513,33 +515,16 @@
         }
         .ios-msg { margin-top: 8px; font-size: 0.9rem; color: var(--on-brand); display: none; }
 
-        /* ---- Barre de transport fixe ---- */
-        .transport {
-            position: fixed;
-            bottom: 0; left: 0; right: 0;
-            z-index: 30;
-            display: flex;
-            gap: 10px;
-            padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
-            padding-left: max(16px, env(safe-area-inset-left));
-            padding-right: max(16px, env(safe-area-inset-right));
-            background: var(--brand-deep);
-            border-top: 1px solid var(--line);
-            box-shadow: 0 -6px 20px rgba(0,0,0,0.35);
-        }
-        @media (min-width: 520px) {
-            .transport { left: 50%; transform: translateX(-50%); width: 520px; }
-        }
         .btn-main {
-            flex: 1;
-            min-height: 60px;
-            border-radius: 14px;
-            font-size: 1.2rem;
+            height: 34px;
+            padding: 0 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
             font-weight: 700;
             display: flex;
             align-items: center;
             justify-content: center;
-            gap: 10px;
+            gap: 6px;
             cursor: pointer;
             user-select: none;
             touch-action: none;
@@ -565,7 +550,7 @@
             border-color: #8c6708;
             color: #fff;
         }
-        .btn-main .icon { font-size: 1.1rem; }
+        .btn-main .icon { font-size: 0.9rem; }
 
         /* ---- Focus visible (2.4.7 / 2.4.13) ---- */
         button:focus-visible,
@@ -624,10 +609,17 @@
 <body>
 <div class="app">
     <header class="app-header">
-        <h1>Wave Generator</h1>
-        <div class="vis-container" aria-hidden="true">
-            <canvas class="scope-canvas" id="scopeCanvas"></canvas>
-            <canvas class="vu-canvas" id="vuCanvas"></canvas>
+        <div class="vis-container">
+            <div class="vis-controls">
+                <button type="button" class="btn-main btn-play" id="btnPlay" aria-pressed="false">
+                    <span class="icon" aria-hidden="true">▶</span><span>Play</span>
+                </button>
+                <button type="button" class="btn-main btn-hold" id="btnHold" aria-pressed="false">
+                    <span class="icon" aria-hidden="true">⏸</span><span>Hold</span>
+                </button>
+            </div>
+            <canvas class="scope-canvas" id="scopeCanvas" aria-hidden="true"></canvas>
+            <canvas class="vu-canvas" id="vuCanvas" aria-hidden="true"></canvas>
         </div>
     </header>
 
@@ -862,14 +854,6 @@
     </main>
 </div>
 
-<nav class="transport" aria-label="Lecture">
-    <button type="button" class="btn-main btn-play" id="btnPlay" aria-pressed="false">
-        <span class="icon" aria-hidden="true">▶</span><span>Play</span>
-    </button>
-    <button type="button" class="btn-main btn-hold" id="btnHold" aria-pressed="false">
-        <span class="icon" aria-hidden="true">⏸</span><span>Hold</span>
-    </button>
-</nav>
 
 <script>
 // ============================================================
