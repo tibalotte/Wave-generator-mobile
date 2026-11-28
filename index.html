@@ -325,6 +325,9 @@
         #autoPanPanel .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
         #envSlidersWrap .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
         #envSlidersWrap { margin-bottom: 18px; }
+        .slider-wrap.curve-locked > input { opacity: 0.4; pointer-events: none; }
+        .slider-wrap.curve-locked .knob-btn { opacity: 0.3; pointer-events: none; }
+        .slider-wrap.curve-locked .slider-val { opacity: 0.4; }
 
         /* ---- Contrôle segmenté (sync du pan) — thème carte claire ---- */
         .seg-row {
@@ -955,6 +958,29 @@ const defaultState = {
 
 let state = Object.assign({}, defaultState);
 
+// Montée + Descente ne dépassent jamais 100 % de la fenêtre active.
+// Conversion d'anciennes valeurs (somme > 100) : même proportion qu'avant,
+// donc même son, mais les sliders affichent la valeur réelle.
+function normalizeEnvPair(o) {
+    if (!o || typeof o.attack !== 'number' || typeof o.detente !== 'number') return;
+    const sum = o.attack + o.detente;
+    if (sum <= 100) return;
+    const a = Math.max(5, Math.min(95, Math.round(o.attack / sum * 100)));
+    o.attack = a; o.detente = 100 - a;
+}
+// L'utilisateur vient de régler `id` : l'autre paramètre cède si la somme dépasse 100.
+function enforceEnvSum(id) {
+    if (id !== 'attack' && id !== 'detente') return;
+    const other = id === 'attack' ? 'detente' : 'attack';
+    const max = 100 - state[id];
+    if (state[other] <= max) return;
+    state[other] = Math.max(5, max);
+    if (targets[other] !== undefined) targets[other] = state[other];
+    if (state.varBase && typeof state.varBase[other] === 'number')
+        state.varBase = Object.assign({}, state.varBase, { [other]: Math.min(state.varBase[other], state[other]) });
+    syncKnob(other);
+}
+
 function loadState() {
     try {
         const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -986,7 +1012,9 @@ function loadState() {
     Object.keys(defaultState).forEach(k => {
         if (state[k] === undefined) state[k] = defaultState[k];
     });
+    normalizeEnvPair(state);
     if (!state.varBase || typeof state.varBase !== 'object') captureAllVarBases();
+    normalizeEnvPair(state.varBase);
 }
 
 let _applyingPreset = false;
@@ -1031,6 +1059,8 @@ function applyPreset(ps, name) {
     } else {
         captureAllVarBases();
     }
+    normalizeEnvPair(state);
+    if (ps.varBase) normalizeEnvPair(state.varBase); else captureAllVarBases();
     VAR_PARAMS.forEach(k => { delete targets[k]; });
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
     state.sweepHi = Math.max(state.sweepLo + 10, Math.min(1200, state.sweepHi || 900));
@@ -1333,8 +1363,13 @@ function drawEnvPreview() {
         const row = ref.range.closest('.hs-row');
         if (row) row.classList.toggle('row-disabled', !!state.curveEnabled);
     });
+    ['ratio','attack','detente'].forEach(id => {
+        const ref = typeof knobRefs !== 'undefined' && knobRefs[id];
+        const wrap = ref && ref.input.closest('.slider-wrap');
+        if (wrap) wrap.classList.toggle('curve-locked', !!state.curveEnabled);
+    });
     if (hint) hint.textContent = state.curveEnabled
-        ? 'Convexe/concave inactif : la courbe personnalisée est activée (désactive-la plus bas)'
+        ? 'Courbe personnalisée activée : Montée, Descente, Actif et convexe/concave sont ignorés (désactive-la plus bas)'
         : 'Glisser sur la montée ou la descente : ↑ convexe · ↓ concave · double-tap = remise à zéro';
 }
 
@@ -1443,6 +1478,9 @@ function randomize() {
     targets.ratio   = Math.round(r(30,  80));
     targets.attack  = Math.round(r(15,  85));
     targets.detente = Math.round(r(15,  85));
+    const env = { attack: targets.attack, detente: targets.detente };
+    normalizeEnvPair(env);
+    targets.attack = env.attack; targets.detente = env.detente;
 }
 
 function updateAudioParams() {
@@ -1781,7 +1819,7 @@ function renderKnobs() {
             state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
             setTrack(v); valEl.textContent = k.fmt(v);
             if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
-            if (k.id === 'attack' || k.id === 'detente') updateModBuffer();
+            if (k.id === 'attack' || k.id === 'detente') { enforceEnvSum(k.id); updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState(); updateHSDisplays();
         });
@@ -1802,7 +1840,7 @@ function renderKnobs() {
             input.value = nv;
             setTrack(nv); valEl.textContent = k.fmt(nv);
             if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
-            if (k.id === 'attack' || k.id === 'detente') updateModBuffer();
+            if (k.id === 'attack' || k.id === 'detente') { enforceEnvSum(k.id); updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState(); updateHSDisplays();
         };
@@ -1945,12 +1983,12 @@ function tickVariation(ts) {
     }
     if (state.varAttackOn) {
         const base = varBaseOf('attack'), osc = oscOf('attack');
-        const v = Math.max(5, Math.min(95, base + osc * state.varAttackDepth));
+        const v = Math.max(5, Math.min(95, 100 - (targets.detente ?? state.detente), base + osc * state.varAttackDepth));
         if (Math.abs(v - (targets.attack ?? state.attack)) > 0.5) { targets.attack = v; changed = true; }
     }
     if (state.varDetenteOn) {
         const base = varBaseOf('detente'), osc = oscOf('detente');
-        const v = Math.max(5, Math.min(95, base + osc * state.varDetenteDepth));
+        const v = Math.max(5, Math.min(95, 100 - (targets.attack ?? state.attack), base + osc * state.varDetenteDepth));
         if (Math.abs(v - (targets.detente ?? state.detente)) > 0.5) { targets.detente = v; changed = true; }
     }
     // interpolateToTargets() in animate() handles the actual state/audio updates
@@ -2059,6 +2097,7 @@ function syncAllUI() {
     const ce = document.getElementById('curveEnabled');
     if (ce) ce.checked = !!state.curveEnabled;
     drawCurveEditor();
+    drawEnvPreview();
     // sync variation
     const vt = document.getElementById('varToggle');
     if (vt) {
