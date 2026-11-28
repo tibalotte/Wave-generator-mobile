@@ -1524,6 +1524,7 @@ function bindCurveEditor() {
     curveCanvas.addEventListener('pointerdown', e => {
         e.preventDefault(); curveCanvas.setPointerCapture(e.pointerId);
         const {x,y,w,h}=getP(e); curveDragMoved=false;
+        let downX=x, downY=y;
         const idx=nearPt(x,y,w,h);
         if (idx>=0) {
             curveDragIdx=idx;
@@ -1544,8 +1545,11 @@ function bindCurveEditor() {
     }, {passive:false});
 
     curveCanvas.addEventListener('pointermove', e => {
-        if(curveDragIdx<0) return; e.preventDefault(); curveDragMoved=true; clearTimeout(curveLongPressTimer);
-        const {x,y,w,h}=getP(e); const pt=cv2pt(x,y,w,h);
+        if(curveDragIdx<0) return; e.preventDefault();
+        const {x:mx,y:my}=getP(e);
+        if(!curveDragMoved && (Math.abs(mx-downX)>6||Math.abs(my-downY)>6)){ curveDragMoved=true; clearTimeout(curveLongPressTimer); }
+        if(!curveDragMoved) return;
+        const {x,y,w,h}=getP(e); const pt=cv2pt(mx,my,w,h);
         const isEnd=curveDragIdx===0||curveDragIdx===state.customCurve.length-1;
         if(isEnd){ state.customCurve[curveDragIdx].y=pt.y; }
         else {
