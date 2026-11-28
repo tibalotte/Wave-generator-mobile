@@ -752,6 +752,16 @@
                     </div>
                     <div class="var-target-row">
                         <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varShapeOn" aria-label="Varier la forme d'onde de la porteuse">
+                            <span>Forme</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varShapeDepth" min="5" max="100" step="5">
+                            <span class="hs-val" id="varShapeDepthVal">±50%</span>
+                        </div>
+                    </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
                             <input type="checkbox" class="toggle-ios" id="varCurveOn" aria-label="Varier la forme de la courbe">
                             <span>Courbe</span>
                         </label>
@@ -975,6 +985,7 @@ const defaultState = {
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
     varCurveOn: false, varCurveDepth: 25,
+    varShapeOn: false, varShapeDepth: 50,
     varRatioOn: false,  varRatioDepth: 30,
     varAttackOn: false, varAttackDepth: 30,
     varDetenteOn: false, varDetenteDepth: 30,
@@ -1004,6 +1015,7 @@ function loadState() {
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
     state.varCurveDepth = Math.max(5, Math.min(50, state.varCurveDepth ?? 25));
+    state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
     state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
     state.varDetenteDepth = Math.max(5, Math.min(60, state.varDetenteDepth ?? 30));
@@ -1086,7 +1098,20 @@ function applyPreset(ps, name) {
 // --- AUDIO ---
 let ctx = null, audioInit = false;
 let merger, masterG, analyserL, analyserR;
-let carrierOsc, carrierMix1;
+let carrierMix1;
+// Porteuse = 4 oscillateurs (une forme chacun), démarrés au même instant et
+// pilotés par la même fréquence : ils restent en phase. Leur mélange donne la
+// forme jouée ; sans variation, seule la forme choisie a un gain de 1.
+// Axe de forme, du plus doux au plus riche en harmoniques :
+const CARRIER_TYPES = ['sine', 'triangle', 'sawtooth', 'square'];
+const carrierOscs = [], carrierGains = [];
+let liveShape = null; // position variée sur l'axe [0, 3] (null = forme choisie)
+function baseShape() { return Math.max(0, CARRIER_TYPES.indexOf(state.waveform || 'sine')); }
+function applyCarrierShape(now) {
+    if (!carrierGains.length) return;
+    const sp = Math.max(0, Math.min(CARRIER_TYPES.length - 1, liveShape ?? baseShape()));
+    carrierGains.forEach((g, i) => setParam('shape' + i, g.gain, Math.max(0, 1 - Math.abs(sp - i)), now));
+}
 let balL, balR, amGain, depthGain;
 let modOsc, sweepShaper, sweepLFOGain;
 let panOsc, panShaperL, panShaperR;
@@ -1155,9 +1180,14 @@ function initAudio() {
     analyserL = ctx.createAnalyser(); analyserL.fftSize = 2048; scopeSplit.connect(analyserL, 0);
     analyserR = ctx.createAnalyser(); analyserR.fftSize = 2048; scopeSplit.connect(analyserR, 1);
 
-    carrierOsc = ctx.createOscillator(); carrierMix1 = ctx.createGain();
+    carrierMix1 = ctx.createGain();
     carrierMix1.gain.value = 1;
-    carrierOsc.connect(carrierMix1);
+    CARRIER_TYPES.forEach((type, i) => {
+        const o = ctx.createOscillator(); o.type = type;
+        const g = ctx.createGain(); g.gain.value = (i === baseShape()) ? 1 : 0;
+        o.connect(g); g.connect(carrierMix1);
+        carrierOscs.push(o); carrierGains.push(g);
+    });
 
     amGain = ctx.createGain();
     balL = ctx.createGain(); balR = ctx.createGain();
@@ -1182,9 +1212,10 @@ function initAudio() {
     sweepShaper = ctx.createWaveShaper();
     sweepLFOGain = ctx.createGain();
     sweepShaper.connect(sweepLFOGain);
-    sweepLFOGain.connect(carrierOsc.frequency);
+    carrierOscs.forEach(o => sweepLFOGain.connect(o.frequency));
 
-    carrierOsc.start();
+    const tStart = ctx.currentTime + 0.05;          // même instant pour les 4 : en phase
+    carrierOscs.forEach(o => { o.frequency.value = state.freq; o.start(tStart); });
 
     updateModBuffer();
     updatePanBuffer();
@@ -1377,11 +1408,10 @@ function updateAudioParams() {
     setParam('master', masterG.gain, state.playing ? state.volume / 100 : 0, now);
     if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : state.rythm);
 
-    const wf = state.waveform || 'sine';
-    if (carrierOsc.type !== wf) carrierOsc.type = wf;
+    applyCarrierShape(now);
 
     const cf = state.sweepActive ? (state.sweepLo + state.sweepHi)/2 : state.freq;
-    setParam('cf', carrierOsc.frequency, cf, now);
+    carrierOscs.forEach((o, i) => setParam('cf' + i, o.frequency, cf, now));
 
     const depth = state.depth / 100;
     const amBase = 1.0 - depth/2;
@@ -1863,6 +1893,9 @@ function updateHSDisplays() {
 
 function tickVariation(ts) {
     if (!(state.varActive && state.varCurveOn)) stopCurveVariation();
+    if (!(state.varActive && state.varShapeOn) && liveShape !== null) {
+        liveShape = null; if (audioInit) applyCarrierShape(ctx.currentTime);
+    }
     if (!state.varActive) { varPrevTime = null; return; }
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
@@ -1889,6 +1922,12 @@ function tickVariation(ts) {
         if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
     if (state.varCurveOn) tickCurveVariation(ts, dPhase, random);
+    if (state.varShapeOn) {
+        // ± profondeur % de l'axe complet (Sinus → Carré), autour de la forme choisie
+        const span = CARRIER_TYPES.length - 1;
+        liveShape = Math.max(0, Math.min(span, baseShape() + oscOf('shape') * state.varShapeDepth / 100 * span));
+        if (audioInit) applyCarrierShape(ctx.currentTime);
+    }
     // interpolateToTargets() in animate() handles the actual state/audio updates
 }
 
@@ -1993,6 +2032,7 @@ function initVariation() {
         { onId:'varRythmOn', depthId:'varRythmDepth', depthValId:'varRythmDepthVal', onKey:'varRythmOn', depthKey:'varRythmDepth', max:80 },
         { onId:'varDepthOn', depthId:'varDepthDepth', depthValId:'varDepthDepthVal', onKey:'varDepthOn', depthKey:'varDepthDepth', max:80 },
         { onId:'varFreqOn',     depthId:'varFreqDepth',     depthValId:'varFreqDepthVal',     onKey:'varFreqOn',     depthKey:'varFreqDepth',     max:50 },
+        { onId:'varShapeOn',    depthId:'varShapeDepth',    depthValId:'varShapeDepthVal',    onKey:'varShapeOn',    depthKey:'varShapeDepth',    max:100 },
         { onId:'varCurveOn',    depthId:'varCurveDepth',    depthValId:'varCurveDepthVal',    onKey:'varCurveOn',    depthKey:'varCurveDepth',    max:50 },
     ];
     TARGETS.forEach(t => {
@@ -2040,7 +2080,7 @@ function syncAllUI() {
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
         if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
-        [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Curve', 50]].forEach(([p, mx]) => {
+        [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Shape', 100], ['Curve', 50]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
             const dv = document.getElementById('var'+p+'DepthVal');
@@ -2488,7 +2528,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.13';
+const APP_VERSION = '1.14';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
