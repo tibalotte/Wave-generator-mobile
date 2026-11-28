@@ -192,6 +192,9 @@
             gap: 8px;
             touch-action: pan-y;
         }
+        .slider-wrap.var-locked > input { opacity: 0.45; pointer-events: none; }
+        .slider-wrap.var-locked .knob-btn { opacity: 0.3; pointer-events: none; }
+        .slider-wrap.var-locked .slider-label::after { content: ' ⟳'; font-size: 0.7em; opacity: 0.6; }
         .slider-wrap.disabled-slider { opacity: 0.4; }
         .slider-wrap.knob-sweep-active { opacity: 0.5; pointer-events: none; }
         .slider-header {
@@ -1512,30 +1515,29 @@ function holdRepeat(el, fn) {
 }
 
 (function installSliderScrollGuard() {
-    let startX, startY, activeSlider, locked = false;
+    let startX, startY, activeSlider;
     document.addEventListener('touchstart', e => {
         const el = e.target.closest('input[type="range"]');
         if (!el) return;
-        startX = e.touches[0].clientX;
+        // Only engage if touch starts near the thumb
+        const rect = el.getBoundingClientRect();
+        const pct  = (el.value - el.min) / (el.max - el.min);
+        const thumbX = rect.left + pct * rect.width;
+        const touchX = e.touches[0].clientX;
+        if (Math.abs(touchX - thumbX) > 32) return; // not on thumb — let scroll
+        startX = touchX;
         startY = e.touches[0].clientY;
         activeSlider = el;
-        locked = false;
     }, { passive: true });
     document.addEventListener('touchmove', e => {
         if (!activeSlider) return;
+        // If first significant move is vertical, abandon
         const dx = Math.abs(e.touches[0].clientX - startX);
         const dy = Math.abs(e.touches[0].clientY - startY);
-        if (!locked && dy > dx + 8) {
-            activeSlider.blur();
-            activeSlider = null;
-            return;
-        }
-        if (dx > 6) {
-            locked = true;
-            e.preventDefault();
-        }
+        if (dy > dx + 10 && dx < 8) { activeSlider = null; return; }
+        e.preventDefault(); // horizontal intent — block scroll, let slider work
     }, { passive: false });
-    document.addEventListener('touchend', () => { activeSlider = null; locked = false; }, { passive: true });
+    document.addEventListener('touchend', () => { activeSlider = null; }, { passive: true });
 })();
 
 function renderKnobs() {
@@ -1585,6 +1587,7 @@ function renderKnobs() {
 
         input.addEventListener('input', () => {
             if (k.id === 'freq' && state.sweepActive) return;
+            if (state.varActive && state[VAR_LOCK_MAP[k.id]]) { input.value = state[k.id]; return; }
             const v = Math.round(parseFloat(input.value) / k.step) * k.step;
             state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
             setTrack(v); valEl.textContent = k.fmt(v);
@@ -1604,6 +1607,7 @@ function renderKnobs() {
 
         const updateKnob = (nv) => {
             if (k.id === 'freq' && state.sweepActive) return;
+            if (state.varActive && state[VAR_LOCK_MAP[k.id]]) return;
             nv = Math.round(Math.max(k.min, Math.min(k.max, nv)) / k.step) * k.step;
             state[k.id] = nv; if (targets[k.id] !== undefined) targets[k.id] = nv;
             input.value = nv;
@@ -1760,6 +1764,23 @@ function tickVariation(ts) {
     // interpolateToTargets() in animate() handles the actual state/audio updates
 }
 
+const VAR_LOCK_MAP = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn', ratio:'varRatioOn', attack:'varAttackOn', detente:'varDetenteOn' };
+const LABEL_TO_PARAM = { 'rythme':'rythm', 'profond.':'depth', 'fréquence':'freq', 'actif':'ratio', 'montée':'attack', 'descente':'detente' };
+
+function updateVarLocks() {
+    document.querySelectorAll('.slider-wrap').forEach(wrap => {
+        const label = wrap.querySelector('.slider-label');
+        if (!label) return;
+        const text = label.textContent.replace(/\s*⟳$/, '').trim().toLowerCase();
+        const entry = Object.entries(LABEL_TO_PARAM).find(([t]) => text.includes(t));
+        if (!entry) return;
+        const param = entry[1];
+        const flag = VAR_LOCK_MAP[param];
+        const locked = !!(state.varActive && flag && state[flag]);
+        wrap.classList.toggle('var-locked', locked);
+    });
+}
+
 function initVariation() {
     const toggle     = document.getElementById('varToggle');
     const speedRange = document.getElementById('varSpeedRange');
@@ -1788,7 +1809,7 @@ function initVariation() {
             varBase = { rythm: state.rythm, depth: state.depth, freq: state.freq, ratio: state.ratio, attack: state.attack, detente: state.detente };
             varPhase = 0; varPrevTime = null;
         }
-        saveState();
+        saveState(); updateVarLocks();
     });
 
     const TARGETS = [
@@ -1807,7 +1828,7 @@ function initVariation() {
         dr.value = state[t.depthKey];
         dv.textContent = `±${state[t.depthKey]}%`;
         dr.style.setProperty('--hs-fill', ((state[t.depthKey] - 5) / (t.max - 5) * 100) + '%');
-        cb.addEventListener('change', () => { state[t.onKey] = cb.checked; saveState(); });
+        cb.addEventListener('change', () => { state[t.onKey] = cb.checked; saveState(); updateVarLocks(); });
         dr.addEventListener('input', () => {
             const v = parseInt(dr.value);
             state[t.depthKey] = v;
@@ -1816,6 +1837,7 @@ function initVariation() {
             saveState();
         });
     });
+    updateVarLocks();
 }
 
 function syncAllUI() {
@@ -1844,6 +1866,7 @@ function syncAllUI() {
             if (dr && dv) { dr.value = state['var'+p+'Depth']; dv.textContent = `±${state['var'+p+'Depth']}%`; dr.style.setProperty('--hs-fill', ((state['var'+p+'Depth'] - 5) / (mx - 5) * 100) + '%'); }
         });
     }
+    updateVarLocks();
 }
 
 // --- SWEEP ---
