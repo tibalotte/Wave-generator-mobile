@@ -176,17 +176,6 @@
         .wave-btn:active { filter: brightness(0.95); }
 
         /* ---- Aperçu enveloppe ---- */
-        #envPreviewCanvas {
-            display: block;
-            width: 100%;
-            height: 80px;
-            border-radius: 8px;
-            margin-bottom: 12px;
-            background: var(--surface-2, #0a2535);
-            touch-action: none; /* sinon le glissé vertical fait défiler la page */
-            cursor: ns-resize;
-        }
-        #envPreviewCanvas + .curve-hint { margin: -6px 0 12px; }
 
         /* ---- Grille de knobs ---- */
         .sliders-grid {
@@ -323,11 +312,6 @@
 
         /* ---- Auto-Pan : lignes désactivées ---- */
         #autoPanPanel .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
-        #envSlidersWrap .hs-row.row-disabled { opacity: 0.4; pointer-events: none; }
-        #envSlidersWrap { margin-bottom: 18px; }
-        .slider-wrap.curve-locked > input { opacity: 0.4; pointer-events: none; }
-        .slider-wrap.curve-locked .knob-btn { opacity: 0.3; pointer-events: none; }
-        .slider-wrap.curve-locked .slider-val { opacity: 0.4; }
 
         /* ---- Contrôle segmenté (sync du pan) — thème carte claire ---- */
         .seg-row {
@@ -608,8 +592,9 @@
             font-size: 0.72rem; color: var(--ink-mute);
             text-align: center; margin-top: 6px; opacity: 0.8;
         }
+        #knobsGridEnv { margin-top: 18px; }
         .curve-presets {
-            display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 10px;
+            display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px;
         }
         .curve-preset-btn {
             flex: 1 1 auto; min-width: 56px; padding: 6px 10px;
@@ -652,10 +637,6 @@
         <section class="card acc collapsed" data-acc="env">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
             <div class="acc-body">
-                <canvas id="envPreviewCanvas" width="358" height="80"></canvas>
-                <div class="curve-hint" id="envCurveHint">Glisser sur la montée (vert) ou la descente (bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro</div>
-                <div id="envSlidersWrap"></div>
-                <div class="sliders-grid" id="knobsGridEnv"></div>
                 <div class="curve-presets" id="curvePresets">
                     <button class="curve-preset-btn" data-preset="douce">Douce</button>
                     <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
@@ -663,11 +644,8 @@
                     <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
                 </div>
                 <canvas id="curveCanvas" class="curve-canvas"></canvas>
-                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter</div>
-                <label class="curve-enable-row">
-                    <input type="checkbox" class="toggle-ios" id="curveEnabled" aria-label="Activer la courbe personnalisée">
-                    <span>Activer la courbe personnalisée</span>
-                </label>
+                <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
+                <div class="sliders-grid" id="knobsGridEnv"></div>
             </div>
         </section>
 
@@ -750,36 +728,6 @@
                             <span class="hs-val" id="varFreqDepthVal">±20%</span>
                         </div>
                     </div>
-                    <div class="var-target-row">
-                        <label class="var-target-label">
-                            <input type="checkbox" class="toggle-ios" id="varRatioOn" aria-label="Varier la fenêtre active">
-                            <span>Actif</span>
-                        </label>
-                        <div class="var-depth-wrap">
-                            <input type="range" class="hs-range" id="varRatioDepth" min="5" max="60" step="5">
-                            <span class="hs-val" id="varRatioDepthVal">±30 pts</span>
-                        </div>
-                    </div>
-                    <div class="var-target-row">
-                        <label class="var-target-label">
-                            <input type="checkbox" class="toggle-ios" id="varAttackOn" aria-label="Varier la montée">
-                            <span>Montée</span>
-                        </label>
-                        <div class="var-depth-wrap">
-                            <input type="range" class="hs-range" id="varAttackDepth" min="5" max="60" step="5">
-                            <span class="hs-val" id="varAttackDepthVal">±30 pts</span>
-                        </div>
-                    </div>
-                    <div class="var-target-row">
-                        <label class="var-target-label">
-                            <input type="checkbox" class="toggle-ios" id="varDetenteOn" aria-label="Varier la descente">
-                            <span>Descente</span>
-                        </label>
-                        <div class="var-depth-wrap">
-                            <input type="range" class="hs-range" id="varDetenteDepth" min="5" max="60" step="5">
-                            <span class="hs-val" id="varDetenteDepthVal">±30 pts</span>
-                        </div>
-                    </div>
                 </div>
             </div>
         </section>
@@ -844,7 +792,7 @@
                     </div>
                 </div>
                 <label class="pan-link-label">
-                    <input type="checkbox" class="toggle-ios" id="panLinkRatio" aria-label="Lier le ratio du pan au ratio d'amplitude">
+                    <input type="checkbox" class="toggle-ios" id="panLinkRatio" aria-label="Lier le ratio du pan à la partie active de la courbe">
                     <span>🔗 Lier au ratio d'amplitude</span>
                 </label>
             </div>
@@ -933,19 +881,50 @@ function lfoShape(t, ratio, attack, detente, cA, cD) {
     return -1;                                    // repos interne (attack+detente < 1)
 }
 
-// Enveloppe finale. L'impulsion est un cycle cosinus complet :
-// montée = 1er 180° (−cos 0→π), descente = 2e 180° (cos 0→π).
-// halfCurve1 courbe la montée, halfCurve2 la descente, en amplitude :
-// +100 = convexe (bombée vers le haut), −100 = concave (creusée), 0 = neutre.
-// Les deux courbes se rejoignent au sommet (1) et en bas (0) : aucun saut.
-// Les durées (Montée, Descente, Actif) ne changent pas.
-function envShape(t) {
-    t = ((t % 1) + 1) % 1;
-    const v = lfoShape(t, state.ratio/100, state.attack/100, state.detente/100, 0, 0);
-    const z = envZones();
-    const c = t < z.riseEnd ? (state.halfCurve1 ?? 0) : t < z.fallEnd ? (state.halfCurve2 ?? 0) : 0;
-    if (!c) return v;
-    return 2 * shapedHalf((v + 1) / 2, c / 100) - 1;
+
+// Conversion des anciens réglages (Actif, Montée, Descente, courbes) en points
+// de courbe personnalisée : même forme, au plus 8 points, extrémités à 0.
+function paramsToCurve(o) {
+    const n = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+    const r = Math.max(0.05, Math.min(1, n(o.ratio, 50) / 100));
+    let a = Math.max(0.02, n(o.attack, 50) / 100), d = Math.max(0.02, n(o.detente, 50) / 100);
+    if (a + d > 1) { const s = a + d; a /= s; d /= s; }
+    const c1 = n(o.halfCurve1, 0) / 100, c2 = n(o.halfCurve2, 0) / 100;
+    const riseEnd = a * r, fallEnd = (a + d) * r;
+    const yAt = t => {
+        const v = (lfoShape(t, r, a, d, 0, 0) + 1) / 2;
+        const c = t < riseEnd ? c1 : t < fallEnd ? c2 : 0;
+        return c ? shapedHalf(v, c) : v;
+    };
+    const pts = [{ x: 0, y: 0 }];
+    const seg = (x0, x1) => {               // 2 points intérieurs si la place le permet
+        if (x1 - x0 >= 0.09) [1/3, 2/3].forEach(f => { const x = x0 + (x1 - x0) * f; pts.push({ x, y: yAt(x) }); });
+    };
+    seg(0, riseEnd);
+    pts.push({ x: riseEnd, y: 1 });
+    seg(riseEnd, fallEnd);
+    if (fallEnd < 0.97) { pts.push({ x: fallEnd, y: 0 }); pts.push({ x: 1, y: 0 }); }
+    else pts.push({ x: 1, y: 0 });
+    // écart minimal de 0.02 entre points (contrainte de l'éditeur)
+    const out = [pts[0]];
+    for (const q of pts.slice(1)) if (q.x - out[out.length-1].x >= 0.02 || q.x === 1) out.push(q);
+    if (out[out.length-1].x !== 1) out.push({ x: 1, y: 0 });
+    return out.map(q => ({ x: +q.x.toFixed(4), y: +Math.max(0, Math.min(1, q.y)).toFixed(4) }));
+}
+// Les deux extrémités ont la même hauteur : pas de saut d'un cycle au suivant.
+function normalizeCurve(c) {
+    if (!Array.isArray(c) || c.length < 2) return [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}];
+    c = c.map(q => ({ x: Math.max(0, Math.min(1, +q.x || 0)), y: Math.max(0, Math.min(1, +q.y || 0)) }));
+    c.sort((u, v) => u.x - v.x);
+    c[0].x = 0; c[c.length-1].x = 1;
+    c[c.length-1].y = c[0].y;
+    return c;
+}
+// Partie active de la courbe (dernier instant où elle sort du bas), en %, pour le pan lié.
+function curveActiveRatio() {
+    let last = 0;
+    for (let i = 0; i <= 200; i++) if (sampleCustomCurve(i / 200) > 0.02) last = i / 200;
+    return Math.max(20, Math.min(80, Math.round(last * 100)));
 }
 
 // --- STATE ---
@@ -954,10 +933,9 @@ const USER_PRESETS_KEY = 'stimgen_v10_user_presets';
 
 const defaultState = {
     waveform: 'sine',
-    freq: 700, volume: 60, rythm: 0.5, depth: 0, emphasis: 0, ratio: 50,
-    attack: 50, detente: 50, halfCurve1: 0, halfCurve2: 0,
+    freq: 700, volume: 60, rythm: 0.5, depth: 0, emphasis: 0,
     customCurve: [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}],
-    curveEnabled: false,
+    curveEnabled: true,
     sweepActive: false, sweepLo: 500, sweepHi: 900, invertSweep: false, doubleSweep: false,
     balance: 0,
     varActive: false, varSpeed: 0.025, varMode: 'random',
@@ -973,28 +951,6 @@ const defaultState = {
 
 let state = Object.assign({}, defaultState);
 
-// Montée + Descente ne dépassent jamais 100 % de la fenêtre active.
-// Conversion d'anciennes valeurs (somme > 100) : même proportion qu'avant,
-// donc même son, mais les sliders affichent la valeur réelle.
-function normalizeEnvPair(o) {
-    if (!o || typeof o.attack !== 'number' || typeof o.detente !== 'number') return;
-    const sum = o.attack + o.detente;
-    if (sum <= 100) return;
-    const a = Math.max(5, Math.min(95, Math.round(o.attack / sum * 100)));
-    o.attack = a; o.detente = 100 - a;
-}
-// L'utilisateur vient de régler `id` : l'autre paramètre cède si la somme dépasse 100.
-function enforceEnvSum(id) {
-    if (id !== 'attack' && id !== 'detente') return;
-    const other = id === 'attack' ? 'detente' : 'attack';
-    const max = 100 - state[id];
-    if (state[other] <= max) return;
-    state[other] = Math.max(5, max);
-    if (targets[other] !== undefined) targets[other] = state[other];
-    if (state.varBase && typeof state.varBase[other] === 'number')
-        state.varBase = Object.assign({}, state.varBase, { [other]: Math.min(state.varBase[other], state[other]) });
-    syncKnob(other);
-}
 
 function loadState() {
     try {
@@ -1017,20 +973,19 @@ function loadState() {
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
     state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
     state.varDetenteDepth = Math.max(5, Math.min(60, state.varDetenteDepth ?? 30));
-    state.attack       = Math.max(5,    Math.min(95,  state.attack       ?? 50));
-    state.detente      = Math.max(5,    Math.min(95,  state.detente      ?? 50));
-    state.halfCurve1 = Math.max(-100, Math.min(100, state.halfCurve1 ?? 0));
-    state.halfCurve2 = Math.max(-100, Math.min(100, state.halfCurve2 ?? 0));
-    delete state.attackCurve; delete state.detenteCurve; // remplacés par halfCurve1/2
     if (!Array.isArray(state.customCurve) || state.customCurve.length < 2)
         state.customCurve = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
-    state.curveEnabled = !!state.curveEnabled;
+    // Migration : la courbe personnalisée est désormais la seule enveloppe.
+    // Si l'utilisateur utilisait les sliders, on convertit leur forme en points.
+    if (state.curveEnabled === false) state.customCurve = paramsToCurve(state);
+    state.customCurve = normalizeCurve(state.customCurve);
+    state.curveEnabled = true;
+    state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
+    ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     Object.keys(defaultState).forEach(k => {
         if (state[k] === undefined) state[k] = defaultState[k];
     });
-    normalizeEnvPair(state);
     if (!state.varBase || typeof state.varBase !== 'object') captureAllVarBases();
-    normalizeEnvPair(state.varBase);
 }
 
 let _applyingPreset = false;
@@ -1075,8 +1030,13 @@ function applyPreset(ps, name) {
     } else {
         captureAllVarBases();
     }
-    normalizeEnvPair(state);
-    if (ps.varBase) normalizeEnvPair(state.varBase); else captureAllVarBases();
+    if (!ps.varBase) captureAllVarBases();
+    // Forme : courbe du preset si elle existait, sinon conversion de ses réglages
+    state.customCurve = normalizeCurve((ps.curveEnabled && Array.isArray(ps.customCurve))
+        ? JSON.parse(JSON.stringify(ps.customCurve)) : paramsToCurve(ps));
+    state.curveEnabled = true;
+    state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
+    ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
     state.sweepHi = Math.max(state.sweepLo + 10, Math.min(1200, state.sweepHi || 900));
@@ -1101,7 +1061,7 @@ let panOsc, panShaperL, panShaperR;
 let varPhase = 0, varPrevTime = null;
 // Rythme et fréquence : variation relative (base × (1 ± %)).
 // Profondeur, Actif, Montée, Descente sont déjà en % : variation en points (base ± n).
-const VAR_POINT_KEYS = ['varDepthDepth','varRatioDepth','varAttackDepth','varDetenteDepth'];
+const VAR_POINT_KEYS = ['varDepthDepth'];
 // Mode aléatoire : bruit lissé indépendant par paramètre.
 // Points de contrôle tirés au hasard dans [-1, 1], ~2 par période,
 // reliés par une spline Catmull-Rom (pas d'arrêt aux points, pas d'à-coup).
@@ -1123,8 +1083,8 @@ const fmtVarDepth = (key, v) => VAR_POINT_KEYS.includes(key) ? `±${v} pts` : `�
 // Valeur de base (réglée par l'utilisateur) autour de laquelle chaque paramètre varie.
 // Stockée dans state pour survivre au rechargement : sinon on repartirait de la
 // valeur déjà modulée et la base dériverait.
-const VAR_PARAMS = ['rythm','depth','freq','ratio','attack','detente'];
-const VAR_FLAG = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn', ratio:'varRatioOn', attack:'varAttackOn', detente:'varDetenteOn' };
+const VAR_PARAMS = ['rythm','depth','freq'];
+const VAR_FLAG = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn' };
 function captureVarBase(k) {
     // nouvel objet : ne jamais muter une base partagée avec un preset sauvegardé
     const prev = (state.varBase && typeof state.varBase === 'object') ? state.varBase : {};
@@ -1204,11 +1164,7 @@ function updateModBuffer() {
     const size = ctx.sampleRate;
     const buf = ctx.createBuffer(1, size, ctx.sampleRate);
     const data = buf.getChannelData(0);
-    if (state.curveEnabled) {
-        for (let i = 0; i < size; i++) data[i] = sampleCustomCurve(i/size) * 2 - 1;
-    } else {
-        for (let i = 0; i < size; i++) data[i] = envShape(i/size);
-    }
+    for (let i = 0; i < size; i++) data[i] = sampleCustomCurve(i/size) * 2 - 1;
 
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
@@ -1246,8 +1202,7 @@ function updatePanBuffer() {
     const buf = ctx.createBuffer(1, size, ctx.sampleRate);
     const data = buf.getChannelData(0);
     // En mode lié, l'orbite emprunte le ratio de la modulation d'amplitude.
-    // warpPhase() n'est défini que pour r < 1 : à 100 % l'orbite ne ferait qu'un demi-tour.
-    const effRatio = (state.panLinkRatio ? Math.min(95, state.ratio) : state.panRatio) / 100;
+    const effRatio = (state.panLinkRatio ? curveActiveRatio() : state.panRatio) / 100;
     for (let i = 0; i < size; i++) data[i] = Math.sin(2 * Math.PI * warpPhase(i/size, effRatio));
 
     // En sync, la phase du pan est verrouillée sur celle du rythme (× mult)
@@ -1271,223 +1226,35 @@ function updatePanBuffer() {
     panOsc = newOsc;
 }
 
-// Bornes des zones montée/descente dans un cycle, en fraction du cycle [0,1].
-// Même normalisation que lfoShape(), sinon les zones affichées/touchées sont décalées.
-function envZones() {
-    const r = Math.max(0.01, Math.min(1, (state.ratio ?? 50) / 100));
-    const a = Math.max(0.02, (state.attack ?? 50) / 100);
-    const d = Math.max(0.02, (state.detente ?? 50) / 100);
-    const sum = a + d;
-    const na = sum > 1 ? a / sum : a, nd = sum > 1 ? d / sum : d;
-    return { riseEnd: na * r, fallEnd: (na + nd) * r, activeEnd: r };
-}
 
-function drawEnvPreview() {
-    const canvas = document.getElementById('envPreviewCanvas');
-    if (!canvas) return;
-    const ctx2 = canvas.getContext('2d');
-    // Résolution réelle de l'écran, sinon le canvas 358×80 est étiré et flou
-    const W = canvas.clientWidth || 358, H = canvas.clientHeight || 80;
-    const pr = window.devicePixelRatio || 1;
-    if (canvas.width !== Math.round(W * pr) || canvas.height !== Math.round(H * pr)) {
-        canvas.width = Math.round(W * pr); canvas.height = Math.round(H * pr);
-    }
-    ctx2.setTransform(pr, 0, 0, pr, 0, 0);
-    ctx2.clearRect(0, 0, W, H);
 
-    ctx2.fillStyle = '#0a2535';
-    ctx2.fillRect(0, 0, W, H);
-
-    const ratio   = (state.ratio   ?? 50) / 100;
-    const attack  = (state.attack  ?? 50) / 100;
-    const detente = (state.detente ?? 50) / 100;
-
-    const cycles = 2, pts = 400;
-    const pathPts = [];
-    for (let i = 0; i <= pts * cycles; i++) {
-        const t = (i / pts) % 1;
-        const raw = envShape(t); // −1…1
-        const y = (raw + 1) / 2; // normalize to 0…1
-        pathPts.push([(i / (pts * cycles)) * W, H - 8 - y * (H - 16)]);
-    }
-
-    const grad = ctx2.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, 'rgba(21,168,188,0.35)');
-    grad.addColorStop(1, 'rgba(21,168,188,0.0)');
-
-    ctx2.beginPath();
-    pathPts.forEach(([px, py], i) => i === 0 ? ctx2.moveTo(px, py) : ctx2.lineTo(px, py));
-    ctx2.strokeStyle = '#15a8bc';
-    ctx2.lineWidth = 2;
-    ctx2.stroke();
-
-    ctx2.lineTo(W, H); ctx2.lineTo(0, H); ctx2.closePath();
-    ctx2.fillStyle = grad;
-    ctx2.fill();
-
-    // Zone boundaries for first cycle
-    const cycleW  = W / cycles;
-    const z = envZones();
-    const activeW = z.activeEnd * cycleW;
-    const riseEnd = z.riseEnd * cycleW;
-    const fallEnd = z.fallEnd * cycleW;
-    const c1 = state.halfCurve1 ?? 0;
-    const c2 = state.halfCurve2 ?? 0;
-
-    // Zone separators — attack | detente | rest
-    ctx2.lineWidth = 1; ctx2.setLineDash([2, 3]);
-    ctx2.strokeStyle = 'rgba(255,255,255,0.18)';
-    for (let c = 0; c < cycles; c++) {
-        const o = c * cycleW;
-        [riseEnd, fallEnd, activeW].forEach(x => {
-            ctx2.beginPath(); ctx2.moveTo(o + x, 2); ctx2.lineTo(o + x, H - 2); ctx2.stroke();
-        });
-    }
-    ctx2.setLineDash([]);
-
-    // Bandes colorées : montée (1er 180°) / descente (2e 180°) — zones tactiles
-    for (let c = 0; c < cycles; c++) {
-        const o = c * cycleW;
-        ctx2.fillStyle = 'rgba(46,160,140,0.16)';
-        ctx2.fillRect(o, 0, riseEnd, H);
-        ctx2.fillStyle = 'rgba(61,114,184,0.16)';
-        ctx2.fillRect(o + riseEnd, 0, fallEnd - riseEnd, H);
-    }
-
-    // Zone labels — show curve value or drag hint
-    ctx2.font = 'bold 11px ui-monospace, monospace';
-    ctx2.textAlign = 'center';
-    ctx2.textBaseline = 'middle';
-    const drawZoneLabel = (x, w, val, color) => {
-        if (w < 18) return; // too narrow to label
-        const label = val > 0 ? `+${val}` : val < 0 ? `${val}` : '↕';
-        ctx2.fillStyle = val !== 0 ? color : 'rgba(255,255,255,0.25)';
-        ctx2.fillText(label, x + w / 2, H - 9);
-    };
-    for (let c = 0; c < cycles; c++) {
-        const o = c * cycleW;
-        drawZoneLabel(o,           riseEnd,           c1, 'rgba(62,190,160,1)');
-        drawZoneLabel(o + riseEnd, fallEnd - riseEnd, c2, 'rgba(100,160,230,1)');
-    }
-
-    // Courbe personnalisée active : convexe/concave n'a aucun effet sur le son
-    const hint = document.getElementById('envCurveHint');
-    canvas.style.opacity = state.curveEnabled ? '0.45' : '';
-    // Sliders horizontaux synchronisés avec le glissé sur l'aperçu
-    ['halfCurve1','halfCurve2'].forEach(id => {
-        const ref = typeof hsRefs !== 'undefined' && hsRefs[id];
-        if (!ref) return;
-        const v = state[id] ?? 0;
-        if (+ref.range.value !== v) ref.range.value = v;
-        ref.range.style.setProperty('--hs-fill', ((v + 100) / 200 * 100) + '%');
-        ref.valEl.textContent = fmtHS(id, v);
-        const row = ref.range.closest('.hs-row');
-        if (row) row.classList.toggle('row-disabled', !!state.curveEnabled);
-    });
-    ['ratio','attack','detente'].forEach(id => {
-        const ref = typeof knobRefs !== 'undefined' && knobRefs[id];
-        const wrap = ref && ref.input.closest('.slider-wrap');
-        if (wrap) wrap.classList.toggle('curve-locked', !!state.curveEnabled);
-    });
-    if (hint) hint.textContent = state.curveEnabled
-        ? 'Courbe personnalisée activée : Montée, Descente, Actif et leurs courbes sont ignorés (désactive-la plus bas)'
-        : 'Glisser sur la montée (vert) ou la descente (bleu) : ↑ convexe · ↓ concave · double-tap = remise à zéro';
-}
-
-function initEnvCanvasInteraction() {
-    const canvas = document.getElementById('envPreviewCanvas');
-    if (!canvas) return;
-    // Draw zone hints on the canvas labels
-    canvas.title = 'Glisser ↕ sur la montée ou la descente pour courber';
-    canvas.style.cursor = 'ns-resize';
-
-    let dragZone = null; // 'halfCurve1' | 'halfCurve2'
-    let dragStartY = 0, dragStartVal = 0;
-
-    function zoneAtX(x) {
-        // First cycle occupies W/2 pixels; active window = ratio/100 of that
-        if (state.curveEnabled) return null;
-        const W = canvas.getBoundingClientRect().width;
-        const cycleW = W / 2;
-        const u = (x % cycleW) / cycleW; // position dans le cycle touché
-        const z = envZones();
-        if (u < z.riseEnd) return 'halfCurve1';
-        if (u < z.fallEnd) return 'halfCurve2';
-        return null;
-    }
-
-    function applyDrag(dy) {
-        if (!dragZone) return;
-        const delta = -dy * 1.5; // px → curve units, inverted (up = more convex)
-        const key = dragZone;
-        const nv = Math.max(-100, Math.min(100, Math.round((dragStartVal + delta) / 5) * 5));
-        if (nv === state[key]) return;
-        state[key] = nv;
-        updateModBuffer(); drawEnvPreview();
-        if (audioInit) updateAudioParams();
-        saveState();
-    }
-
-    canvas.addEventListener('pointerdown', e => {
-        const rect = canvas.getBoundingClientRect();
-        dragZone = zoneAtX(e.clientX - rect.left);
-        if (!dragZone) return;
-        dragStartY = e.clientY;
-        dragStartVal = state[dragZone] ?? 0;
-        canvas.setPointerCapture(e.pointerId);
-        e.preventDefault();
-    });
-    canvas.addEventListener('pointermove', e => {
-        if (!dragZone) return;
-        applyDrag(e.clientY - dragStartY);
-    });
-    canvas.addEventListener('pointerup',   () => { dragZone = null; });
-    canvas.addEventListener('pointercancel', () => { dragZone = null; });
-
-    // Double-tap to reset both curves to 0
-    let lastTap = 0;
-    canvas.addEventListener('pointerdown', e => {
-        const now = Date.now();
-        if (now - lastTap < 300) {
-            state.halfCurve1 = 0; state.halfCurve2 = 0;
-            updateModBuffer(); drawEnvPreview();
-            if (audioInit) updateAudioParams();
-            saveState();
-        }
-        lastTap = now;
-    });
-}
 
 // --- SMOOTH INTERPOLATION ---
 const targets = {};
 function initTargets() {
-    ['freq','volume','rythm','depth','ratio','attack','detente'].forEach(k => {
+    ['freq','volume','rythm','depth'].forEach(k => {
         targets[k] = state[k];
     });
 }
 
 function interpolateToTargets(dt) {
     const alpha = 1 - Math.exp(-dt * 2.5);
-    let shapeChanged = false, audioChanged = false;
-    const SHAPE_KEYS = ['ratio','attack','detente'];
+    let audioChanged = false;
     const AUDIO_KEYS = ['freq','volume','rythm','depth'];
-    for (const k of [...AUDIO_KEYS, ...SHAPE_KEYS]) {
+    for (const k of AUDIO_KEYS) {
         if (targets[k] === undefined) continue;
         const diff = targets[k] - state[k];
         if (Math.abs(diff) > 0.05) {
             state[k] += diff * alpha;
             syncKnob(k);
-            if (SHAPE_KEYS.includes(k)) shapeChanged = true;
-            else audioChanged = true;
+            audioChanged = true;
         } else if (Math.abs(diff) > 0) {
             state[k] = targets[k];
             syncKnob(k);
-            if (SHAPE_KEYS.includes(k)) shapeChanged = true;
-            else audioChanged = true;
+            audioChanged = true;
         }
     }
-    if (shapeChanged && audioInit) { updateModBuffer(); drawEnvPreview(); }
-    if ((audioChanged || shapeChanged) && audioInit) updateAudioParams();
+    if (audioChanged && audioInit) updateAudioParams();
 }
 
 function randomize() {
@@ -1496,12 +1263,9 @@ function randomize() {
     targets.volume  = Math.round(r(50,  80));
     targets.rythm   = Math.round(r(0.3, 3.5) * 20) / 20;
     targets.depth   = Math.round(r(40,  90));
-    targets.ratio   = Math.round(r(30,  80));
-    targets.attack  = Math.round(r(15,  85));
-    targets.detente = Math.round(r(15,  85));
-    const env = { attack: targets.attack, detente: targets.detente };
-    normalizeEnvPair(env);
-    targets.attack = env.attack; targets.detente = env.detente;
+    state.customCurve = normalizeCurve(paramsToCurve({ ratio: r(30, 100), attack: r(15, 85), detente: r(15, 85) }));
+    drawCurveEditor(); saveState();
+    if (audioInit) { updateModBuffer(); if (state.panLinkRatio) updatePanBuffer(); }
 }
 
 function updateAudioParams() {
@@ -1546,7 +1310,6 @@ function updateAudioParams() {
         const c = new Float32Array([-1, 1]);
         sweepShaper.curve = c;
     }
-    drawEnvPreview();
 }
 
 // --- WAVEFORM SELECTOR ---
@@ -1653,7 +1416,7 @@ function drawCurveEditor() {
         }
         const lc=pt2cv(pts[pts.length-1],w,h); cx.lineTo(lc.x,h); cx.closePath();
         const g=cx.createLinearGradient(0,0,0,h);
-        g.addColorStop(0, state.curveEnabled?'rgba(31,157,87,0.3)':'rgba(91,168,208,0.2)');
+        g.addColorStop(0, 'rgba(31,157,87,0.3)');
         g.addColorStop(1,'rgba(0,0,0,0)'); cx.fillStyle=g; cx.fill();
 
         // ligne
@@ -1665,7 +1428,7 @@ function drawCurveEditor() {
             const cp2x=cc.x-(pt2cv(d,w,h).x-pt2cv(b,w,h).x)/6, cp2y=cc.y-(pt2cv(d,w,h).y-pt2cv(b,w,h).y)/6;
             cx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,cc.x,cc.y);
         }
-        cx.strokeStyle = state.curveEnabled ? '#1f9d57' : '#5ba8d0';
+        cx.strokeStyle = '#1f9d57';
         cx.lineWidth = 2.5; cx.stroke();
     }
 
@@ -1673,7 +1436,7 @@ function drawCurveEditor() {
     pts.forEach((pt, idx) => {
         const {x:px,y:py} = pt2cv(pt,w,h);
         cx.beginPath(); cx.arc(px,py,9,0,2*Math.PI);
-        cx.fillStyle = idx===curveDragIdx ? '#fff' : (state.curveEnabled?'#1f9d57':'#5ba8d0');
+        cx.fillStyle = idx===curveDragIdx ? '#fff' : '#1f9d57';
         cx.fill(); cx.strokeStyle='rgba(255,255,255,0.6)'; cx.lineWidth=1.5; cx.stroke();
     });
     cx.restore();
@@ -1687,10 +1450,12 @@ function bindCurveEditor() {
         state.customCurve.forEach((pt,i)=>{ const c=pt2cv(pt,w,h); const d=(c.x-px)**2+(c.y-py)**2; if(d<bd){bd=d;best=i;} });
         return best;
     };
+    // Position du toucher initial, partagée avec pointermove (seuil anti-tremblement)
+    let downX = 0, downY = 0;
     curveCanvas.addEventListener('pointerdown', e => {
         e.preventDefault(); curveCanvas.setPointerCapture(e.pointerId);
         const {x,y,w,h}=getP(e); curveDragMoved=false;
-        let downX=x, downY=y;
+        downX=x; downY=y;
         const idx=nearPt(x,y,w,h);
         if (idx>=0) {
             curveDragIdx=idx;
@@ -1717,7 +1482,7 @@ function bindCurveEditor() {
         if(!curveDragMoved) return;
         const {x,y,w,h}=getP(e); const pt=cv2pt(mx,my,w,h);
         const isEnd=curveDragIdx===0||curveDragIdx===state.customCurve.length-1;
-        if(isEnd){ state.customCurve[curveDragIdx].y=pt.y; }
+        if(isEnd){ state.customCurve[0].y=pt.y; state.customCurve[state.customCurve.length-1].y=pt.y; }
         else {
             const px=state.customCurve[curveDragIdx-1].x+0.02;
             const nx=state.customCurve[curveDragIdx+1].x-0.02;
@@ -1731,7 +1496,10 @@ function bindCurveEditor() {
     curveCanvas.addEventListener('pointerup',end); curveCanvas.addEventListener('pointercancel',end);
 }
 
-function onCurveChanged() { saveState(); if(state.curveEnabled) updateModBuffer(); }
+function onCurveChanged() {
+    saveState(); updateModBuffer();
+    if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); }
+}
 
 function initCurveEditor() {
     curveCanvas=document.getElementById('curveCanvas');
@@ -1746,11 +1514,8 @@ function initCurvePresets() {
     document.getElementById('curvePresets')?.querySelectorAll('.curve-preset-btn').forEach(btn=>{
         btn.addEventListener('click',()=>{
             const k=btn.dataset.preset;
-            if(CURVE_PRESETS[k]){ state.customCurve=JSON.parse(JSON.stringify(CURVE_PRESETS[k])); onCurveChanged(); drawCurveEditor(); }
+            if(CURVE_PRESETS[k]){ state.customCurve=normalizeCurve(JSON.parse(JSON.stringify(CURVE_PRESETS[k]))); onCurveChanged(); drawCurveEditor(); }
         });
-    });
-    document.getElementById('curveEnabled')?.addEventListener('change',e=>{
-        state.curveEnabled=e.target.checked; updateModBuffer(); saveState(); drawCurveEditor(); drawEnvPreview();
     });
 }
 
@@ -1759,9 +1524,6 @@ const knobsDef = [
     { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',           group:'main' },
     { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'env'  },
     { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'env'  },
-    { id:'attack',  label:'Montée',    min:5,   max:95,   step:1,    color:'#2e7a6e', fmt: v => Math.round(v)+' %',           group:'env'  },
-    { id:'detente', label:'Descente',  min:5,   max:95,   step:1,    color:'#2e5a8e', fmt: v => Math.round(v)+' %',           group:'env'  },
-    { id:'ratio',   label:'Actif',     min:5,   max:100,   step:1,    color:'#a04335', fmt: v => Math.round(v)+' %',           group:'env'  }
 ];
 const knobRefs = {};
 
@@ -1839,8 +1601,6 @@ function renderKnobs() {
             const v = Math.round(parseFloat(input.value) / k.step) * k.step;
             state[k.id] = v; if (targets[k.id] !== undefined) targets[k.id] = v;
             setTrack(v); valEl.textContent = k.fmt(v);
-            if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
-            if (k.id === 'attack' || k.id === 'detente') { enforceEnvSum(k.id); updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState(); updateHSDisplays();
         });
@@ -1860,8 +1620,6 @@ function renderKnobs() {
             state[k.id] = nv; if (targets[k.id] !== undefined) targets[k.id] = nv;
             input.value = nv;
             setTrack(nv); valEl.textContent = k.fmt(nv);
-            if (k.id === 'ratio') { updateModBuffer(); if (state.panLinkRatio) { updatePanBuffer(); updatePanUI(); } }
-            if (k.id === 'attack' || k.id === 'detente') { enforceEnvSum(k.id); updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState(); updateHSDisplays();
         };
@@ -1886,20 +1644,13 @@ function syncKnob(id, overrideVal) {
 
 // --- HORIZONTAL SLIDERS ---
 const hsDef = [
-    { id:'balance',      label:'Balance',              min:-100, max:100, step:1, container:'balanceWrap' },
-    { id:'halfCurve1', label:'Courbe montée (1er 180°)',   min:-100, max:100, step:5, container:'envSlidersWrap' },
-    { id:'halfCurve2', label:'Courbe descente (2e 180°)', min:-100, max:100, step:5, container:'envSlidersWrap' }
+    { id:'balance',      label:'Balance',              min:-100, max:100, step:1, container:'balanceWrap' }
 ];
 const hsRefs = {};
 
 function fmtHS(id, v) {
     v = +v;
     if (id === 'balance')      return v === 0 ? 'Centre' : (v < 0 ? `◀ L ${-v}` : `R ${v} ▶`);
-    if (id === 'halfCurve1' || id === 'halfCurve2') {
-        if (v > 0) return `convexe +${v}`;
-        if (v < 0) return `concave ${v}`;
-        return 'neutre';
-    }
     return v;
 }
 
@@ -1952,7 +1703,6 @@ function renderSliders() {
             range.value = nv;
             valEl.textContent = fmtHS(s.id, nv);
             setHSTrack(nv);
-            if (s.id === 'halfCurve1' || s.id === 'halfCurve2') { updateModBuffer(); drawEnvPreview(); }
             if (audioInit) updateAudioParams();
             saveState();
         };
@@ -1997,26 +1747,11 @@ function tickVariation(ts) {
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
         if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
-    if (state.varRatioOn) {
-        const base = varBaseOf('ratio'), osc = oscOf('ratio');
-        const v = Math.max(5, Math.min(100, base + osc * state.varRatioDepth));
-        if (Math.abs(v - (targets.ratio ?? state.ratio)) > 0.5) { targets.ratio = v; changed = true; }
-    }
-    if (state.varAttackOn) {
-        const base = varBaseOf('attack'), osc = oscOf('attack');
-        const v = Math.max(5, Math.min(95, 100 - (targets.detente ?? state.detente), base + osc * state.varAttackDepth));
-        if (Math.abs(v - (targets.attack ?? state.attack)) > 0.5) { targets.attack = v; changed = true; }
-    }
-    if (state.varDetenteOn) {
-        const base = varBaseOf('detente'), osc = oscOf('detente');
-        const v = Math.max(5, Math.min(95, 100 - (targets.attack ?? state.attack), base + osc * state.varDetenteDepth));
-        if (Math.abs(v - (targets.detente ?? state.detente)) > 0.5) { targets.detente = v; changed = true; }
-    }
     // interpolateToTargets() in animate() handles the actual state/audio updates
 }
 
-const VAR_LOCK_MAP = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn', ratio:'varRatioOn', attack:'varAttackOn', detente:'varDetenteOn' };
-const LABEL_TO_PARAM = { 'rythme':'rythm', 'profond.':'depth', 'fréquence':'freq', 'actif':'ratio', 'montée':'attack', 'descente':'detente' };
+const VAR_LOCK_MAP = { rythm:'varRythmOn', depth:'varDepthOn', freq:'varFreqOn' };
+const LABEL_TO_PARAM = { 'rythme':'rythm', 'profond.':'depth', 'fréquence':'freq' };
 
 function updateVarLocks() {
     document.querySelectorAll('.slider-wrap').forEach(wrap => {
@@ -2076,9 +1811,6 @@ function initVariation() {
         { onId:'varRythmOn', depthId:'varRythmDepth', depthValId:'varRythmDepthVal', onKey:'varRythmOn', depthKey:'varRythmDepth', max:80 },
         { onId:'varDepthOn', depthId:'varDepthDepth', depthValId:'varDepthDepthVal', onKey:'varDepthOn', depthKey:'varDepthDepth', max:80 },
         { onId:'varFreqOn',     depthId:'varFreqDepth',     depthValId:'varFreqDepthVal',     onKey:'varFreqOn',     depthKey:'varFreqDepth',     max:50 },
-        { onId:'varRatioOn',    depthId:'varRatioDepth',    depthValId:'varRatioDepthVal',    onKey:'varRatioOn',    depthKey:'varRatioDepth',    max:60 },
-        { onId:'varAttackOn',   depthId:'varAttackDepth',   depthValId:'varAttackDepthVal',   onKey:'varAttackOn',   depthKey:'varAttackDepth',   max:60 },
-        { onId:'varDetenteOn',  depthId:'varDetenteDepth',  depthValId:'varDetenteDepthVal',  onKey:'varDetenteOn',  depthKey:'varDetenteDepth',  max:60 },
     ];
     TARGETS.forEach(t => {
         const cb = document.getElementById(t.onId);
@@ -2115,10 +1847,7 @@ function syncAllUI() {
     updatePanUI();
     document.getElementById('invertToggle').checked = !!state.invertSweep;
     document.getElementById('doubleToggle').checked = !!state.doubleSweep;
-    const ce = document.getElementById('curveEnabled');
-    if (ce) ce.checked = !!state.curveEnabled;
     drawCurveEditor();
-    drawEnvPreview();
     // sync variation
     const vt = document.getElementById('varToggle');
     if (vt) {
@@ -2128,7 +1857,7 @@ function syncAllUI() {
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
         if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
-        [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Ratio', 60], ['Attack', 60], ['Detente', 60]].forEach(([p, mx]) => {
+        [['Rythm', 80], ['Depth', 80], ['Freq', 50]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
             const dv = document.getElementById('var'+p+'DepthVal');
@@ -2232,7 +1961,7 @@ function updatePanUI() {
     if (!rate || !depth || !ratio || !phase) return;
 
     const synced = PAN_MULTS[state.panSync] !== null;
-    const effRatio = state.panLinkRatio ? state.ratio : state.panRatio;
+    const effRatio = state.panLinkRatio ? curveActiveRatio() : state.panRatio;
 
     rate.value = state.panRate;
     depth.value = state.panDepth;
@@ -2486,9 +2215,7 @@ function animate() {
     tickVariation(now);
     interpolateToTargets(dt);
     if (state.sweepActive && state.playing && !state.hold) {
-        let lfo = state.curveEnabled
-            ? sampleCustomCurve(currentPhaseIntegrator) * 2 - 1
-            : envShape(currentPhaseIntegrator);
+        let lfo = sampleCustomCurve(currentPhaseIntegrator) * 2 - 1;
         if (state.doubleSweep) lfo = 2*Math.abs(lfo)-1;
         if (state.invertSweep) lfo = -lfo;
         const instFreq = (state.sweepLo+state.sweepHi)/2 + (state.sweepHi-state.sweepLo)/2*lfo;
@@ -2591,11 +2318,6 @@ window.addEventListener('load', () => {
     renderWaveSelect();
     renderKnobs();
     renderSliders();
-    drawEnvPreview();
-    initEnvCanvasInteraction();
-    // L'aperçu est caché tant que la carte est repliée : redessiner à l'ouverture / rotation
-    document.querySelector('[data-acc="env"] .acc-toggle')?.addEventListener('click', () => requestAnimationFrame(drawEnvPreview));
-    window.addEventListener('resize', () => requestAnimationFrame(drawEnvPreview));
     bindSweep();
     bindAutoPan();
     renderPresets();
