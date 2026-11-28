@@ -1171,22 +1171,52 @@ let currentPhaseIntegrator = 0;
 let panPhaseIntegrator = 0;
 // Multiplicateurs de synchro du pan (null = mode Libre).
 const PAN_MULTS = { free: null, half: 0.5, x1: 1, x2: 2 };
+// Table d'un cycle d'enveloppe : 8192 points sur 1 s (playbackRate = rythme).
+// Largement assez pour une enveloppe lente, et ~6× moins de calcul que
+// sampleRate points : on peut la recalculer souvent (Variation › Courbe).
+const MOD_TABLE_SIZE = 8192;
+const MOD_XFADE = 0.025; // fondu enchaîné (s) entre ancienne et nouvelle table
+let modGain = null, modXfadeEnd = 0;
 function updateModBuffer() {
     if (!ctx) return;
-    const size = ctx.sampleRate;
-    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
+    const size = MOD_TABLE_SIZE;
+    const buf = ctx.createBuffer(1, size, size); // durée 1 s
     const data = buf.getChannelData(0);
     for (let i = 0; i < size; i++) data[i] = sampleCustomCurve(i/size) * 2 - 1;
 
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
     newOsc.playbackRate.value = state.hold ? 0 : state.rythm;
-    newOsc.connect(sweepShaper); newOsc.connect(depthGain);
+    // Chaque table passe par son propre gain pour le fondu enchaîné :
+    // remplacer la table d'un coup créait un petit saut (= grain / clic).
+    const newGain = ctx.createGain();
+    newOsc.connect(newGain);
+    newGain.connect(sweepShaper); newGain.connect(depthGain);
 
-    const now = ctx.currentTime;
-    newOsc.start(now, (currentPhaseIntegrator % 1.0) * buf.duration);
-    if (modOsc) { modOsc.stop(now); try { modOsc.disconnect(); } catch(e) {} }
-    modOsc = newOsc;
+    // Fondu planifié légèrement dans le futur (les événements « dans le passé »
+    // du moteur audio sont appliqués de travers : chute d'un échantillon), et
+    // jamais avant la fin du fondu précédent : l'ancienne table est alors à 1.
+    const first = !modOsc;
+    const t = first ? ctx.currentTime : Math.max(ctx.currentTime + 0.02, modXfadeEnd);
+    const lead = Math.max(0, t - ctx.currentTime);
+    const phase = ((currentPhaseIntegrator + (state.hold ? 0 : state.rythm) * lead) % 1 + 1) % 1;
+    newGain.gain.value = first ? 1 : 0;
+    if (!first) {
+        newGain.gain.setValueAtTime(0, t);
+        newGain.gain.linearRampToValueAtTime(1, t + MOD_XFADE);
+    }
+    newOsc.start(t, phase * buf.duration);
+
+    if (modOsc) {
+        const oldOsc = modOsc, oldGain = modGain;
+        oldGain.gain.cancelScheduledValues(t);
+        oldGain.gain.setValueAtTime(1, t);
+        oldGain.gain.linearRampToValueAtTime(0, t + MOD_XFADE);
+        oldOsc.stop(t + MOD_XFADE + 0.005);
+        oldOsc.onended = () => { try { oldOsc.disconnect(); oldGain.disconnect(); } catch(e) {} };
+    }
+    modXfadeEnd = t + MOD_XFADE;
+    modOsc = newOsc; modGain = newGain;
 }
 
 // Courbe d'un WaveShaper convertissant la valeur du LFO (∈[-1,1]) en gain
@@ -1799,8 +1829,8 @@ function tickCurveVariation(ts, dPhase, random) {
         return { x: q.x + osc('cx', i) * ax, y };
     });
     liveCurve = out;
-    // Reconstruire le buffer audio ~12 fois/s (assez pour une variation lente)
-    if (ts - liveCurveLastBuild > 80) {
+    // Reconstruire la table ~33 fois/s (fondu enchaîné de 30 ms entre deux tables)
+    if (ts - liveCurveLastBuild > 30) {
         liveCurveLastBuild = ts;
         if (audioInit) updateModBuffer();
         if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
