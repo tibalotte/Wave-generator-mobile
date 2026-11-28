@@ -1009,8 +1009,6 @@ function loadUserPresets() {
 }
 function saveUserPresets(list) { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(list)); }
 
-let activePresetName = null;
-
 function applyPreset(ps, name) {
     _applyingPreset = true;
     Object.assign(state, ps);
