@@ -1106,11 +1106,26 @@ let carrierMix1;
 const CARRIER_TYPES = ['sine', 'triangle', 'sawtooth', 'square'];
 const carrierOscs = [], carrierGains = [];
 let liveShape = null; // position variée sur l'axe [0, 3] (null = forme choisie)
+// Compensation d'intensité entre formes d'onde : même énergie (RMS) pour toutes,
+// donc même intensité ressentie quand on change de forme ou qu'elle varie.
+// RMS mesurées des oscillateurs (crête ≈ 1) : sinus 0.707, triangle 0.577,
+// scie 0.487, carré 0.845. Cible 0.48 : la plus haute que la scie atteint sans
+// écrêter (crête 0.95), avec une petite marge. Gain = cible / RMS.
+const WAVE_RMS = { sine: 0.707, triangle: 0.577, sawtooth: 0.487, square: 0.845 };
+const WAVE_TARGET_RMS = 0.48;
+const WAVE_GAIN = CARRIER_TYPES.map(t => WAVE_TARGET_RMS / WAVE_RMS[t]);
+// Mélange de deux formes voisines : elles ne sont pas parfaitement corrélées,
+// l'énergie creuse à mi-chemin. Corrélation mesurée entre voisines
+// (sinus-triangle, triangle-scie, scie-carré) pour compenser ce creux.
+const WAVE_NEIGHBOR_CORR = [0.993, 0.765, 0.86];
 function baseShape() { return Math.max(0, CARRIER_TYPES.indexOf(state.waveform || 'sine')); }
 function applyCarrierShape(now) {
     if (!carrierGains.length) return;
     const sp = Math.max(0, Math.min(CARRIER_TYPES.length - 1, liveShape ?? baseShape()));
-    carrierGains.forEach((g, i) => setParam('shape' + i, g.gain, Math.max(0, 1 - Math.abs(sp - i)), now));
+    const i0 = Math.min(CARRIER_TYPES.length - 2, Math.floor(sp)), f = sp - i0;
+    const rho = WAVE_NEIGHBOR_CORR[i0];
+    const mixNorm = 1 / Math.sqrt((1 - f) * (1 - f) + f * f + 2 * f * (1 - f) * rho);
+    carrierGains.forEach((g, i) => setParam('shape' + i, g.gain, Math.max(0, 1 - Math.abs(sp - i)) * WAVE_GAIN[i] * mixNorm, now));
 }
 let balL, balR, amGain, depthGain;
 let modOsc, sweepShaper, sweepLFOGain;
@@ -1184,7 +1199,7 @@ function initAudio() {
     carrierMix1.gain.value = 1;
     CARRIER_TYPES.forEach((type, i) => {
         const o = ctx.createOscillator(); o.type = type;
-        const g = ctx.createGain(); g.gain.value = (i === baseShape()) ? 1 : 0;
+        const g = ctx.createGain(); g.gain.value = (i === baseShape()) ? WAVE_GAIN[i] : 0;
         o.connect(g); g.connect(carrierMix1);
         carrierOscs.push(o); carrierGains.push(g);
     });
