@@ -37,6 +37,16 @@
             color: var(--on-brand);
             touch-action: pan-y;
             -webkit-text-size-adjust: 100%;
+            /* App de réglage : pas de sélection de texte ni de menu Copier/Chercher
+               sur appui long (iOS surlignait toute la carte en maintenant un point). */
+            -webkit-user-select: none;
+            user-select: none;
+            -webkit-touch-callout: none;
+        }
+        input[type="text"], input:not([type]), textarea {
+            -webkit-user-select: text;
+            user-select: text;
+            -webkit-touch-callout: default;
         }
 
         /* ---- Plein écran, plus de faux cadre de téléphone ---- */
@@ -590,6 +600,7 @@
             background: #0a151a; border-radius: 12px;
             border: 1px solid var(--line);
             touch-action: none; cursor: crosshair;
+            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
         }
         .curve-hint {
             font-size: 0.72rem; color: var(--ink-mute);
@@ -1512,6 +1523,9 @@ function bindCurveEditor() {
     };
     // Position du toucher initial, partagée avec pointermove (seuil anti-tremblement)
     let downX = 0, downY = 0;
+    // iOS : empêcher le geste natif (sélection / loupe / menu) pendant l'appui long
+    curveCanvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    curveCanvas.addEventListener('contextmenu', e => e.preventDefault());
     curveCanvas.addEventListener('pointerdown', e => {
         e.preventDefault(); curveCanvas.setPointerCapture(e.pointerId);
         const {x,y,w,h}=getP(e); curveDragMoved=false;
