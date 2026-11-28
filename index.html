@@ -1191,14 +1191,34 @@ function initAudio() {
 
 let currentPhaseIntegrator = 0;
 let panPhaseIntegrator = 0;
+// Horloges de phase des LFO, calées sur l'horloge AUDIO (ctx.currentTime) et
+// non sur les images de l'écran : une nouvelle table démarre exactement là où
+// en est l'ancienne. Avant, la phase était estimée image par image et le
+// playbackRate suivait le rythme avec retard (setTargetAtTime) : les deux se
+// décalaient (téléphone lent, rythme qui varie, Stop) et chaque recalcul de
+// table faisait sauter l'impulsion (« saut de rythme »).
+// Le playbackRate n'est donc changé que via setLfoRate(), au même instant que
+// l'horloge.
+const modClock = { t0: 0, p0: 0, rate: 0 };
+const panClock = { t0: 0, p0: 0, rate: 0 };
+function lfoPhaseAt(clk, t) { return (((clk.p0 + (t - clk.t0) * clk.rate) % 1) + 1) % 1; }
+function setLfoRate(clk, osc, rate) {
+    if (!ctx || rate === clk.rate) return;
+    const t = ctx.currentTime;
+    clk.p0 = lfoPhaseAt(clk, t); clk.t0 = t; clk.rate = rate;
+    if (osc) { osc.playbackRate.cancelScheduledValues(t); osc.playbackRate.setValueAtTime(rate, t); }
+    if (clk === modClock && modOscFading) {
+        modOscFading.playbackRate.cancelScheduledValues(t); modOscFading.playbackRate.setValueAtTime(rate, t);
+    }
+}
 // Multiplicateurs de synchro du pan (null = mode Libre).
 const PAN_MULTS = { free: null, half: 0.5, x1: 1, x2: 2 };
-// Table d'un cycle d'enveloppe : 8192 points sur 1 s (playbackRate = rythme).
-// Largement assez pour une enveloppe lente, et ~6× moins de calcul que
-// sampleRate points : on peut la recalculer souvent (Variation › Courbe).
-const MOD_TABLE_SIZE = 8192;
+// Table d'un cycle d'enveloppe : 4096 points sur 1 s (playbackRate = rythme).
+// Largement assez pour une enveloppe lente, et léger pour les téléphones
+// modestes qui la recalculent pendant la Variation › Courbe.
+const MOD_TABLE_SIZE = 4096;
 const MOD_XFADE = 0.025; // fondu enchaîné (s) entre ancienne et nouvelle table
-let modGain = null, modXfadeEnd = 0;
+let modGain = null, modXfadeEnd = 0, modOscFading = null;
 function updateModBuffer() {
     if (!ctx) return;
     const size = MOD_TABLE_SIZE;
@@ -1208,7 +1228,6 @@ function updateModBuffer() {
 
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
-    newOsc.playbackRate.value = state.hold ? 0 : state.rythm;
     // Chaque table passe par son propre gain pour le fondu enchaîné :
     // remplacer la table d'un coup créait un petit saut (= grain / clic).
     const newGain = ctx.createGain();
@@ -1220,8 +1239,9 @@ function updateModBuffer() {
     // jamais avant la fin du fondu précédent : l'ancienne table est alors à 1.
     const first = !modOsc;
     const t = first ? ctx.currentTime : Math.max(ctx.currentTime + 0.02, modXfadeEnd);
-    const lead = Math.max(0, t - ctx.currentTime);
-    const phase = ((currentPhaseIntegrator + (state.hold ? 0 : state.rythm) * lead) % 1 + 1) % 1;
+    if (first) { modClock.t0 = t; modClock.p0 = 0; modClock.rate = state.hold ? 0 : state.rythm; }
+    newOsc.playbackRate.value = modClock.rate;
+    const phase = lfoPhaseAt(modClock, t);
     newGain.gain.value = first ? 1 : 0;
     if (!first) {
         newGain.gain.setValueAtTime(0, t);
@@ -1235,7 +1255,8 @@ function updateModBuffer() {
         oldGain.gain.setValueAtTime(1, t);
         oldGain.gain.linearRampToValueAtTime(0, t + MOD_XFADE);
         oldOsc.stop(t + MOD_XFADE + 0.005);
-        oldOsc.onended = () => { try { oldOsc.disconnect(); oldGain.disconnect(); } catch(e) {} };
+        modOscFading = oldOsc;
+        oldOsc.onended = () => { if (modOscFading === oldOsc) modOscFading = null; try { oldOsc.disconnect(); oldGain.disconnect(); } catch(e) {} };
     }
     modXfadeEnd = t + MOD_XFADE;
     modOsc = newOsc; modGain = newGain;
@@ -1274,18 +1295,21 @@ function updatePanBuffer() {
     // playbackRate proportionnel (cf. updateAudioParams).
     const mult = PAN_MULTS[state.panSync];
     const synced = mult !== null;
-    if (synced) {
-        panPhaseIntegrator = (((currentPhaseIntegrator * mult + state.panPhase/360) % 1.0) + 1.0) % 1.0;
-    }
-    const rate = synced ? state.rythm * mult : state.panRate;
+    const rate = state.hold ? 0 : (synced ? state.rythm * mult : state.panRate);
+    const now = ctx.currentTime;
+    // phase de départ : verrouillée sur l'horloge du rythme en sync, sinon
+    // continuité avec l'orbite en cours
+    const startPhase = synced
+        ? (((lfoPhaseAt(modClock, now) * mult + state.panPhase/360) % 1) + 1) % 1
+        : (panOsc ? lfoPhaseAt(panClock, now) : panPhaseIntegrator);
+    panClock.t0 = now; panClock.p0 = startPhase; panClock.rate = rate;
 
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
-    newOsc.playbackRate.value = state.hold ? 0 : rate;
+    newOsc.playbackRate.value = rate;
     newOsc.connect(panShaperL); newOsc.connect(panShaperR);
 
-    const now = ctx.currentTime;
-    newOsc.start(now, (panPhaseIntegrator % 1.0) * buf.duration);
+    newOsc.start(now, startPhase * buf.duration);
     if (panOsc) { panOsc.stop(now); try { panOsc.disconnect(); } catch(e) {} }
     panOsc = newOsc;
 }
@@ -1337,7 +1361,7 @@ function updateAudioParams() {
     const now = ctx.currentTime;
 
     masterG.gain.setTargetAtTime(state.playing ? state.volume / 100 : 0, now, 0.05);
-    if (modOsc) modOsc.playbackRate.setTargetAtTime(state.hold ? 0 : state.rythm, now, 0.05);
+    if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : state.rythm);
 
     const wf = state.waveform || 'sine';
     if (carrierOsc.type !== wf) carrierOsc.type = wf;
@@ -1360,7 +1384,7 @@ function updateAudioParams() {
     panShaperR.curve = panCurve('R', b, pd);
     const panMult = PAN_MULTS[state.panSync];
     const panRate = panMult !== null ? state.rythm * panMult : state.panRate;
-    if (panOsc) panOsc.playbackRate.setTargetAtTime(state.hold ? 0 : panRate, now, 0.05);
+    if (panOsc) setLfoRate(panClock, panOsc, state.hold ? 0 : panRate);
 
     let sr = state.sweepActive ? (state.sweepHi - state.sweepLo)/2 : 0;
     if (state.invertSweep) sr = -sr;
@@ -1436,7 +1460,7 @@ function catmullRomY(pts, x) {
 
 // liveCurve : copie variée de la courbe (Variation › Courbe). La courbe de
 // l'utilisateur (state.customCurve) reste la base et n'est jamais modifiée.
-let liveCurve = null, liveCurveLastBuild = 0;
+let liveCurve = null, liveCurveLastBuild = 0, liveCurveBuilt = null;
 function sampleCustomCurve(t) { return catmullRomY(liveCurve || state.customCurve, t); }
 
 let curveCanvas, curveCx, curveDragIdx = -1, curveLongPressTimer = null, curveDragMoved = false;
@@ -1867,16 +1891,20 @@ function tickCurveVariation(ts, dPhase, random) {
         return { x: q.x + osc('cx', i) * ax, y };
     });
     liveCurve = out;
-    // Reconstruire la table ~33 fois/s (fondu enchaîné de 30 ms entre deux tables)
-    if (ts - liveCurveLastBuild > 30) {
-        liveCurveLastBuild = ts;
+    // Reconstruire la table au plus toutes les 40 ms, et seulement si la forme
+    // a bougé de façon perceptible depuis la dernière table jouée
+    let moved = !liveCurveBuilt || liveCurveBuilt.length !== out.length;
+    if (!moved) for (let i = 0; i < out.length; i++)
+        if (Math.abs(out[i].y - liveCurveBuilt[i].y) > 0.004 || Math.abs(out[i].x - liveCurveBuilt[i].x) > 0.002) { moved = true; break; }
+    if (moved && ts - liveCurveLastBuild > 40) {
+        liveCurveLastBuild = ts; liveCurveBuilt = out;
         if (audioInit) updateModBuffer();
         if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
     }
 }
 function stopCurveVariation() {
     if (!liveCurve) return;
-    liveCurve = null;
+    liveCurve = null; liveCurveBuilt = null;
     if (audioInit) updateModBuffer();
     drawCurveEditor();
 }
@@ -2337,7 +2365,10 @@ function animate() {
     const dt = (now - lastTime) / 1000;
     lastTime = now;
 
-    if (state.playing && !state.hold) {
+    if (audioInit && modOsc) {
+        currentPhaseIntegrator = lfoPhaseAt(modClock, ctx.currentTime);
+        panPhaseIntegrator = lfoPhaseAt(panClock, ctx.currentTime);
+    } else if (state.playing && !state.hold) {
         currentPhaseIntegrator = (currentPhaseIntegrator + dt * state.rythm) % 1.0;
         const mult = PAN_MULTS[state.panSync];
         if (mult !== null) {
@@ -2435,7 +2466,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.12';
 
 // --- BOOT ---
 window.addEventListener('load', () => {
