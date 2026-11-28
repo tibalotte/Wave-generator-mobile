@@ -615,7 +615,6 @@
             font-size: 0.72rem; color: var(--ink-mute);
             text-align: center; margin-top: 6px; opacity: 0.8;
         }
-        #knobsGridEnv { margin-top: 18px; }
         .curve-presets {
             display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px;
         }
@@ -691,7 +690,6 @@
                 </div>
                 <canvas id="curveCanvas" class="curve-canvas"></canvas>
                 <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
-                <div class="sliders-grid" id="knobsGridEnv"></div>
             </div>
         </section>
 
@@ -1692,8 +1690,8 @@ function initCurvePresets() {
 const knobsDef = [
     { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => Math.round(v)+' Hz',          group:'main' },
     { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',           group:'main' },
-    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'env'  },
-    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'env'  },
+    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'main' },
+    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'main' },
 ];
 const knobRefs = {};
 
@@ -2540,7 +2538,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
