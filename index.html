@@ -241,7 +241,7 @@
             outline: none;
             cursor: pointer;
             padding: 0; margin: 0;
-            touch-action: none;
+            touch-action: pan-y;
         }
         .knob-slider::-webkit-slider-runnable-track {
             height: 10px; border-radius: 5px;
@@ -1515,29 +1515,33 @@ function holdRepeat(el, fn) {
 }
 
 (function installSliderScrollGuard() {
-    let startX, startY, activeSlider;
+    let startX, startY, activeSlider, intentLocked;
     document.addEventListener('touchstart', e => {
+        activeSlider = null; intentLocked = false;
         const el = e.target.closest('input[type="range"]');
         if (!el) return;
-        // Only engage if touch starts near the thumb
+        // Only engage if touch starts near the thumb (±36px)
         const rect = el.getBoundingClientRect();
-        const pct  = (el.value - el.min) / (el.max - el.min);
+        const pct  = Math.max(0, Math.min(1, (el.value - el.min) / (el.max - el.min)));
         const thumbX = rect.left + pct * rect.width;
-        const touchX = e.touches[0].clientX;
-        if (Math.abs(touchX - thumbX) > 32) return; // not on thumb — let scroll
-        startX = touchX;
+        if (Math.abs(e.touches[0].clientX - thumbX) > 36) return;
+        startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         activeSlider = el;
     }, { passive: true });
     document.addEventListener('touchmove', e => {
         if (!activeSlider) return;
-        // If first significant move is vertical, abandon
         const dx = Math.abs(e.touches[0].clientX - startX);
         const dy = Math.abs(e.touches[0].clientY - startY);
-        if (dy > dx + 10 && dx < 8) { activeSlider = null; return; }
-        e.preventDefault(); // horizontal intent — block scroll, let slider work
+        if (!intentLocked) {
+            if (dy > dx + 8) { activeSlider = null; return; } // vertical → scroll
+            if (dx > 6) intentLocked = true;                  // horizontal → slider
+            else return; // not yet decided — don't prevent anything
+        }
+        e.preventDefault(); // confirmed horizontal drag — block page scroll
     }, { passive: false });
-    document.addEventListener('touchend', () => { activeSlider = null; }, { passive: true });
+    document.addEventListener('touchend',    () => { activeSlider = null; intentLocked = false; }, { passive: true });
+    document.addEventListener('touchcancel', () => { activeSlider = null; intentLocked = false; }, { passive: true });
 })();
 
 function renderKnobs() {
