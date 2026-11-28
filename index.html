@@ -1055,6 +1055,20 @@ function curveActiveRatio() {
 const STORAGE_KEY = 'stimgen_v10_wave_generator';
 const USER_PRESETS_KEY = 'stimgen_v10_user_presets';
 
+// BlowSlow : réglage de départ (premier lancement) et premier preset.
+// Porteuse sinus 400 Hz, rythme 0,6 Hz, profondeur 5 %, enveloppe Linéaire,
+// toutes les variations actives à ±10 % / ±10 pts.
+const BLOWSLOW = {
+    waveform: 'sine', freq: 400, volume: 60, rythm: 0.6, depth: 5,
+    customCurve: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}], curveEnabled: true,
+    sweepActive: false, invertSweep: false, doubleSweep: false, balance: 0, panActive: false,
+    varActive: true, varSpeed: 0.025, varMode: 'random',
+    varRythmOn: true, varRythmDepth: 10,
+    varDepthOn: true, varDepthDepth: 10,
+    varFreqOn: true,  varFreqDepth: 10,
+    varCurveOn: true, varCurveDepth: 10,
+    varShapeOn: true, varShapeDepth: 10
+};
 const defaultState = {
     waveform: 'sine',
     freq: 700, volume: 60, rythm: 0.5, depth: 0, emphasis: 0,
@@ -1074,13 +1088,17 @@ const defaultState = {
     panActive: false, panRate: 0.3, panDepth: 70, panRatio: 50,
     panSync: 'free', panPhase: 0, panLinkRatio: false
 };
+Object.assign(defaultState, JSON.parse(JSON.stringify(BLOWSLOW)));
 
-let state = Object.assign({}, defaultState);
+let state = JSON.parse(JSON.stringify(defaultState));
+let firstLaunch = false;
 
 
 function loadState() {
     try {
-        const s = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) firstLaunch = true;
+        const s = JSON.parse(raw || '{}');
         Object.assign(state, s);
     } catch(e) {}
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
@@ -1131,6 +1149,7 @@ function saveState() {
 }
 
 const BUILTIN_PRESETS = [
+    { name: 'BlowSlow',  state: BLOWSLOW },
     { name: 'Défaut',    state: { freq:700,  volume:60, rythm:0.5,  depth:0,  ratio:50, attack:50, detente:50, balance:0, sweepActive:false, panActive:false } },
     // Dynamiques de mouvement
     { name: 'Doux',      state: { freq:220,  volume:65, rythm:0.6,  depth:55, ratio:60, attack:70, detente:60, balance:0, sweepActive:false, panActive:false } },
@@ -2820,7 +2839,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.20';
+const APP_VERSION = '1.21';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -2921,6 +2940,8 @@ window.addEventListener('load', () => {
         }
     }
     requestAnimationFrame(() => waitForLayout(10));
+    // premier lancement : on démarre sur BlowSlow, bouton en surbrillance
+    if (firstLaunch) { activePresetName = 'BlowSlow'; highlightActivePreset(); }
     requestAnimationFrame(animate);
     window.addEventListener('resize', () => { initCanvas(); updateSweepUI(); });
 });
