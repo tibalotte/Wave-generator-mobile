@@ -829,6 +829,9 @@
         <section class="card acc collapsed" data-acc="presets">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Préréglages</div>
             <div class="acc-body">
+                <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+                    <button type="button" class="preset-btn" id="btnRandomize">🎲 Aléatoire</button>
+                </div>
                 <div class="preset-row" id="builtinPresets"></div>
                 <div class="preset-row" id="userPresets"></div>
                 <div class="preset-save-row">
@@ -1194,6 +1197,49 @@ function drawEnvPreview() {
     ctx2.setLineDash([3, 4]);
     ctx2.beginPath(); ctx2.moveTo(activeW, 4); ctx2.lineTo(activeW, H - 4); ctx2.stroke();
     ctx2.setLineDash([]);
+}
+
+// --- SMOOTH INTERPOLATION ---
+const targets = {};
+function initTargets() {
+    ['freq','volume','rythm','depth','ratio','attack','detente'].forEach(k => {
+        targets[k] = state[k];
+    });
+}
+
+function interpolateToTargets(dt) {
+    const alpha = 1 - Math.exp(-dt * 2.5);
+    let shapeChanged = false, audioChanged = false;
+    const SHAPE_KEYS = ['ratio','attack','detente'];
+    const AUDIO_KEYS = ['freq','volume','rythm','depth'];
+    for (const k of [...AUDIO_KEYS, ...SHAPE_KEYS]) {
+        if (targets[k] === undefined) continue;
+        const diff = targets[k] - state[k];
+        if (Math.abs(diff) > 0.05) {
+            state[k] += diff * alpha;
+            syncKnob(k);
+            if (SHAPE_KEYS.includes(k)) shapeChanged = true;
+            else audioChanged = true;
+        } else if (Math.abs(diff) > 0) {
+            state[k] = targets[k];
+            syncKnob(k);
+            if (SHAPE_KEYS.includes(k)) shapeChanged = true;
+            else audioChanged = true;
+        }
+    }
+    if (shapeChanged && audioInit) { updateModBuffer(); drawEnvPreview(); }
+    if ((audioChanged || shapeChanged) && audioInit) updateAudioParams();
+}
+
+function randomize() {
+    const r = (min, max) => min + Math.random() * (max - min);
+    targets.freq    = Math.round(r(80,  600) / 10) * 10;
+    targets.volume  = Math.round(r(50,  80));
+    targets.rythm   = Math.round(r(0.3, 3.5) * 20) / 20;
+    targets.depth   = Math.round(r(40,  90));
+    targets.ratio   = Math.round(r(30,  80));
+    targets.attack  = Math.round(r(15,  85));
+    targets.detente = Math.round(r(15,  85));
 }
 
 function updateAudioParams() {
@@ -1659,36 +1705,34 @@ function tickVariation(ts) {
     if (state.varRythmOn) {
         const base = varBase.rythm ?? state.rythm;
         const v = Math.max(0.05, Math.min(5, base * (1 + osc * state.varRythmDepth / 100)));
-        if (Math.abs(v - state.rythm) > 0.005) { state.rythm = v; syncKnob('rythm'); changed = true; }
+        if (Math.abs(v - (targets.rythm ?? state.rythm)) > 0.005) { targets.rythm = v; changed = true; }
     }
     if (state.varDepthOn) {
         const base = varBase.depth ?? state.depth;
         const v = Math.max(0, Math.min(100, base * (1 + osc * state.varDepthDepth / 100)));
-        if (Math.abs(v - state.depth) > 0.5) { state.depth = v; syncKnob('depth'); changed = true; }
+        if (Math.abs(v - (targets.depth ?? state.depth)) > 0.5) { targets.depth = v; changed = true; }
     }
     if (state.varFreqOn && !state.sweepActive) {
         const base = varBase.freq ?? state.freq;
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
-        if (Math.abs(v - state.freq) > 1) { state.freq = v; syncKnob('freq'); changed = true; }
+        if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
     }
-    let shapeChanged = false;
     if (state.varRatioOn) {
         const base = varBase.ratio ?? state.ratio;
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varRatioDepth / 100)));
-        if (Math.abs(v - state.ratio) > 0.5) { state.ratio = v; syncKnob('ratio'); shapeChanged = true; }
+        if (Math.abs(v - (targets.ratio ?? state.ratio)) > 0.5) { targets.ratio = v; changed = true; }
     }
     if (state.varAttackOn) {
         const base = varBase.attack ?? state.attack;
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varAttackDepth / 100)));
-        if (Math.abs(v - state.attack) > 0.5) { state.attack = v; syncKnob('attack'); shapeChanged = true; }
+        if (Math.abs(v - (targets.attack ?? state.attack)) > 0.5) { targets.attack = v; changed = true; }
     }
     if (state.varDetenteOn) {
         const base = varBase.detente ?? state.detente;
         const v = Math.max(5, Math.min(95, base * (1 + osc * state.varDetenteDepth / 100)));
-        if (Math.abs(v - state.detente) > 0.5) { state.detente = v; syncKnob('detente'); shapeChanged = true; }
+        if (Math.abs(v - (targets.detente ?? state.detente)) > 0.5) { targets.detente = v; changed = true; }
     }
-    if (shapeChanged && audioInit) { updateModBuffer(); drawEnvPreview(); }
-    if ((changed || shapeChanged) && audioInit) updateAudioParams();
+    // interpolateToTargets() in animate() handles the actual state/audio updates
 }
 
 function initVariation() {
@@ -2076,6 +2120,7 @@ function animate() {
     }
 
     tickVariation(now);
+    interpolateToTargets(dt);
     if (state.sweepActive && state.playing && !state.hold) {
         let lfo = state.curveEnabled
             ? sampleCustomCurve(currentPhaseIntegrator) * 2 - 1
@@ -2178,6 +2223,7 @@ window.addEventListener('load', () => {
     vCtx = vuCanvas.getContext('2d');
 
     loadState();
+    initTargets();
     renderWaveSelect();
     renderKnobs();
     renderSliders();
@@ -2210,6 +2256,8 @@ window.addEventListener('load', () => {
         if (e.code === 'Space' && (e.target === document.body)) { e.preventDefault(); document.getElementById('btnPlay').click(); }
         else if (e.key === 'h' || e.key === 'H') document.getElementById('btnHold').click();
     });
+
+    document.getElementById('btnRandomize').addEventListener('click', randomize);
 
     document.getElementById('btnSavePreset').addEventListener('click', () => {
         const name = document.getElementById('presetNameInput').value.trim();
