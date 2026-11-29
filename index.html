@@ -161,6 +161,13 @@
             font: 12px/1.45 'JetBrains Mono', ui-monospace, monospace;
         }
         #diagPanel[hidden] { display: none; }
+        #errBanner {
+            position: fixed; top: 8px; left: 8px; right: 8px; z-index: 60;
+            max-width: 640px; margin: 0 auto; padding: 10px 12px;
+            background: #5c1219; color: #fff; border: 1px solid #ff5c69; border-radius: 10px;
+            font: 12px/1.4 'JetBrains Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
+        }
+        #errBanner[hidden] { display: none; }
         #diagPanel .diag-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
         #diagPanel select, #diagPanel button { font: inherit; padding: 4px 6px; }
         #diagPanel pre { margin: 0; white-space: pre-wrap; }
@@ -688,6 +695,30 @@
 </head>
 
 <body>
+<div id="errBanner" hidden></div>
+<script>
+// Affiche à l'écran toute erreur JavaScript (téléphone sans console) :
+// message, fichier:ligne. Touche pour masquer.
+(function () {
+    var seen = {}, count = 0;
+    window.showAppError = function (msg) {
+        var b = document.getElementById('errBanner');
+        if (!b || seen[msg] || count > 5) return;
+        seen[msg] = 1; count++;
+        b.hidden = false;
+        b.textContent += (b.textContent ? '\n' : '⚠ Erreur (touchez pour masquer) :\n') + msg;
+    };
+    window.addEventListener('error', function (e) {
+        showAppError((e.message || e.error || 'erreur') + (e.filename ? ' @' + e.lineno + ':' + e.colno : ''));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+        var r = e.reason; showAppError('Promesse : ' + (r && (r.stack || r.message) || r));
+    });
+    document.addEventListener('click', function (e) {
+        if (e.target && e.target.id === 'errBanner') { e.target.hidden = true; e.target.textContent = ''; }
+    });
+})();
+</script>
 <div class="app">
     <header class="app-header">
         <div class="vis-container">
@@ -933,6 +964,7 @@
             <option value="0.2">0,2 s</option>
         </select>
         <button type="button" id="diagClose">Fermer</button>
+        <button type="button" id="diagReset">Tout remettre en auto</button>
     </div>
     <div class="diag-row">
         <label for="diagEngine">Moteur</label>
@@ -1483,6 +1515,10 @@ function setupDiag() {
         location.reload();
     });
     noScope.addEventListener('change', () => { diagNoScope = noScope.checked; });
+    document.getElementById('diagReset').addEventListener('click', () => {
+        try { [LATENCY_KEY, RATE_KEY, ENGINE_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+        location.reload();
+    });
     const engSel = document.getElementById('diagEngine');
     engSel.value = enginePref();
     engSel.addEventListener('change', () => {
@@ -2992,6 +3028,11 @@ function drawVU(pkL, pkR, h) {
 
 let lastTime = performance.now(), animFrame = 0;
 function animate() {
+    // Une erreur dans une image ne doit jamais arrêter l'animation (ni la Variation)
+    requestAnimationFrame(animate);
+    try { animateFrame(); } catch (e) { if (window.showAppError) showAppError('animate : ' + (e && (e.stack || e.message) || e)); }
+}
+function animateFrame() {
     const now = performance.now();
     const dt = (now - lastTime) / 1000;
     lastTime = now;
@@ -3023,7 +3064,6 @@ function animate() {
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
-    requestAnimationFrame(animate);
 }
 
 // --- PLAY / HOLD ---
@@ -3119,7 +3159,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.25';
+const APP_VERSION = '1.26';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3173,6 +3213,9 @@ window.addEventListener('load', () => {
     renderPresets();
 
     document.getElementById('btnPlay').addEventListener('click', () => {
+        try { playPressed(); } catch (e) { if (window.showAppError) showAppError('Play : ' + (e && (e.stack || e.message) || e)); }
+    });
+    function playPressed() {
         unlockIOSPlayback();
         // initAudio() crée le contexte tout de suite (dans le geste, exigé par
         // iOS) ; le moteur AudioWorklet, lui, se charge en asynchrone.
@@ -3188,7 +3231,7 @@ window.addEventListener('load', () => {
         const resumedOrLate = Promise.race([resumed, new Promise(r => setTimeout(r, 1500))]);
         Promise.all([ready, resumedOrLate]).then(() => { playPending = false; togglePlay(); },
                                                  () => { playPending = false; togglePlay(); });
-    });
+    }
     document.getElementById('btnHold').addEventListener('click', () => {
         state.hold = !state.hold;
         const hb = document.getElementById('btnHold');
