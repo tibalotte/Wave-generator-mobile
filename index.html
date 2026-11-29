@@ -1130,8 +1130,9 @@ const USER_PRESETS_KEY = 'stimgen_v10_user_presets';
 
 // Organique : réglage de départ (premier lancement) et premier preset (v1.35).
 // Porteuse sinus 640 Hz, volume 74 %, rythme 0,1 Hz, profondeur 20 %, sans
-// Sweep, enveloppe Linéaire ; Variation cyclique sur 200 s : Rythme ±25 %,
+// Sweep, enveloppe Linéaire ; Variation cyclique sur 200 s : Rythme ±20 %,
 // Fréquence ±10 %, Forme ±10 %, Courbe ±10 pts (Profondeur non variée) ;
+// Rythme ±20 % (= ce que donnait ±25 % avec les anciens paliers, v1.36) ;
 // Balance R 32, Auto-pan coupé (réglages gardés : ×1, phase 0°, largeur 5 %,
 // ratio 71/29, non lié).
 const ORGANIQUE = {
@@ -1141,7 +1142,7 @@ const ORGANIQUE = {
     balance: 32, panActive: false, panRate: 0.3, panDepth: 5, panRatio: 71,
     panSync: 'x1', panPhase: 0, panLinkRatio: false,
     varActive: true, varSpeed: 0.005, varMode: 'cyclic',
-    varRythmOn: true,  varRythmDepth: 25,
+    varRythmOn: true,  varRythmDepth: 20,
     varDepthOn: false, varDepthDepth: 10,
     varFreqOn: true,   varFreqDepth: 10,
     varCurveOn: true,  varCurveDepth: 10,
@@ -2691,20 +2692,23 @@ function tickVariation(ts) {
     const random = state.varMode === 'random';
     const oscOf = k => random ? noiseOsc(k, dPhase) : sinOsc;
     let changed = false;
+    // Seuils fins (v1.36) : évolution continue, sans paliers. Avant, le rythme
+    // avançait par sauts de 0,005 Hz (non lissés) et n'atteignait pas ses
+    // extrêmes ; fréquence par 1 Hz, profondeur par 0,5 point.
     if (state.varRythmOn) {
         const base = varBaseOf('rythm'), osc = oscOf('rythm');
         const v = Math.max(0.05, Math.min(5, base * (1 + osc * state.varRythmDepth / 100)));
-        if (Math.abs(v - (targets.rythm ?? state.rythm)) > 0.005) { targets.rythm = v; changed = true; }
+        if (Math.abs(v - (targets.rythm ?? state.rythm)) > 0.0005) { targets.rythm = v; changed = true; }
     }
     if (state.varDepthOn) {
         const base = varBaseOf('depth'), osc = oscOf('depth');
         const v = Math.max(0, Math.min(100, base + osc * state.varDepthDepth));
-        if (Math.abs(v - (targets.depth ?? state.depth)) > 0.5) { targets.depth = v; changed = true; }
+        if (Math.abs(v - (targets.depth ?? state.depth)) > 0.05) { targets.depth = v; changed = true; }
     }
     if (state.varFreqOn && !state.sweepActive) {
         const base = varBaseOf('freq'), osc = oscOf('freq');
         const v = Math.max(50, Math.min(1200, base * (1 + osc * state.varFreqDepth / 100)));
-        if (Math.abs(v - (targets.freq ?? state.freq)) > 1) { targets.freq = v; changed = true; }
+        if (Math.abs(v - (targets.freq ?? state.freq)) > 0.1) { targets.freq = v; changed = true; }
     }
     if (state.varCurveOn) tickCurveVariation(ts, dPhase, random);
     if (state.varShapeOn) {
@@ -3439,7 +3443,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.35';
+const APP_VERSION = '1.36';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
