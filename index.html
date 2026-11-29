@@ -1485,7 +1485,7 @@ function diagUpdate() {
     if (!ctx) { L.push('Moteur audio pas encore lancé (appuyer sur Play)'); el.textContent = L.join('\n'); return; }
     const ms = v => (typeof v === 'number' && isFinite(v)) ? (v * 1000).toFixed(1) + ' ms' : '—';
     L.push('Fréquence demandée : ' + ratePref());
-    L.push('Moteur : ' + (engine === 'worklet' ? 'AudioWorklet' : engine === 'native' ? 'classique (nœuds)' : '—')
+    L.push('Moteur : ' + (ANDROID_APP ? 'natif Android (AudioTrack)' : engine === 'worklet' ? 'AudioWorklet' : engine === 'native' ? 'classique (nœuds)' : '—')
         + (enginePref() !== 'auto' ? ' (forcé)' : '') + (engineError ? ' — AudioWorklet en échec : ' + engineError : ''));
     if (state.playing && ctx.state !== 'running') L.push('⚠ Moteur audio à l\'arrêt (' + ctx.state + ') : rappuyer sur Play');
     L.push('État : ' + ctx.state + '   Fréquence : ' + ctx.sampleRate + ' Hz');
@@ -1535,6 +1535,12 @@ function setupDiag() {
         try { [LATENCY_KEY, RATE_KEY, ENGINE_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
         location.reload();
     });
+    if (ANDROID_APP) {   // dans l'app : moteur natif, ces choix ne s'appliquent pas
+        ['diagLatency', 'diagEngine', 'diagRate'].forEach(id => {
+            document.getElementById(id).style.display = 'none';
+            const lb = document.querySelector('label[for="' + id + '"]'); if (lb) lb.style.display = 'none';
+        });
+    }
     const engSel = document.getElementById('diagEngine');
     engSel.value = enginePref();
     engSel.addEventListener('change', () => {
@@ -1731,9 +1737,72 @@ function wavegenWorkletSource() {
     registerProcessor('wavegen', WaveGen);
 }
 
+// --- APPLICATION ANDROID (v1.29) ---
+// Dans l'app Android (dossier android/ du dépôt), la page est affichée par un
+// WebView et le son est produit par un moteur natif (AudioTrack, fil à
+// priorité audio maximale, tampon ~100 ms). Le pont « AndroidAudio » reçoit
+// exactement les mêmes messages que le moteur AudioWorklet : tout le reste
+// de la page fonctionne sans changement.
+const ANDROID_APP = typeof window.AndroidAudio === 'object' && window.AndroidAudio !== null;
+function f32ToB64(a) {
+    const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    let s = '';
+    for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(s);
+}
+function buildAndroidGraph() {
+    const A = window.AndroidAudio, sr = A.sampleRate();
+    // Faux AudioContext : juste ce que la page lit (horloge, fréquence, diagnostic)
+    ctx = {
+        sampleRate: sr, state: 'running',
+        get currentTime() { return A.time(); },
+        get baseLatency() { return A.bufferFrames() / sr; },
+        playbackStats: { get underrunEvents() { return A.underruns(); } },
+        resume() { return Promise.resolve(); }
+    };
+    // Oscilloscope : 256 points par canal fournis par le moteur, une fois par image
+    let scopeData = [[0], [0]], scopeFrame = -1;
+    const grab = () => {
+        if (scopeFrame === animFrame) return;
+        scopeFrame = animFrame;
+        const [l, r] = A.scope().split(';');
+        scopeData = [l.split(',').map(Number), r.split(',').map(Number)];
+    };
+    const fakeAnalyser = ch => ({ getFloatTimeDomainData(buf) {
+        grab();
+        const src = scopeData[ch], step = buf.length / src.length;
+        for (let i = 0; i < buf.length; i++) buf[i] = src[Math.min(src.length - 1, Math.floor(i / step))];
+    } });
+    analyserL = fakeAnalyser(0); analyserR = fakeAnalyser(1);
+    wgNode = {
+        connect() {}, disconnect() {},
+        port: {
+            onmessage: null,
+            postMessage(m) {
+                if (m.type === 'bases') return;   // le moteur natif calcule ses propres tables
+                if (m.type === 'env' || m.type === 'pan') A.post(JSON.stringify({ type: m.type, fade: m.fade, b64: f32ToB64(m.tab) }));
+                else A.post(JSON.stringify(m));
+            }
+        }
+    };
+    wgNode.port.onmessage = e => {
+        const d = e.data;
+        modClock.t0 = d.t; modClock.p0 = d.mph; modClock.rate = wgRates.mod;
+        panClock.t0 = d.t; panClock.p0 = d.pph; panClock.rate = wgRates.pan;
+    };
+    setInterval(() => { try { wgNode.port.onmessage({ data: JSON.parse(A.phases()) }); } catch (e) {} }, 100);
+    engine = 'worklet';   // même protocole que l'AudioWorklet
+    applyCarrierShape(0);
+    updateModBuffer();
+    updatePanBuffer();
+    wgParams();
+    audioInit = true;
+}
+
 function initAudio() {
     if (audioInit) return Promise.resolve();
     if (audioInitPromise) return audioInitPromise;
+    if (ANDROID_APP) { buildAndroidGraph(); audioInitPromise = Promise.resolve(); return audioInitPromise; }
     const AC = window.AudioContext || window.webkitAudioContext;
     const opts = {};
     const hint = latencyHintFor(latencyPref());
@@ -3125,7 +3194,7 @@ function setupDevices() {
     const sel = document.getElementById('deviceSelect');
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
                   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIOS) {
+    if (isIOS || ANDROID_APP) {   // sortie choisie par le système
         const ds = document.getElementById('deviceSection');
         if (ds) ds.style.display = 'none';
     } else {
@@ -3197,7 +3266,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.28';
+const APP_VERSION = '1.29';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3234,7 +3303,7 @@ window.addEventListener('load', () => {
     sH1   = document.getElementById('sweepH1');
     sH2   = document.getElementById('sweepH2');
     sBody = document.getElementById('sweepBody');
-    document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
+    document.getElementById('appVersion').textContent = 'v' + APP_VERSION + (ANDROID_APP ? ' app' : '');
     setupDiag();
     scopeCanvas = document.getElementById('scopeCanvas');
     vuCanvas    = document.getElementById('vuCanvas');
