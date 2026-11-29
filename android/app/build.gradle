@@ -1,0 +1,50 @@
+plugins { id 'com.android.application' }
+
+// La page index.html du dépôt (la même que sur GitHub Pages) est copiée
+// dans les assets de l'app à chaque compilation.
+def webAssets = layout.buildDirectory.dir('webassets')
+tasks.register('copyWebApp', Copy) {
+    from(rootProject.file('../index.html'))
+    into(webAssets)
+}
+preBuild.dependsOn 'copyWebApp'
+
+def appVersion = {
+    def m = (rootProject.file('../index.html').text =~ /const APP_VERSION = '([0-9.]+)'/)
+    m.find() ? m.group(1) : '0'
+}()
+
+android {
+    namespace 'com.tibalotte.wavegen'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.tibalotte.wavegen'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName appVersion
+    }
+    sourceSets { main { assets.srcDirs += webAssets } }
+    signingConfigs {
+        // Clé de signature de développement, volontairement publique (mot de
+        // passe « android ») : stable d'une compilation à l'autre pour que les
+        // mises à jour s'installent par-dessus. Ce n'est pas une clé du Play Store.
+        dev {
+            storeFile file('dev.keystore')
+            storePassword 'android'
+            keyAlias 'wavegen'
+            keyPassword 'android'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.dev
+        }
+        debug { signingConfig signingConfigs.dev }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

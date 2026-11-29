@@ -1,0 +1,54 @@
+name: Android APK
+
+# Compile l'app Android (dossier android/, avec la page index.html du dépôt).
+# - Sur chaque branche : APK disponible en « artifact » du run.
+# - Sur main : APK publié dans la release « android-latest », téléchargeable
+#   directement depuis le téléphone.
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths: ['android/**', 'index.html', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK
+        run: gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk WaveGenerator.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WaveGenerator-apk
+          path: WaveGenerator.apk
+
+      - name: Publish release (main only)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -oP "const APP_VERSION = '\K[0-9.]+" index.html)
+          NOTES="Application Android Wave Generator v${VERSION} (build ${GITHUB_RUN_NUMBER}). Installer WaveGenerator.apk sur le téléphone."
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release edit android-latest --title "App Android v${VERSION}" --notes "$NOTES"
+            gh release upload android-latest WaveGenerator.apk --clobber
+          else
+            gh release create android-latest WaveGenerator.apk --title "App Android v${VERSION}" --notes "$NOTES" --target main
+          fi
