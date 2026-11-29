@@ -3,6 +3,7 @@ package com.tibalotte.wavegen;
 import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
+import android.media.AudioTimestamp;
 import android.media.AudioTrack;
 import android.os.Process;
 import android.util.Base64;
@@ -29,7 +30,8 @@ final class AudioEngine implements Runnable {
     private static final int HARMONICS = 128;
     private static final double TARGET_RMS = 0.48;
     private static final int BLOCK = 256;               // trames par écriture
-    private static final int SCOPE = 2048;              // historique pour l'oscilloscope
+    private static final int SCOPE = 2048;              // fenêtre affichée par l'oscilloscope
+    private static final int RING = 32768;              // historique (~0,7 s) ≥ tampon + fenêtre
 
     final int sampleRate;
     private final AudioTrack track;
@@ -53,8 +55,9 @@ final class AudioEngine implements Runnable {
     // lus par la page (fil JavaScript)
     private volatile double reportT = 0, reportM = 0, reportP = 0;
     private volatile long framesDone = 0;
-    private final float[] scopeL = new float[SCOPE], scopeR = new float[SCOPE];
-    private int scopeIdx = 0;
+    // échantillons rendus, indexés par numéro de trame absolu (& (RING-1))
+    private final float[] ringL = new float[RING], ringR = new float[RING];
+    private final AudioTimestamp stamp = new AudioTimestamp();
 
     static final class Params {
         double vol, cf, a0, a1, sw, bal, pw, modRate, panRate, panMult, panOff, sp, sk;
@@ -152,17 +155,34 @@ final class AudioEngine implements Runnable {
         return String.format(Locale.US, "{\"t\":%.6f,\"mph\":%.6f,\"pph\":%.6f}", reportT, reportM, reportP);
     }
 
-    /** 256 points par canal (un sur 8 des 2048 derniers échantillons) : "l0,l1,…;r0,r1,…". */
+    /** Trame en cours de lecture par le haut-parleur (extrapolée entre deux horodatages). */
+    private long playingFrame() {
+        try {
+            if (track.getTimestamp(stamp)) {
+                long dt = System.nanoTime() - stamp.nanoTime;
+                return stamp.framePosition + dt * sampleRate / 1_000_000_000L;
+            }
+            return track.getPlaybackHeadPosition() & 0xffffffffL;
+        } catch (Exception e) { return framesDone; }
+    }
+
+    /**
+     * Oscilloscope : les 2048 échantillons qui se terminent à la trame EN
+     * COURS DE LECTURE (et non à la dernière calculée, ~100 ms en avance et
+     * mise à jour par paquets : l'affichage saccadait). 256 points par canal,
+     * entiers en millièmes : "l0,l1,…;r0,r1,…".
+     */
     String scope() {
-        StringBuilder sb = new StringBuilder(4200);
-        int start = scopeIdx;
+        long end = Math.min(playingFrame(), framesDone);
+        long start = end - SCOPE;
+        StringBuilder sb = new StringBuilder(3000);
         for (int c = 0; c < 2; c++) {
-            float[] src = c == 0 ? scopeL : scopeR;
+            float[] src = c == 0 ? ringL : ringR;
             if (c == 1) sb.append(';');
             for (int i = 0; i < SCOPE; i += 8) {
                 if (i > 0) sb.append(',');
-                float v = src[(start + i) % SCOPE];
-                sb.append(Math.round(v * 1000) / 1000f);
+                long f = start + i;
+                sb.append(f < 0 ? 0 : Math.round(src[(int) (f & (RING - 1))] * 1000));
             }
         }
         return sb.toString();
@@ -248,8 +268,8 @@ final class AudioEngine implements Runnable {
             double g = c * (sA0 + sA1 * m) * sVol;
             float l = (float) (g * gL), r = (float) (g * gR);
             out[2 * i] = l; out[2 * i + 1] = r;
-            scopeL[scopeIdx] = l; scopeR[scopeIdx] = r;
-            if (++scopeIdx == SCOPE) scopeIdx = 0;
+            int ri = (int) ((framesDone + i) & (RING - 1));
+            ringL[ri] = l; ringR[ri] = r;
         }
     }
 

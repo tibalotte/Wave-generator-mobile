@@ -1786,13 +1786,13 @@ function buildAndroidGraph() {
         playbackStats: { get underrunEvents() { return A.underruns(); } },
         resume() { return Promise.resolve(); }
     };
-    // Oscilloscope : 256 points par canal fournis par le moteur, une fois par image
+    // Oscilloscope : 256 points par canal (millièmes) à la position de lecture réelle, une fois par image
     let scopeData = [[0], [0]], scopeFrame = -1;
     const grab = () => {
         if (scopeFrame === animFrame) return;
         scopeFrame = animFrame;
         const [l, r] = A.scope().split(';');
-        scopeData = [l.split(',').map(Number), r.split(',').map(Number)];
+        scopeData = [l.split(',').map(v => v / 1000), r.split(',').map(v => v / 1000)];   // millièmes
     };
     const fakeAnalyser = ch => ({ getFloatTimeDomainData(buf) {
         grab();
