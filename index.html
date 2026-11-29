@@ -741,8 +741,9 @@
     </header>
 
     <main class="scroller">
-        <section class="card" aria-label="Porteuse">
-            <div class="section-title">🎵 Porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
+        <section class="card acc" aria-label="Porteuse" data-acc="carrier">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎵 Porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
+            <div class="acc-body">
             <div class="wave-select" id="waveSelect" role="group" aria-label="Forme d'onde"></div>
             <div class="sliders-grid" id="knobsGridMain"></div>
             <div class="sweep-header porteuse-sweep">
@@ -767,6 +768,7 @@
                         <span>⋀ Double</span>
                     </label>
                 </div>
+            </div>
             </div>
         </section>
 
@@ -3330,6 +3332,7 @@ function initAccordion() {
             head.setAttribute('aria-expanded', String(!collapsed));
             const s = loadAccState(); s[id] = collapsed; saveAccState(s);
             if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
+            if (!collapsed && id === 'carrier') setTimeout(updateSweepUI, 50);   // curseur double mesuré à 0 px si replié
         };
         head.addEventListener('click', e => { if (!fromControl(e.target)) toggle(); });
         head.addEventListener('keydown', e => {
@@ -3340,7 +3343,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.31';
+const APP_VERSION = '1.32';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
