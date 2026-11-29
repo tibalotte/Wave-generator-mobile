@@ -168,6 +168,13 @@
             font: 12px/1.4 'JetBrains Mono', ui-monospace, monospace; white-space: pre-wrap; word-break: break-word;
         }
         #errBanner[hidden] { display: none; }
+        #noticeBanner {
+            position: fixed; top: 8px; left: 8px; right: 8px; z-index: 59;
+            max-width: 640px; margin: 0 auto; padding: 12px 14px;
+            background: #0e5366; color: #fff; border: 1px solid #ffd24a; border-radius: 10px;
+            font-weight: 600; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+        }
+        #noticeBanner[hidden] { display: none; }
         #diagPanel .diag-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
         #diagPanel select, #diagPanel button { font: inherit; padding: 4px 6px; }
         #diagPanel pre { margin: 0; white-space: pre-wrap; }
@@ -701,6 +708,7 @@
 
 <body>
 <div id="errBanner" hidden></div>
+<div id="noticeBanner" role="status" hidden></div>
 <script>
 // Affiche à l'écran toute erreur JavaScript (téléphone sans console) :
 // message, fichier:ligne. Touche pour masquer.
@@ -721,6 +729,7 @@
     });
     document.addEventListener('click', function (e) {
         if (e.target && e.target.id === 'errBanner') { e.target.hidden = true; e.target.textContent = ''; }
+        if (e.target && e.target.id === 'noticeBanner') e.target.hidden = true;
     });
 })();
 </script>
@@ -1836,6 +1845,10 @@ function initAudio() {
     const rate = parseInt(ratePref(), 10);
     if (rate) opts.sampleRate = rate;
     try { ctx = new AC(opts); } catch (e) { ctx = new AC(); }
+    // le système a interrompu le son (appel, Siri, autre app…) : Stop
+    ctx.addEventListener('statechange', () => {
+        if (state.playing && ctx.state !== 'running' && ctx.state !== 'closed') stopForInterruption('le système a interrompu le son');
+    });
     diagStart();
     if (wantWorklet() && ctx.audioWorklet && window.AudioWorkletNode) {
         const src = '(' + wavegenWorkletSource.toString() + ')();';
@@ -3179,7 +3192,13 @@ function animate() {
     requestAnimationFrame(animate);
     try { animateFrame(); } catch (e) { if (window.showAppError) showAppError('animate : ' + (e && (e.stack || e.message) || e)); }
 }
-function animateFrame() {
+// App Android, écran éteint : le navigateur n'anime plus la page cachée, l'app
+// appelle __bgTick 20 fois/s pour que la Variation continue (sans dessin).
+window.__bgTick = function () {
+    if (!document.hidden) return;   // page visible : requestAnimationFrame s'en charge
+    try { animateFrame(true); } catch (e) {}
+};
+function animateFrame(skipDraw) {
     const now = performance.now();
     const dt = (now - lastTime) / 1000;
     lastTime = now;
@@ -3210,6 +3229,7 @@ function animateFrame() {
     }
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
+    if (skipDraw) return;
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -3228,7 +3248,28 @@ function togglePlay() {
     }
     if (audioInit) updateAudioParams();
     applyDnd();
+    if (ANDROID_APP) { try { window.AndroidAudio.setPlaying(!!state.playing); } catch (e) {} }
 }
+
+// --- ARRÊT AUTOMATIQUE APRÈS UNE INTERRUPTION ---
+// Appel, autre app qui prend le son, sortie audio débranchée ou changée :
+// la lecture passe en Stop (pas de reprise brusque de l'intensité quand la
+// sortie revient) et un avis s'affiche. Il faut rappuyer sur Play.
+function showNotice(msg) {
+    const n = document.getElementById('noticeBanner');
+    if (!n) return;
+    n.textContent = msg + '  (touchez pour masquer)';
+    n.hidden = false;
+    clearTimeout(showNotice._t);
+    showNotice._t = setTimeout(() => { n.hidden = true; }, 15000);
+}
+function stopForInterruption(reason) {
+    if (!state.playing) return;
+    togglePlay();
+    showNotice('⏹ Lecture arrêtée : ' + reason + '. Rappuyez sur Play pour reprendre.');
+}
+window.onAudioInterrupted = stopForInterruption;              // appelé par l'app Android
+window.stopFromApp = () => { if (state.playing) togglePlay(); }; // bouton Stop de la notification
 
 // --- NE PAS DÉRANGER (app Android) ---
 // Pendant la lecture, l'app met Android en Ne pas déranger : Android 9+, seuls
@@ -3296,6 +3337,7 @@ function setupDevices() {
         const askLabels = () => {
             if (asked || !md || !md.getUserMedia) return;
             asked = true;
+            window.__ignoreDeviceChangeUntil = Date.now() + 5000;
             fill().then(hasLabels => {
                 if (hasLabels) return;
                 return md.getUserMedia({ audio: true }).then(stream => {
@@ -3379,7 +3421,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.33';
+const APP_VERSION = '1.34';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3482,6 +3524,13 @@ window.addEventListener('load', () => {
     document.getElementById('invertToggle').checked = !!state.invertSweep;
     document.getElementById('doubleToggle').checked = !!state.doubleSweep;
     setupDevices();
+    // sortie audio branchée / débranchée (casque, Bluetooth…) pendant la lecture : Stop
+    if (!ANDROID_APP && navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+        navigator.mediaDevices.addEventListener('devicechange', () => {
+            if (Date.now() < (window.__ignoreDeviceChangeUntil || 0)) return;   // autorisation micro demandée par la liste des sorties
+            stopForInterruption('sortie audio changée');
+        });
+    }
     initAccordion();
     initCurveEditor();
     initCurvePresets();
