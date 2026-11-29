@@ -1148,19 +1148,32 @@ function saveState() {
     if (!_applyingPreset && activePresetName) { activePresetName = null; highlightActivePreset(); }
 }
 
+// Presets de la même famille que BlowSlow (porteuse ~400 Hz, enveloppe
+// lente, profondeur faible, variation aléatoire légère) : chacun change un
+// seul aspect pour explorer autour d'un réglage qui plaît.
+const fromBlowSlow = o => Object.assign(JSON.parse(JSON.stringify(BLOWSLOW)), o);
+const CURVE_DOUCE = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
 const BUILTIN_PRESETS = [
     { name: 'BlowSlow',  state: BLOWSLOW },
-    // Organique : BlowSlow avec Rythme ±20 %, Courbe ±20 pts, Forme ±20 %
-    { name: 'Organique', state: Object.assign({}, BLOWSLOW, { varRythmDepth: 20, varCurveDepth: 20, varShapeDepth: 20 }) },
-    // Dynamiques de mouvement
-    { name: 'Doux',      state: { freq:220,  volume:65, rythm:0.6,  depth:55, ratio:60, attack:70, detente:60, balance:0, sweepActive:false, panActive:false } },
-    { name: 'Profond',   state: { freq:180,  volume:70, rythm:0.8,  depth:80, ratio:75, attack:40, detente:80, balance:0, sweepActive:false, panActive:false } },
-    { name: 'Vif',       state: { freq:300,  volume:65, rythm:1.8,  depth:70, ratio:55, attack:25, detente:40, balance:0, sweepActive:false, panActive:false } },
-    { name: 'Soutenu',   state: { freq:260,  volume:70, rythm:1.2,  depth:85, ratio:80, attack:50, detente:50, balance:0, sweepActive:false, panActive:false } },
-    { name: 'Frénétique',state: { freq:350,  volume:70, rythm:3.5,  depth:75, ratio:50, attack:20, detente:30, balance:0, sweepActive:false, panActive:false } },
-    // Avec variation automatique
-    { name: 'Vague',     state: { freq:200,  volume:65, rythm:0.5,  depth:60, ratio:65, attack:65, detente:55, balance:0, sweepActive:true, sweepLo:150, sweepHi:350, panActive:false, varActive:true, varRythmOn:true, varRythmDepth:40, varDepthOn:true, varDepthDepth:25, varRatioOn:true, varRatioDepth:20, varAttackOn:true, varAttackDepth:25, varDetenteOn:false } },
-    { name: 'Orbit',     state: { freq:600,  volume:60, rythm:0.6,  depth:60, ratio:50, attack:50, detente:50, balance:0, sweepActive:false, panActive:true, panRate:0.4, panDepth:85, panRatio:50, panSync:'x1', panPhase:90, panLinkRatio:false } },
+    // BlowSlow, variation plus large : Rythme ±20 %, Courbe ±20 pts, Forme ±20 %
+    { name: 'Organique', state: fromBlowSlow({ varRythmDepth: 20, varCurveDepth: 20, varShapeDepth: 20 }) },
+    // Plus discret : profondeur 3 %, plus lent, variations au minimum
+    { name: 'Murmure',   state: fromBlowSlow({ freq: 420, rythm: 0.45, depth: 3,
+        varRythmDepth: 5, varDepthDepth: 5, varFreqDepth: 5, varCurveDepth: 5, varShapeDepth: 5 }) },
+    // Longues vagues régulières : enveloppe Douce, variation cyclique sur 80 s
+    { name: 'Houle',     state: fromBlowSlow({ rythm: 0.4, depth: 8, customCurve: CURVE_DOUCE,
+        varMode: 'cyclic', varSpeed: 0.0125, varRythmDepth: 15, varDepthDepth: 15, varCurveDepth: 15 }) },
+    // Porteuse plus grave
+    { name: 'Grave',     state: fromBlowSlow({ freq: 300, depth: 6 }) },
+    // Porteuse plus aiguë, un peu plus vive
+    { name: 'Clair',     state: fromBlowSlow({ freq: 550, rythm: 0.7 }) },
+    // Rythme plus soutenu, toujours léger
+    { name: 'Battement', state: fromBlowSlow({ rythm: 1.0, depth: 8, varRythmDepth: 15 }) },
+    // La fréquence suit l'enveloppe (Sweep 340-460 Hz autour de 400)
+    { name: 'Dérive',    state: fromBlowSlow({ sweepActive: true, sweepLo: 340, sweepHi: 460 }) },
+    // Le son se promène lentement entre gauche et droite (Auto-pan ÷2)
+    { name: 'Balade',    state: fromBlowSlow({ panActive: true, panRate: 0.3, panDepth: 50, panRatio: 50,
+        panSync: 'half', panPhase: 0, panLinkRatio: false }) },
 ];
 
 function loadUserPresets() {
@@ -2839,7 +2852,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.22';
+const APP_VERSION = '1.23';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
