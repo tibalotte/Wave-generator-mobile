@@ -2627,11 +2627,25 @@ function updateHSDisplays() {
     });
 }
 
+let varPausedByStop = false;
 function tickVariation(ts) {
-    if (!(state.varActive && state.varCurveOn)) stopCurveVariation();
-    if (!(state.varActive && state.varShapeOn) && liveShape !== null) {
+    // À l'arrêt (Stop), la Variation est en pause : les curseurs reviennent à
+    // leur valeur de base et ne bougent plus ; elle reprend là où elle en
+    // était au prochain Play.
+    const running = state.varActive && state.playing;
+    if (!(running && state.varCurveOn)) stopCurveVariation();
+    if (!(running && state.varShapeOn) && liveShape !== null) {
         liveShape = null;
     }
+    if (state.varActive && !state.playing) {
+        if (!varPausedByStop) {
+            varPausedByStop = true;
+            VAR_PARAMS.forEach(k => { if (state[VAR_FLAG[k]]) restoreVarBase(k); });
+        }
+        varPrevTime = null;
+        return;
+    }
+    varPausedByStop = false;
     if (!state.varActive) { varPrevTime = null; return; }
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
