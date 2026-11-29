@@ -1313,25 +1313,35 @@ function shapeWave(sp) {
 // seulement les harmoniques qui restent sous ~0,48 × fréquence
 // d'échantillonnage (pas de repliement), comme le fait OscillatorNode.
 const WG_TABLE = 2048, WG_TOPS = Array.from({ length: 9 }, (_, i) => 150 * Math.pow(2, i / 2));
-const shapeTablesCache = new Map();
 let wgSin = null;
-function shapeTables(sp) {
-    const key = Math.round(sp / SHAPE_STEP);
-    if (shapeTablesCache.has(key)) return shapeTablesCache.get(key);
+// Les 4 formes de base (sinus, triangle, scie, carré), chacune ramenée à
+// RMS 1, une table par tranche de fréquence. Envoyées UNE fois au moteur, qui
+// fait lui-même le mélange entre formes voisines (la page n'envoie ensuite
+// que la position sur l'axe des formes et le gain d'intensité égale).
+const BASE_RMS = BASE_COEFFS.map(v => Math.sqrt(v.reduce((acc, x) => acc + x * x, 0) / 2));
+function baseTables() {
     if (!wgSin) { wgSin = new Float32Array(WG_TABLE); for (let i = 0; i < WG_TABLE; i++) wgSin[i] = Math.sin(2 * Math.PI * i / WG_TABLE); }
-    const im = shapeCoeffs(key), mask = WG_TABLE - 1;
-    const tabs = WG_TOPS.map(top => {
+    const mask = WG_TABLE - 1;
+    return BASE_COEFFS.map((b, j) => WG_TOPS.map(top => {
         const nmax = Math.min(WAVE_HARMONICS - 1, Math.floor(0.48 * ctx.sampleRate / top));
         const t = new Float32Array(WG_TABLE);
         for (let n = 1; n <= nmax; n++) {
-            const a = im[n];
+            const a = b[n] / BASE_RMS[j];
             if (a === 0) continue;
             for (let i = 0; i < WG_TABLE; i++) t[i] += a * wgSin[(n * i) & mask];
         }
         return t;
-    });
-    shapeTablesCache.set(key, tabs);
-    return tabs;
+    }));
+}
+// Gain d'intensité égale pour une position continue sur l'axe des formes
+// (même calcul que shapeCoeffs, sans arrondi au pas de 5 %).
+function shapeGain(sp) {
+    const last = CARRIER_TYPES.length - 1, q = Math.max(0, Math.min(last, sp));
+    const i0 = Math.min(last - 1, Math.floor(q)), f = q - i0;
+    const a = BASE_COEFFS[i0], c = BASE_COEFFS[i0 + 1], ra = BASE_RMS[i0], rc = BASE_RMS[i0 + 1];
+    let sum = 0;
+    for (let n = 1; n < WAVE_HARMONICS; n++) { const v = (1 - f) * a[n] / ra + f * c[n] / rc; sum += v * v; }
+    return WAVE_TARGET_RMS / Math.sqrt(sum / 2);
 }
 function baseShape() { return Math.max(0, CARRIER_TYPES.indexOf(state.waveform || 'sine')); }
 function targetShape() { return Math.max(0, Math.min(CARRIER_TYPES.length - 1, liveShape ?? baseShape())); }
@@ -1347,11 +1357,11 @@ function applyCarrierShape(dt) {
         const maxStep = Math.max(SHAPE_STEP, (dt || 0) * 6);
         shownShape += Math.max(-maxStep, Math.min(maxStep, target - shownShape));
     }
+    if (engine === 'worklet') { wgParams(); return; }   // forme continue, mélangée par le moteur
     const key = Math.round(shownShape / SHAPE_STEP);
     if (carrierShapeKey === key) return;
     carrierShapeKey = key;
-    if (engine === 'worklet') wgNode.port.postMessage({ type: 'shape', tabs: shapeTables(shownShape), tops: WG_TOPS });
-    else carrierOsc.setPeriodicWave(shapeWave(shownShape));
+    carrierOsc.setPeriodicWave(shapeWave(shownShape));
 }
 // Le Sweep module la fréquence échantillon par échantillon : ce branchement
 // coûte du calcul, on ne le fait que s'il est actif.
@@ -1563,9 +1573,14 @@ function wantWorklet() {
     if (p === 'worklet') return true;
     return !isIOSDevice();
 }
-// Réglages envoyés au moteur (seulement s'ils ont changé)
+// Réglages envoyés au moteur : seulement s'ils ont changé, et au plus
+// 20 fois/s (le moteur les lisse lui-même). Lecture/Stop, Hold, sync du pan
+// et Sweep double partent tout de suite. Moins de messages = moins de travail
+// (et de mémoire à libérer) dans le fil audio.
+let wgLastP = null, wgLastSend = 0, wgTimer = null;
 function wgParams() {
     if (!wgNode) return;
+    const sp = shownShape === null ? targetShape() : shownShape;
     const depth = state.depth / 100;
     const mult = PAN_MULTS[state.panSync];
     let sw = state.sweepActive ? (state.sweepHi - state.sweepLo) / 2 : 0;
@@ -1579,11 +1594,19 @@ function wgParams() {
         modRate: state.hold ? 0 : state.rythm,
         panRate: state.hold ? 0 : state.panRate,
         panMult: mult === null ? null : mult,
-        panOff: state.panPhase / 360
+        panOff: state.panPhase / 360,
+        sp: Math.round(sp * 1e4) / 1e4, sk: Math.round(shapeGain(sp) * 1e5) / 1e5
     };
     const key = JSON.stringify(p);
     if (key === wgLast) return;
-    wgLast = key;
+    const t = performance.now(), q = wgLastP;
+    const urgent = !q || p.vol !== q.vol || (p.modRate === 0) !== (q.modRate === 0)
+        || p.panMult !== q.panMult || p.dbl !== q.dbl;
+    if (!urgent && t - wgLastSend < 50) {
+        if (!wgTimer) wgTimer = setTimeout(() => { wgTimer = null; wgParams(); }, 55);
+        return;
+    }
+    wgLast = key; wgLastP = p; wgLastSend = t;
     wgRates.mod = p.modRate;
     wgRates.pan = p.panMult === null ? p.panRate : p.modRate * p.panMult;
     wgNode.port.postMessage({ type: 'params', p });
@@ -1604,12 +1627,12 @@ function wavegenWorkletSource() {
         constructor(tabs) { this.cur = tabs; this.old = null; this.x = 1; this.step = 1; }
         set(tabs, dur) {
             if (this.old && this.x < 1 && this.old.length === this.cur.length) {
+                // mélange actuel calculé sur place (aucune allocation dans le fil audio)
                 const x = this.x;
-                this.old = this.cur.map((c, k) => {
-                    const o = this.old[k], m = new Float32Array(c.length);
-                    for (let i = 0; i < c.length; i++) m[i] = o[i] + (c[i] - o[i]) * x;
-                    return m;
-                });
+                for (let k = 0; k < this.cur.length; k++) {
+                    const o = this.old[k], c = this.cur[k];
+                    for (let i = 0; i < c.length; i++) o[i] += (c[i] - o[i]) * x;
+                }
             } else this.old = this.cur;
             if (this.old.length !== tabs.length || this.old[0].length !== tabs[0].length) { this.old = null; this.x = 1; }
             else { this.x = 0; this.step = 1 / Math.max(1, dur * sampleRate); }
@@ -1620,13 +1643,12 @@ function wavegenWorkletSource() {
     class WaveGen extends AudioWorkletProcessor {
         constructor() {
             super();
-            const zero = [new Float32Array(2048)];
             this.env = new Fader([new Float32Array(4096)]);
             this.pan = new Fader([new Float32Array(4096)]);
-            this.car = new Fader(zero);
+            this.bases = null;   // [forme][tranche] tables d'un cycle, RMS 1
             this.tops = [1e9];
             this.p = null;
-            this.s = { vol: 0, cf: 440, a0: 1, a1: 0, sw: 0, bal: 0, pw: 0 };
+            this.s = { vol: 0, cf: 440, a0: 1, a1: 0, sw: 0, bal: 0, pw: 0, sp: 0, sk: 0 };
             this.cph = 0; this.mph = 0; this.pph = 0;
             this.k = 1 - Math.exp(-1 / (0.05 * sampleRate)); // lissage, constante 50 ms
             this.since = 0; this.lastPos = NaN; this.gL = 0.7071; this.gR = 0.7071;
@@ -1638,24 +1660,34 @@ function wavegenWorkletSource() {
                 this.p = d.p;
             } else if (d.type === 'env') this.env.set([d.tab], d.fade);
             else if (d.type === 'pan') this.pan.set([d.tab], d.fade);
-            else if (d.type === 'shape') { this.car.set(d.tabs, 0.02); this.tops = d.tops; }
+            else if (d.type === 'bases') { this.bases = d.tabs; this.tops = d.tops; }
         }
         carrier(tabs, ph, ti, w) {
             let v = look(tabs[ti], ph);
             if (w > 0) v += (look(tabs[ti + 1], ph) - v) * w;
             return v;
         }
+        // porteuse : mélange des deux formes de base voisines, gain d'intensité égale
+        shape(ph, ti, w, sp, sk) {
+            const B = this.bases, nS = B.length;
+            let i0 = sp | 0; if (i0 > nS - 2) i0 = nS - 2; if (i0 < 0) i0 = 0;
+            const f = sp - i0;
+            let v = this.carrier(B[i0], ph, ti, w);
+            if (f > 1e-6) v += (this.carrier(B[i0 + 1], ph, ti, w) - v) * f;
+            return v * sk;
+        }
         process(inputs, outputs) {
             const out = outputs[0], L = out[0], R = out[1];
             const N = L.length, p = this.p;
-            if (!p) { L.fill(0); if (R) R.fill(0); return true; }
+            if (!p || !this.bases) { L.fill(0); if (R) R.fill(0); return true; }
             const s = this.s, k = this.k, isr = 1 / sampleRate;
-            const env = this.env, pan = this.pan, car = this.car, tops = this.tops, last = tops.length - 1;
+            const env = this.env, pan = this.pan, tops = this.tops, last = tops.length - 1;
             const synced = p.panMult !== null;
             for (let i = 0; i < N; i++) {
                 s.vol += (p.vol - s.vol) * k; s.cf += (p.cf - s.cf) * k;
                 s.a0 += (p.a0 - s.a0) * k;   s.a1 += (p.a1 - s.a1) * k;
                 s.sw += (p.sw - s.sw) * k;   s.bal += (p.bal - s.bal) * k; s.pw += (p.pw - s.pw) * k;
+                s.sp += (p.sp - s.sp) * k;   s.sk += (p.sk - s.sk) * k;
                 // enveloppe (LFO de modulation), ∈ [-1, 1]
                 let m = look(env.cur[0], this.mph);
                 if (env.old) m = look(env.old[0], this.mph) + (m - look(env.old[0], this.mph)) * env.x;
@@ -1667,9 +1699,7 @@ function wavegenWorkletSource() {
                 let ti = 0; while (ti < last && f > tops[ti]) ti++;
                 let w = ti < last ? (f - 0.8 * tops[ti]) / (0.2 * tops[ti]) : 0;
                 if (w < 0) w = 0; else if (w > 1) w = 1;
-                let c = this.carrier(car.cur, this.cph, ti, w);
-                if (car.old) c = this.carrier(car.old, this.cph, ti, w) + (c - this.carrier(car.old, this.cph, ti, w)) * car.x;
-                car.advance();
+                const c = this.shape(this.cph, ti, w, s.sp, s.sk);
                 this.cph += f * isr; if (this.cph >= 1) this.cph -= Math.floor(this.cph);
                 // pan (loi à puissance constante, comme la Balance)
                 if (synced) { const q = this.mph * p.panMult + p.panOff; this.pph = q - Math.floor(q); }
@@ -1691,7 +1721,7 @@ function wavegenWorkletSource() {
                 if (R) R[i] = g * this.gR;
             }
             this.since += N;
-            if (this.since >= 2048) {
+            if (this.since >= 4096) {
                 this.since = 0;
                 this.port.postMessage({ t: currentTime + N / sampleRate, mph: this.mph, pph: this.pph });
             }
@@ -1748,6 +1778,8 @@ function buildWorkletGraph() {
         panClock.t0 = d.t; panClock.p0 = d.pph; panClock.rate = wgRates.pan;
     };
     engine = 'worklet';
+    const bases = baseTables();
+    wgNode.port.postMessage({ type: 'bases', tabs: bases, tops: WG_TOPS }, bases.flat().map(t => t.buffer));
     applyCarrierShape(0);
     updateModBuffer();
     updatePanBuffer();
@@ -2563,12 +2595,12 @@ function tickCurveVariation(ts, dPhase, random) {
         return { x: q.x + osc('cx', i) * ax, y };
     });
     liveCurve = out;
-    // Reconstruire la table au plus toutes les 40 ms, et seulement si la forme
+    // Reconstruire la table au plus toutes les 100 ms, et seulement si la forme
     // a bougé de façon perceptible depuis la dernière table jouée
     let moved = !liveCurveBuilt || liveCurveBuilt.length !== out.length;
     if (!moved) for (let i = 0; i < out.length; i++)
         if (Math.abs(out[i].y - liveCurveBuilt[i].y) > 0.004 || Math.abs(out[i].x - liveCurveBuilt[i].x) > 0.002) { moved = true; break; }
-    if (moved && ts - liveCurveLastBuild > 40) {
+    if (moved && ts - liveCurveLastBuild > 100) {   // au plus 10 tables/s (fondu de 25 ms entre deux)
         liveCurveLastBuild = ts; liveCurveBuilt = out;
         if (audioInit) updateModBuffer();
         if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
@@ -3165,7 +3197,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.27';
+const APP_VERSION = '1.28';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
