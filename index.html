@@ -956,14 +956,16 @@
         </section>
 
         <!-- App Android seulement : mode Ne pas déranger pendant la lecture -->
-        <section class="panel" id="dndSection" hidden>
-            <div class="section-title">🔕 Ne pas déranger</div>
+        <section class="panel acc collapsed" id="dndSection" data-acc="dnd" hidden>
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🔕 Ne pas déranger</div>
+            <div class="acc-body">
             <label class="dnd-row">
                 <input type="checkbox" class="toggle-ios" id="dndToggle" aria-label="Ne pas déranger pendant la lecture">
                 <span>Activer pendant la lecture</span>
             </label>
             <p class="dnd-status" id="dndStatus"></p>
             <button type="button" class="btn-save-preset" id="dndGrant" hidden>Autoriser l'accès « Ne pas déranger »</button>
+            </div>
         </section>
     </main>
 </div>
@@ -1784,13 +1786,13 @@ function buildAndroidGraph() {
         playbackStats: { get underrunEvents() { return A.underruns(); } },
         resume() { return Promise.resolve(); }
     };
-    // Oscilloscope : 256 points par canal fournis par le moteur, une fois par image
+    // Oscilloscope : 256 points par canal (millièmes) à la position de lecture réelle, une fois par image
     let scopeData = [[0], [0]], scopeFrame = -1;
     const grab = () => {
         if (scopeFrame === animFrame) return;
         scopeFrame = animFrame;
         const [l, r] = A.scope().split(';');
-        scopeData = [l.split(',').map(Number), r.split(',').map(Number)];
+        scopeData = [l.split(',').map(v => v / 1000), r.split(',').map(v => v / 1000)];   // millièmes
     };
     const fakeAnalyser = ch => ({ getFloatTimeDomainData(buf) {
         grab();
@@ -3315,9 +3317,32 @@ const ACC_KEY = 'stimgen_v10_accordion';
 function loadAccState() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}'); } catch(e) { return {}; } }
 function saveAccState(s) { localStorage.setItem(ACC_KEY, JSON.stringify(s)); }
 
+// Un seul tiroir ouvert à la fois sur téléphone (pour raccourcir la page) ;
+// sur grand écran (mise en page en colonnes) tout reste ouvert.
+const WIDE_LAYOUT = '(min-width: 1280px) and (min-aspect-ratio: 3/2)';
+const accExclusive = () => !window.matchMedia(WIDE_LAYOUT).matches;
+function setAccCollapsed(sec, collapsed) {
+    sec.classList.toggle('collapsed', collapsed);
+    const head = sec.querySelector('.acc-toggle');
+    if (head) head.setAttribute('aria-expanded', String(!collapsed));
+    const s = loadAccState(); s[sec.dataset.acc] = collapsed; saveAccState(s);
+}
 function initAccordion() {
     const stored = loadAccState();
-    document.querySelectorAll('[data-acc]').forEach(sec => {
+    const all = [...document.querySelectorAll('[data-acc]')];
+    // au chargement : un seul tiroir ouvert (le premier, en général Porteuse)
+    if (accExclusive()) {
+        let kept = false;
+        all.forEach(sec => {
+            const id = sec.dataset.acc;
+            const open = !(id in stored ? !!stored[id] : sec.classList.contains('collapsed'));
+            const shown = !sec.hidden && sec.style.display !== 'none';
+            if (open && shown && !kept) { kept = true; stored[id] = false; }
+            else stored[id] = true;
+        });
+        saveAccState(stored);
+    }
+    all.forEach(sec => {
         const id = sec.dataset.acc;
         if (id in stored) sec.classList.toggle('collapsed', !!stored[id]);  // sinon : valeur du HTML
         const head = sec.querySelector('.acc-toggle');
@@ -3328,9 +3353,20 @@ function initAccordion() {
         const fromControl = (t) => t.closest('input, label, select, button, .toggle-ios');
         const toggle = () => {
             const collapsed = !sec.classList.contains('collapsed');
-            sec.classList.toggle('collapsed', collapsed);
-            head.setAttribute('aria-expanded', String(!collapsed));
-            const s = loadAccState(); s[id] = collapsed; saveAccState(s);
+            if (!collapsed && accExclusive()) {
+                all.forEach(o => { if (o !== sec && !o.classList.contains('collapsed')) setAccCollapsed(o, true); });
+            }
+            setAccCollapsed(sec, collapsed);
+            // le tiroir ouvert remonte si la fermeture d'un tiroir au-dessus l'a fait sortir de l'écran
+            if (!collapsed && accExclusive()) {
+                const top = head.getBoundingClientRect().top;
+                const hdr = document.querySelector('.app-header');
+                const minTop = hdr ? hdr.getBoundingClientRect().bottom : 0;
+                if (top < minTop || top > window.innerHeight * 0.6) {
+                    sec.style.scrollMarginTop = (minTop + 8) + 'px';
+                    sec.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                }
+            }
             if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
             if (!collapsed && id === 'carrier') setTimeout(updateSweepUI, 50);   // curseur double mesuré à 0 px si replié
         };
@@ -3343,7 +3379,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.32';
+const APP_VERSION = '1.33';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
