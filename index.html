@@ -171,6 +171,7 @@
         #diagPanel .diag-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
         #diagPanel select, #diagPanel button { font: inherit; padding: 4px 6px; }
         #diagPanel pre { margin: 0; white-space: pre-wrap; }
+        #diagPanel a { color: var(--focus); }
         /* Freq Sweep intégré à Porteuse : réglages visibles seulement s'il est actif */
         .porteuse-sweep { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -988,6 +989,10 @@
     <div class="diag-row">
         <label><input type="checkbox" id="diagNoScope"> Couper oscillo/VU</label>
     </div>
+    <div class="diag-row">
+        <!-- Toujours la dernière version compilée (release android-latest) -->
+        <a id="diagApk" href="https://github.com/tibalotte/Wave-generator-mobile/releases/download/android-latest/WaveGenerator.apk">📱 Télécharger l'app Android (APK)</a>
+    </div>
 </div>
 
 
@@ -1535,6 +1540,7 @@ function setupDiag() {
         try { [LATENCY_KEY, RATE_KEY, ENGINE_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {}
         location.reload();
     });
+    if (ANDROID_APP) document.getElementById('diagApk').textContent = '📱 Mettre à jour l\'app (dernier APK)';
     if (ANDROID_APP) {   // dans l'app : moteur natif, ces choix ne s'appliquent pas
         ['diagLatency', 'diagEngine', 'diagRate'].forEach(id => {
             document.getElementById(id).style.display = 'none';
@@ -3266,7 +3272,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.29';
+const APP_VERSION = '1.30';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
