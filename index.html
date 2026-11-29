@@ -1141,6 +1141,9 @@ function loadState() {
         const s = JSON.parse(raw || '{}');
         Object.assign(state, s);
     } catch(e) {}
+    // Lecture et Hold ne se restaurent jamais : la page s'ouvre toujours à
+    // l'arrêt (sinon le premier appui sur Play faisait Stop, sans aucun son).
+    state.playing = false; state.hold = false;
     state.sweepLo = Math.max(50, Math.min(1190, state.sweepLo || 500));
     state.sweepHi = Math.max(state.sweepLo + 10, Math.min(1200, state.sweepHi || 900));
     state.panRate = Math.max(0.02, Math.min(4, state.panRate || 0.3));
@@ -1223,7 +1226,10 @@ function saveUserPresets(list) { localStorage.setItem(USER_PRESETS_KEY, JSON.str
 
 function applyPreset(ps, name) {
     _applyingPreset = true;
-    Object.assign(state, ps);
+    // un preset ne change jamais Lecture / Hold (un preset perso enregistré
+    // pendant la lecture contient playing: true)
+    const keep = { playing: state.playing, hold: state.hold };
+    Object.assign(state, ps, keep);
     if (ps.varBase && typeof ps.varBase === 'object') {
         state.varBase = Object.assign({}, ps.varBase);
         VAR_PARAMS.forEach(k => { if (typeof state.varBase[k] === 'number') state[k] = state.varBase[k]; });
@@ -2956,7 +2962,7 @@ function drawScope() {
     sCtx.stroke();
 
     let pkL = 0, pkR = 0;
-    if (ctx && state.playing) {
+    if (ctx && state.playing && analyserL && analyserR) {   // analyseurs absents pendant le chargement du moteur
         analyserL.getFloatTimeDomainData(bufL);
         analyserR.getFloatTimeDomainData(bufR);
 
@@ -3159,7 +3165,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.26';
+const APP_VERSION = '1.27';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
