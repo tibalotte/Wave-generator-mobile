@@ -1128,7 +1128,26 @@ function curveActiveRatio() {
 const STORAGE_KEY = 'stimgen_v10_wave_generator';
 const USER_PRESETS_KEY = 'stimgen_v10_user_presets';
 
-// BlowSlow : réglage de départ (premier lancement) et premier preset.
+// Organique : réglage de départ (premier lancement) et premier preset (v1.35).
+// Porteuse sinus 640 Hz, volume 74 %, rythme 0,1 Hz, profondeur 20 %, sans
+// Sweep, enveloppe Linéaire ; Variation cyclique sur 200 s : Rythme ±25 %,
+// Fréquence ±10 %, Forme ±10 %, Courbe ±10 pts (Profondeur non variée) ;
+// Balance R 32, Auto-pan coupé (réglages gardés : ×1, phase 0°, largeur 5 %,
+// ratio 71/29, non lié).
+const ORGANIQUE = {
+    waveform: 'sine', freq: 640, volume: 74, rythm: 0.1, depth: 20,
+    customCurve: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}], curveEnabled: true,
+    sweepActive: false, invertSweep: false, doubleSweep: false,
+    balance: 32, panActive: false, panRate: 0.3, panDepth: 5, panRatio: 71,
+    panSync: 'x1', panPhase: 0, panLinkRatio: false,
+    varActive: true, varSpeed: 0.005, varMode: 'cyclic',
+    varRythmOn: true,  varRythmDepth: 25,
+    varDepthOn: false, varDepthDepth: 10,
+    varFreqOn: true,   varFreqDepth: 10,
+    varCurveOn: true,  varCurveDepth: 10,
+    varShapeOn: true,  varShapeDepth: 10
+};
+// BlowSlow : ancien réglage de départ, base des presets ci-dessous.
 // Porteuse sinus 400 Hz, rythme 0,6 Hz, profondeur 5 %, enveloppe Linéaire,
 // toutes les variations actives à ±10 % / ±10 pts.
 const BLOWSLOW = {
@@ -1162,7 +1181,7 @@ const defaultState = {
     panActive: false, panRate: 0.3, panDepth: 70, panRatio: 50,
     panSync: 'free', panPhase: 0, panLinkRatio: false
 };
-Object.assign(defaultState, JSON.parse(JSON.stringify(BLOWSLOW)));
+Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
 let state = JSON.parse(JSON.stringify(defaultState));
 let firstLaunch = false;
@@ -1231,9 +1250,8 @@ function saveState() {
 const fromBlowSlow = o => Object.assign(JSON.parse(JSON.stringify(BLOWSLOW)), o);
 const CURVE_DOUCE = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
 const BUILTIN_PRESETS = [
+    { name: 'Organique', state: ORGANIQUE },
     { name: 'BlowSlow',  state: BLOWSLOW },
-    // BlowSlow, variation plus large : Rythme ±20 %, Courbe ±20 pts, Forme ±20 %
-    { name: 'Organique', state: fromBlowSlow({ varRythmDepth: 20, varCurveDepth: 20, varShapeDepth: 20 }) },
     // Plus discret : profondeur 3 %, plus lent, variations au minimum
     { name: 'Murmure',   state: fromBlowSlow({ freq: 420, rythm: 0.45, depth: 3,
         varRythmDepth: 5, varDepthDepth: 5, varFreqDepth: 5, varCurveDepth: 5, varShapeDepth: 5 }) },
@@ -3421,7 +3439,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.34';
+const APP_VERSION = '1.35';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3545,7 +3563,7 @@ window.addEventListener('load', () => {
     }
     requestAnimationFrame(() => waitForLayout(10));
     // premier lancement : on démarre sur BlowSlow, bouton en surbrillance
-    if (firstLaunch) { activePresetName = 'BlowSlow'; highlightActivePreset(); }
+    if (firstLaunch) { activePresetName = 'Organique'; highlightActivePreset(); }
     requestAnimationFrame(animate);
     window.addEventListener('resize', () => { initCanvas(); updateSweepUI(); });
 });
