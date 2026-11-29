@@ -172,6 +172,10 @@
         #diagPanel select, #diagPanel button { font: inherit; padding: 4px 6px; }
         #diagPanel pre { margin: 0; white-space: pre-wrap; }
         #diagPanel a { color: var(--focus); }
+        /* Ne pas déranger (app Android) */
+        #dndSection[hidden], #dndGrant[hidden] { display: none; }
+        .dnd-row { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+        .dnd-status { margin: 10px 0; font-size: 0.85rem; color: var(--ink-soft); line-height: 1.4; }
         /* Freq Sweep intégré à Porteuse : réglages visibles seulement s'il est actif */
         .porteuse-sweep { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -948,6 +952,17 @@
                 </select>
             </div>
         </section>
+
+        <!-- App Android seulement : mode Ne pas déranger pendant la lecture -->
+        <section class="panel" id="dndSection" hidden>
+            <div class="section-title">🔕 Ne pas déranger</div>
+            <label class="dnd-row">
+                <input type="checkbox" class="toggle-ios" id="dndToggle" aria-label="Ne pas déranger pendant la lecture">
+                <span>Activer pendant la lecture</span>
+            </label>
+            <p class="dnd-status" id="dndStatus"></p>
+            <button type="button" class="btn-save-preset" id="dndGrant" hidden>Autoriser l'accès « Ne pas déranger »</button>
+        </section>
     </main>
 </div>
 <div id="diagPanel" hidden>
@@ -1121,6 +1136,7 @@ const defaultState = {
     curveEnabled: true,
     sweepActive: false, sweepLo: 500, sweepHi: 900, invertSweep: false, doubleSweep: false,
     balance: 0,
+    dndOn: true,
     varActive: false, varSpeed: 0.025, varMode: 'random',
     varRythmOn: false, varRythmDepth: 40,
     varDepthOn: false, varDepthDepth: 40,
@@ -2611,11 +2627,25 @@ function updateHSDisplays() {
     });
 }
 
+let varPausedByStop = false;
 function tickVariation(ts) {
-    if (!(state.varActive && state.varCurveOn)) stopCurveVariation();
-    if (!(state.varActive && state.varShapeOn) && liveShape !== null) {
+    // À l'arrêt (Stop), la Variation est en pause : les curseurs reviennent à
+    // leur valeur de base et ne bougent plus ; elle reprend là où elle en
+    // était au prochain Play.
+    const running = state.varActive && state.playing;
+    if (!(running && state.varCurveOn)) stopCurveVariation();
+    if (!(running && state.varShapeOn) && liveShape !== null) {
         liveShape = null;
     }
+    if (state.varActive && !state.playing) {
+        if (!varPausedByStop) {
+            varPausedByStop = true;
+            VAR_PARAMS.forEach(k => { if (state[VAR_FLAG[k]]) restoreVarBase(k); });
+        }
+        varPrevTime = null;
+        return;
+    }
+    varPausedByStop = false;
     if (!state.varActive) { varPrevTime = null; return; }
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
@@ -3193,6 +3223,44 @@ function togglePlay() {
         btn.innerHTML = '<span class="icon" aria-hidden="true">▶</span><span>Play</span>';
     }
     if (audioInit) updateAudioParams();
+    applyDnd();
+}
+
+// --- NE PAS DÉRANGER (app Android) ---
+// Pendant la lecture, l'app met Android en Ne pas déranger : Android 9+, seuls
+// les médias passent (appels, notifications, alarmes et sons système coupés) ;
+// Android 7-8 : « Alarmes uniquement ». Le réglage d'origine est rétabli à
+// Stop et à la fermeture de l'app.
+function dndStatus() {
+    try { return window.AndroidAudio.dndStatus(); } catch (e) { return 'denied'; }
+}
+function refreshDnd() {
+    if (!ANDROID_APP) return;
+    const st = dndStatus();
+    const txt = document.getElementById('dndStatus'), grant = document.getElementById('dndGrant');
+    grant.hidden = st !== 'denied';
+    txt.textContent = !state.dndOn ? 'Désactivé : les notifications et appels peuvent se mêler au son.'
+        : st === 'denied' ? 'Autorisation nécessaire : touchez le bouton, activez « Wave Generator » dans la liste, puis revenez.'
+        : st === 'active' ? 'Actif : appels, notifications, alarmes et sons système coupés, seul le son de l\'app passe (alarmes : Android 9 et plus). Rétabli à Stop.'
+        : 'Prêt : s\'activera à Play et se désactivera à Stop.';
+}
+function applyDnd() {
+    if (!ANDROID_APP) return;
+    try { window.AndroidAudio.setDnd(!!(state.dndOn && state.playing)); } catch (e) {}
+    refreshDnd();
+}
+function setupDnd() {
+    if (!ANDROID_APP) return;
+    document.getElementById('dndSection').hidden = false;
+    const tg = document.getElementById('dndToggle');
+    tg.checked = state.dndOn !== false;
+    tg.addEventListener('change', () => { state.dndOn = tg.checked; saveState(); applyDnd(); });
+    document.getElementById('dndGrant').addEventListener('click', () => {
+        try { window.AndroidAudio.requestDndAccess(); } catch (e) {}
+    });
+    // appelé par l'app au retour au premier plan (ex. après l'écran d'autorisation)
+    window.onAndroidResume = applyDnd;
+    refreshDnd();
 }
 
 // --- DEVICE SELECTOR ---
@@ -3272,7 +3340,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.30';
+const APP_VERSION = '1.31';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3317,6 +3385,7 @@ window.addEventListener('load', () => {
     vCtx = vuCanvas.getContext('2d');
 
     loadState();
+    setupDnd();
     initTargets();
     renderWaveSelect();
     renderKnobs();
