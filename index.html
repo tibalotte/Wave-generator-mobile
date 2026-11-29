@@ -1150,7 +1150,8 @@ function saveState() {
 
 const BUILTIN_PRESETS = [
     { name: 'BlowSlow',  state: BLOWSLOW },
-    { name: 'Défaut',    state: { freq:700,  volume:60, rythm:0.5,  depth:0,  ratio:50, attack:50, detente:50, balance:0, sweepActive:false, panActive:false } },
+    // Organique : BlowSlow avec Rythme ±20 %, Courbe ±20 pts, Forme ±20 %
+    { name: 'Organique', state: Object.assign({}, BLOWSLOW, { varRythmDepth: 20, varCurveDepth: 20, varShapeDepth: 20 }) },
     // Dynamiques de mouvement
     { name: 'Doux',      state: { freq:220,  volume:65, rythm:0.6,  depth:55, ratio:60, attack:70, detente:60, balance:0, sweepActive:false, panActive:false } },
     { name: 'Profond',   state: { freq:180,  volume:70, rythm:0.8,  depth:80, ratio:75, attack:40, detente:80, balance:0, sweepActive:false, panActive:false } },
@@ -1158,7 +1159,6 @@ const BUILTIN_PRESETS = [
     { name: 'Soutenu',   state: { freq:260,  volume:70, rythm:1.2,  depth:85, ratio:80, attack:50, detente:50, balance:0, sweepActive:false, panActive:false } },
     { name: 'Frénétique',state: { freq:350,  volume:70, rythm:3.5,  depth:75, ratio:50, attack:20, detente:30, balance:0, sweepActive:false, panActive:false } },
     // Avec variation automatique
-    { name: 'Organique', state: { freq:240,  volume:65, rythm:1.0,  depth:70, ratio:60, attack:50, detente:60, balance:0, sweepActive:false, panActive:false, varActive:true, varRythmOn:true, varRythmDepth:35, varDepthOn:true, varDepthDepth:30, varRatioOn:true, varRatioDepth:25, varAttackOn:false, varDetenteOn:false } },
     { name: 'Vague',     state: { freq:200,  volume:65, rythm:0.5,  depth:60, ratio:65, attack:65, detente:55, balance:0, sweepActive:true, sweepLo:150, sweepHi:350, panActive:false, varActive:true, varRythmOn:true, varRythmDepth:40, varDepthOn:true, varDepthDepth:25, varRatioOn:true, varRatioDepth:20, varAttackOn:true, varAttackDepth:25, varDetenteOn:false } },
     { name: 'Orbit',     state: { freq:600,  volume:60, rythm:0.6,  depth:60, ratio:50, attack:50, detente:50, balance:0, sweepActive:false, panActive:true, panRate:0.4, panDepth:85, panRatio:50, panSync:'x1', panPhase:90, panLinkRatio:false } },
 ];
@@ -2839,7 +2839,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.21';
+const APP_VERSION = '1.22';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
