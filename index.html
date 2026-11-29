@@ -1439,6 +1439,7 @@ function diagUpdate() {
     L.push('Fréquence demandée : ' + ratePref());
     L.push('Moteur : ' + (engine === 'worklet' ? 'AudioWorklet' : engine === 'native' ? 'classique (nœuds)' : '—')
         + (enginePref() !== 'auto' ? ' (forcé)' : '') + (engineError ? ' — AudioWorklet en échec : ' + engineError : ''));
+    if (state.playing && ctx.state !== 'running') L.push('⚠ Moteur audio à l\'arrêt (' + ctx.state + ') : rappuyer sur Play');
     L.push('État : ' + ctx.state + '   Fréquence : ' + ctx.sampleRate + ' Hz');
     L.push('baseLatency : ' + ms(ctx.baseLatency) + '   outputLatency : ' + ms(ctx.outputLatency));
     if (typeof ctx.baseLatency === 'number') L.push('Tampon ≈ ' + Math.round(ctx.baseLatency * ctx.sampleRate) + ' échantillons');
@@ -1672,7 +1673,10 @@ function initAudio() {
     if (wantWorklet() && ctx.audioWorklet && window.AudioWorkletNode) {
         const src = '(' + wavegenWorkletSource.toString() + ')();';
         const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
-        audioInitPromise = ctx.audioWorklet.addModule(url).then(buildWorkletGraph).catch(err => {
+        // Délai max : si le chargement ne répond pas (sortie Bluetooth lente
+        // à s'ouvrir, etc.), on bascule sur le moteur classique.
+        const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('délai dépassé (4 s)')), 4000));
+        audioInitPromise = Promise.race([ctx.audioWorklet.addModule(url), timeout]).then(buildWorkletGraph).catch(err => {
             console.warn('Moteur AudioWorklet indisponible, moteur classique.', err);
             engineError = String(err && err.message || err);
             if (wgNode) { try { wgNode.disconnect(); } catch (e) {} wgNode = null; }
@@ -1687,6 +1691,7 @@ function initAudio() {
 }
 
 function buildWorkletGraph() {
+    if (engine) return;
     wgNode = new AudioWorkletNode(ctx, 'wavegen', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     wgNode.connect(ctx.destination);
     const split = ctx.createChannelSplitter(2);
@@ -3114,7 +3119,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.24';
+const APP_VERSION = '1.25';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -3169,14 +3174,20 @@ window.addEventListener('load', () => {
 
     document.getElementById('btnPlay').addEventListener('click', () => {
         unlockIOSPlayback();
-        if (playPending) return;
         // initAudio() crée le contexte tout de suite (dans le geste, exigé par
         // iOS) ; le moteur AudioWorklet, lui, se charge en asynchrone.
         const ready = initAudio();
-        const resumed = ctx.state === 'suspended' ? ctx.resume().catch(() => {}) : Promise.resolve();
+        // Relancer le moteur audio à chaque appui s'il n'est pas en marche
+        // (suspendu, interrompu par un changement de sortie Bluetooth…).
+        const resumed = ctx.state !== 'running' ? ctx.resume().catch(() => {}) : Promise.resolve();
+        if (playPending) return;
         playPending = true;
-        Promise.all([ready, resumed]).then(() => { playPending = false; togglePlay(); },
-                                           () => { playPending = false; });
+        // Jamais de bouton bloqué : si Chrome ne confirme pas la reprise du
+        // son en 1,5 s, on bascule Play/Stop quand même (le son partira dès
+        // que la sortie sera prête).
+        const resumedOrLate = Promise.race([resumed, new Promise(r => setTimeout(r, 1500))]);
+        Promise.all([ready, resumedOrLate]).then(() => { playPending = false; togglePlay(); },
+                                                 () => { playPending = false; togglePlay(); });
     });
     document.getElementById('btnHold').addEventListener('click', () => {
         state.hold = !state.hold;
