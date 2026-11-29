@@ -44,7 +44,7 @@ final class AudioEngine implements Runnable {
     private final double[] tops = new double[9];
 
     // réglages cibles (p) et lissés (s)
-    private Params p = null;
+    private volatile Params p = null;
     private double sVol = 0, sCf = 440, sA0 = 1, sA1 = 0, sSw = 0, sBal = 0, sPw = 0, sSp = 0, sSk = 0;
     private final double k;
     private final Fader env = new Fader(new float[4096]);
@@ -147,6 +147,16 @@ final class AudioEngine implements Runnable {
             }
             // 'bases' : ignoré, le moteur natif calcule ses propres tables
         } catch (Exception ignored) { }
+    }
+
+    /** Coupe le son tout de suite (interruption) ; le prochain réglage de la page reprend la main. */
+    void mute() {
+        Params q = p;
+        if (q == null) return;
+        Params c = new Params();
+        c.vol = 0; c.cf = q.cf; c.a0 = q.a0; c.a1 = q.a1; c.sw = q.sw; c.dbl = q.dbl; c.bal = q.bal; c.pw = q.pw;
+        c.modRate = q.modRate; c.panRate = q.panRate; c.panMult = q.panMult; c.panOff = q.panOff; c.sp = q.sp; c.sk = q.sk;
+        inbox.add(c);
     }
 
     double time() { return framesDone / (double) sampleRate; }
