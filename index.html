@@ -810,7 +810,7 @@
             <div id="varBody" class="acc-body">
                 <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
                     <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
-                    <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique sinusoïdale, tous paramètres synchronisés">Cyclique</button>
+                    <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique personnalisable : tous paramètres synchronisés, vitesse du cycle dessinée">Personnalisé</button>
                 </div>
                 <div class="hs-row">
                     <div class="hs-label-row">
@@ -824,10 +824,6 @@
                     </div>
                 </div>
                 <div class="var-speedvar">
-                    <label class="var-target-label">
-                        <input type="checkbox" class="toggle-ios" id="varSpeedCurveOn" aria-label="Vitesse variable">
-                        <span>Vitesse variable</span>
-                    </label>
                     <div id="varSpeedBox" hidden>
                         <div class="curve-presets" id="varSpeedPresets">
                             <button class="curve-preset-btn" data-spreset="constante">Constante</button>
@@ -837,7 +833,7 @@
                             <button class="curve-preset-btn" data-spreset="creux">Creux</button>
                         </div>
                         <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
-                        <div class="curve-hint">Vitesse de la variation au fil d'un cycle · ligne jaune = 0 (vitesse normale) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
+                        <div class="curve-hint">Vitesse du cycle de variation · ligne jaune = 0 (vitesse normale, ligne plate = cycle régulier) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
                     </div>
                 </div>
                 <div class="var-targets">
@@ -1163,7 +1159,7 @@ const ORGANIQUE = {
     sweepActive: false, invertSweep: false, doubleSweep: false,
     balance: 32, panActive: false, panRate: 0.3, panDepth: 5, panRatio: 71,
     panSync: 'x1', panPhase: 0, panLinkRatio: false,
-    varActive: true, varSpeed: 0.005, varMode: 'cyclic', varSpeedCurveOn: false,
+    varActive: true, varSpeed: 0.005, varMode: 'cyclic', varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
     varRythmOn: true,  varRythmDepth: 20,
     varDepthOn: false, varDepthDepth: 10,
     varFreqOn: true,   varFreqDepth: 10,
@@ -1177,7 +1173,7 @@ const BLOWSLOW = {
     waveform: 'sine', freq: 400, volume: 60, rythm: 0.6, depth: 5,
     customCurve: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}], curveEnabled: true,
     sweepActive: false, invertSweep: false, doubleSweep: false, balance: 0, panActive: false,
-    varActive: true, varSpeed: 0.025, varMode: 'cyclic', varSpeedCurveOn: false,
+    varActive: true, varSpeed: 0.025, varMode: 'cyclic', varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
     varRythmOn: true, varRythmDepth: 10,
     varDepthOn: true, varDepthDepth: 10,
     varFreqOn: true,  varFreqDepth: 10,
@@ -1197,7 +1193,7 @@ const defaultState = {
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
     varCurveOn: false, varCurveDepth: 25,
-    varSpeedCurveOn: false, varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
+    varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
     varShapeOn: false, varShapeDepth: 50,
     varRatioOn: false,  varRatioDepth: 30,
     varAttackOn: false, varAttackDepth: 30,
@@ -1232,8 +1228,11 @@ function loadState() {
     state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
     if (!['random','cyclic'].includes(state.varMode)) state.varMode = 'random';
     delete state.varCurve;
-    state.varSpeedCurveOn = !!state.varSpeedCurveOn;
-    state.varSpeedCurve = normalizeCurve(Array.isArray(state.varSpeedCurve) ? state.varSpeedCurve : defaultState.varSpeedCurve);
+    // v1.39 : plus d'interrupteur, la ligne de vitesse s'applique toujours en
+    // mode Personnalisé. Ligne dessinée avec l'interrupteur coupé -> remise à plat.
+    if (state.varSpeedCurveOn === false || !Array.isArray(state.varSpeedCurve)) state.varSpeedCurve = defaultState.varSpeedCurve;
+    delete state.varSpeedCurveOn;
+    state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(state.varSpeedCurve)));
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
@@ -1282,7 +1281,7 @@ const BUILTIN_PRESETS = [
     // variable : la ligne monte doucement (le cycle accélère peu à peu) puis
     // redescend vite (retour rapide au ralenti). Mêmes amplitudes.
     { name: 'Organique+', state: Object.assign(JSON.parse(JSON.stringify(ORGANIQUE)), {
-        varSpeedCurveOn: true, varSpeedCurve: [{x:0,y:0.25},{x:0.75,y:0.8},{x:1,y:0.25}] }) },
+        varSpeedCurve: [{x:0,y:0.25},{x:0.75,y:0.8},{x:1,y:0.25}] }) },
     { name: 'BlowSlow',  state: BLOWSLOW },
     // Plus discret : profondeur 3 %, plus lent, variations au minimum
     { name: 'Murmure',   state: fromBlowSlow({ freq: 420, rythm: 0.45, depth: 3,
@@ -1326,7 +1325,10 @@ function applyPreset(ps, name) {
         ? JSON.parse(JSON.stringify(ps.customCurve)) : paramsToCurve(ps));
     state.curveEnabled = true;
     // copie (sinon modifier la ligne de vitesse modifierait le preset lui-même)
-    state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(Array.isArray(ps.varSpeedCurve) ? ps.varSpeedCurve : state.varSpeedCurve)));
+    // ligne de vitesse du preset (anciens presets perso : interrupteur coupé ou absent = ligne plate)
+    const sc = Array.isArray(ps.varSpeedCurve) && ps.varSpeedCurveOn !== false ? ps.varSpeedCurve : defaultState.varSpeedCurve;
+    state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(sc)));
+    delete state.varSpeedCurveOn;
     state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -2469,11 +2471,11 @@ function initCurveEditor() {
     setTimeout(() => { resizeCurveCanvas(); drawCurveEditor(); }, 50);
 }
 
-// --- Variation › Vitesse variable ---
+// --- Variation › Personnalisé : vitesse du cycle dessinée ---
 // La ligne donne la vitesse de la variation au fil d'un cycle (x = position
 // dans le cycle) ; le zéro est au CENTRE (ligne jaune = vitesse normale, celle
 // de la Période) : au-dessus elle accélère (jusqu'à ×4, vert), en dessous elle
-// ralentit (jusqu'à ×¼, orange). Marche en Aléatoire et en Cyclique.
+// ralentit (jusqu'à ×¼, orange). Mode Personnalisé seulement (Aléatoire : vitesse constante).
 const VAR_SPEED_PRESETS = {
     constante: [{x:0,y:0.5},{x:1,y:0.5}],
     accelere:  [{x:0,y:0.2},{x:0.85,y:0.85},{x:1,y:0.2}],
@@ -2483,23 +2485,24 @@ const VAR_SPEED_PRESETS = {
 };
 let varSpeedEditor = null;
 function varSpeedMult(phase) {   // multiplicateur de vitesse, ¼ à 4
-    if (!state.varSpeedCurveOn) return 1;
+    if (state.varMode !== 'cyclic') return 1;   // Aléatoire : vitesse constante
     const p = ((phase % 1) + 1) % 1;
     return Math.pow(4, 2 * catmullRomY(state.varSpeedCurve, p) - 1);
 }
 // Durée réelle d'un cycle (s) avec la vitesse variable
 function varCycleSeconds() {
-    if (!state.varSpeedCurveOn) return 1 / state.varSpeed;
+    if (state.varMode !== 'cyclic') return 1 / state.varSpeed;
     let t = 0; const n = 200;
     for (let i = 0; i < n; i++) t += 1 / varSpeedMult((i + 0.5) / n);
     return t / n / state.varSpeed;
 }
 function fmtVarPeriod() {
     const base = `${(1 / state.varSpeed).toFixed(0)} s`;
-    return state.varSpeedCurveOn ? `${base} · cycle réel ${varCycleSeconds().toFixed(0)} s` : base;
+    const real = varCycleSeconds();
+    return Math.abs(real - 1 / state.varSpeed) >= 0.5 ? `${base} · cycle réel ${real.toFixed(0)} s` : base;
 }
 function updateVarPeriodLabel() { const el = document.getElementById('varSpeedVal'); if (el) el.textContent = fmtVarPeriod(); }
-function drawVarSpeed() { if (varSpeedEditor && state.varSpeedCurveOn) varSpeedEditor.draw(); }
+function drawVarSpeed() { if (varSpeedEditor && state.varMode === 'cyclic') varSpeedEditor.draw(); }
 function initVarSpeedEditor() {
     const cv = document.getElementById('varSpeedCanvas');
     if (!cv) return;
@@ -2531,14 +2534,11 @@ function initVarSpeedEditor() {
             saveState(); updateVarPeriodLabel(); drawVarSpeed();
         }
     }));
-    const tg = document.getElementById('varSpeedCurveOn');
-    tg.addEventListener('change', () => { state.varSpeedCurveOn = tg.checked; saveState(); syncVarSpeedBox(); });
 }
 function syncVarSpeedBox() {
-    const box = document.getElementById('varSpeedBox'), tg = document.getElementById('varSpeedCurveOn');
+    const box = document.getElementById('varSpeedBox');
     if (!box) return;
-    tg.checked = !!state.varSpeedCurveOn;
-    box.hidden = !state.varSpeedCurveOn;
+    box.hidden = state.varMode !== 'cyclic';   // ligne de vitesse en mode Personnalisé
     updateVarPeriodLabel();
     if (!box.hidden) setTimeout(() => { if (varSpeedEditor) { varSpeedEditor.resize(); varSpeedEditor.draw(); } }, 30);
 }
@@ -2904,7 +2904,7 @@ function initVariation() {
     const syncVarMode = () => document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
         b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
     document.querySelectorAll('#varModeSeg .seg-btn').forEach(b => b.addEventListener('click', () => {
-        state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); saveState();
+        state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); syncVarSpeedBox(); saveState();
     }));
     syncVarMode();
     initVarSpeedEditor();
@@ -3359,7 +3359,7 @@ function animateFrame(skipDraw) {
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
-    if ((animFrame & 3) === 1 && state.varSpeedCurveOn && state.varActive && state.playing) drawVarSpeed();
+    if ((animFrame & 3) === 1 && state.varMode === 'cyclic' && state.varActive && state.playing) drawVarSpeed();
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -3552,7 +3552,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.38';
+const APP_VERSION = '1.39';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
