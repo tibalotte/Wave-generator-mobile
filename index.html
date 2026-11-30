@@ -837,7 +837,7 @@
                             <button class="curve-preset-btn" data-spreset="creux">Creux</button>
                         </div>
                         <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
-                        <div class="curve-hint">Vitesse de la variation au fil d'un cycle · haut = 4× plus vite, ligne jaune = normale, bas = 4× plus lent</div>
+                        <div class="curve-hint">Vitesse de la variation au fil d'un cycle · ligne jaune = 0 (vitesse normale) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
                     </div>
                 </div>
                 <div class="var-targets">
@@ -2321,6 +2321,8 @@ function cv2pt(cx, cy, w, h) { return { x: Math.max(0,Math.min(1,cx/w)), y: Math
 //   getPts()  : points {x,y} ∈ [0,1] (modifiés sur place)
 //   onChange(): après chaque modification
 //   overlay(cx,w,h) / underlay(cx,w,h) : dessins supplémentaires (facultatifs)
+//   fillBase  : hauteur du zéro pour le remplissage (0 = bas, 0.5 = centre)
+//   fillBelow : couleur du remplissage sous le zéro (si fillBase > 0)
 function makeCurveEditor(canvas, opts) {
     const ed = { canvas, cx: canvas.getContext('2d'), dragIdx: -1 };
     let longPress = null, moved = false, downX = 0, downY = 0;
@@ -2350,11 +2352,21 @@ function makeCurveEditor(canvas, opts) {
         const pts = opts.getPts();
         if (pts.length >= 2) {
             const p0c = pt2cv(pts[0],w,h), lc = pt2cv(pts[pts.length-1],w,h);
-            cx.beginPath(); cx.moveTo(p0c.x, h); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h);   // remplissage
-            cx.lineTo(lc.x, h); cx.closePath();
-            const g = cx.createLinearGradient(0,0,0,h);
-            g.addColorStop(0, 'rgba(31,157,87,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-            cx.fillStyle = g; cx.fill();
+            const by = (1 - (opts.fillBase || 0)) * h;                                          // ligne du zéro
+            cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h);  // remplissage
+            cx.lineTo(lc.x, by); cx.closePath();
+            if (opts.fillBase) {   // au-dessus du zéro en vert, en dessous en orange
+                cx.save(); cx.beginPath(); cx.rect(0, 0, w, by); cx.clip();
+                cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
+                cx.fillStyle = 'rgba(31,157,87,0.32)'; cx.fill(); cx.restore();
+                cx.save(); cx.beginPath(); cx.rect(0, by, w, h - by); cx.clip();
+                cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
+                cx.fillStyle = opts.fillBelow || 'rgba(255,150,60,0.3)'; cx.fill(); cx.restore();
+            } else {
+                const g = cx.createLinearGradient(0,0,0,h);
+                g.addColorStop(0, 'rgba(31,157,87,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+                cx.fillStyle = g; cx.fill();
+            }
             cx.beginPath(); cx.moveTo(p0c.x, p0c.y); bez(cx, pts, w, h);                         // ligne
             cx.strokeStyle = '#1f9d57'; cx.lineWidth = 2.5; cx.stroke();
         }
@@ -2452,8 +2464,9 @@ function initCurveEditor() {
 
 // --- Variation › Vitesse variable ---
 // La ligne donne la vitesse de la variation au fil d'un cycle (x = position
-// dans le cycle) : haut = 4× plus vite, ligne jaune = vitesse normale (celle
-// de la Période), bas = 4× plus lent. Marche en Aléatoire et en Cyclique.
+// dans le cycle) ; le zéro est au CENTRE (ligne jaune = vitesse normale, celle
+// de la Période) : au-dessus elle accélère (jusqu'à ×4, vert), en dessous elle
+// ralentit (jusqu'à ×¼, orange). Marche en Aléatoire et en Cyclique.
 const VAR_SPEED_PRESETS = {
     constante: [{x:0,y:0.5},{x:1,y:0.5}],
     accelere:  [{x:0,y:0.2},{x:0.85,y:0.85},{x:1,y:0.2}],
@@ -2486,11 +2499,14 @@ function initVarSpeedEditor() {
     varSpeedEditor = makeCurveEditor(cv, {
         getPts: () => state.varSpeedCurve,
         onChange: () => { saveState(); updateVarPeriodLabel(); },
-        underlay: (cx, w, h) => {   // vitesse normale (milieu) + repères
-            cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(255,210,74,0.45)'; cx.lineWidth = 1;
+        fillBase: 0.5,            // le zéro (vitesse normale) est au centre
+        underlay: (cx, w, h) => {   // zéro au centre + repères
+            cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(255,210,74,0.7)'; cx.lineWidth = 1.2;
             cx.beginPath(); cx.moveTo(0, h / 2); cx.lineTo(w, h / 2); cx.stroke(); cx.setLineDash([]);
-            cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.font = '10px ui-monospace, monospace';
-            cx.fillText('×4', 4, 12); cx.fillText('×1', 4, h / 2 - 4); cx.fillText('×¼', 4, h - 4);
+            cx.font = '10px ui-monospace, monospace';
+            cx.fillStyle = 'rgba(31,200,110,0.8)'; cx.fillText('accéléré ×4', 16, 12);
+            cx.fillStyle = 'rgba(255,210,74,0.85)'; cx.fillText('0', 16, h / 2 - 5);
+            cx.fillStyle = 'rgba(255,160,80,0.85)'; cx.fillText('ralenti ×¼', 16, h - 4);
             cx.restore();
         },
         overlay: (cx, w, h) => {    // tête de lecture
