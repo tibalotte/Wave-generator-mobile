@@ -391,6 +391,11 @@
         .seg-btn[aria-pressed="true"] { background: var(--go); border-color: #0d7a3e; color: #fff; }
         .seg-btn:active { filter: brightness(0.95); }
         .seg-row-2 { grid-template-columns: repeat(2, 1fr); }
+        .seg-row-3 { grid-template-columns: repeat(3, 1fr); }
+        .var-speedvar { margin: 0 0 16px; }
+        #varSpeedBox { margin-top: 10px; }
+        #varSpeedBox[hidden] { display: none; }
+        .var-curve-canvas { height: 120px; }
         .pan-link-label {
             display: flex;
             align-items: center;
@@ -818,6 +823,23 @@
                         <button type="button" class="hs-btn" id="varSpeedPlus" aria-label="Période plus courte">+</button>
                     </div>
                 </div>
+                <div class="var-speedvar">
+                    <label class="var-target-label">
+                        <input type="checkbox" class="toggle-ios" id="varSpeedCurveOn" aria-label="Vitesse variable">
+                        <span>Vitesse variable</span>
+                    </label>
+                    <div id="varSpeedBox" hidden>
+                        <div class="curve-presets" id="varSpeedPresets">
+                            <button class="curve-preset-btn" data-spreset="constante">Constante</button>
+                            <button class="curve-preset-btn" data-spreset="accelere">Accélère</button>
+                            <button class="curve-preset-btn" data-spreset="ralentit">Ralentit</button>
+                            <button class="curve-preset-btn" data-spreset="vague">Vague</button>
+                            <button class="curve-preset-btn" data-spreset="creux">Creux</button>
+                        </div>
+                        <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
+                        <div class="curve-hint">Vitesse de la variation au fil d'un cycle · ligne jaune = 0 (vitesse normale) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
+                    </div>
+                </div>
                 <div class="var-targets">
                     <div class="var-target-row">
                         <label class="var-target-label">
@@ -1141,7 +1163,7 @@ const ORGANIQUE = {
     sweepActive: false, invertSweep: false, doubleSweep: false,
     balance: 32, panActive: false, panRate: 0.3, panDepth: 5, panRatio: 71,
     panSync: 'x1', panPhase: 0, panLinkRatio: false,
-    varActive: true, varSpeed: 0.005, varMode: 'cyclic',
+    varActive: true, varSpeed: 0.005, varMode: 'cyclic', varSpeedCurveOn: false,
     varRythmOn: true,  varRythmDepth: 20,
     varDepthOn: false, varDepthDepth: 10,
     varFreqOn: true,   varFreqDepth: 10,
@@ -1155,7 +1177,7 @@ const BLOWSLOW = {
     waveform: 'sine', freq: 400, volume: 60, rythm: 0.6, depth: 5,
     customCurve: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}], curveEnabled: true,
     sweepActive: false, invertSweep: false, doubleSweep: false, balance: 0, panActive: false,
-    varActive: true, varSpeed: 0.025, varMode: 'cyclic',
+    varActive: true, varSpeed: 0.025, varMode: 'cyclic', varSpeedCurveOn: false,
     varRythmOn: true, varRythmDepth: 10,
     varDepthOn: true, varDepthDepth: 10,
     varFreqOn: true,  varFreqDepth: 10,
@@ -1175,6 +1197,7 @@ const defaultState = {
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
     varCurveOn: false, varCurveDepth: 25,
+    varSpeedCurveOn: false, varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
     varShapeOn: false, varShapeDepth: 50,
     varRatioOn: false,  varRatioDepth: 30,
     varAttackOn: false, varAttackDepth: 30,
@@ -1208,6 +1231,9 @@ function loadState() {
     state.panLinkRatio = !!state.panLinkRatio;
     state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
     if (!['random','cyclic'].includes(state.varMode)) state.varMode = 'random';
+    delete state.varCurve;
+    state.varSpeedCurveOn = !!state.varSpeedCurveOn;
+    state.varSpeedCurve = normalizeCurve(Array.isArray(state.varSpeedCurve) ? state.varSpeedCurve : defaultState.varSpeedCurve);
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
@@ -2286,144 +2312,129 @@ function catmullRomY(pts, x) {
 let liveCurve = null, liveCurveLastBuild = 0, liveCurveBuilt = null;
 function sampleCustomCurve(t) { return catmullRomY(liveCurve || state.customCurve, t); }
 
-let curveCanvas, curveCx, curveDragIdx = -1, curveLongPressTimer = null, curveDragMoved = false;
-
 function pt2cv(pt, w, h) { return { x: pt.x * w, y: (1 - pt.y) * h }; }
 function cv2pt(cx, cy, w, h) { return { x: Math.max(0,Math.min(1,cx/w)), y: Math.max(0,Math.min(1,1-cy/h)) }; }
 
-function resizeCurveCanvas() {
-    if (!curveCanvas) return;
-    const r = curveCanvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    curveCanvas.width = Math.round(r.width * dpr);
-    curveCanvas.height = Math.round(r.height * dpr);
-}
-
-function drawCurveEditor() {
-    if (!curveCx || !curveCanvas) return;
-    const r = curveCanvas.getBoundingClientRect();
-    if (r.width < 10) return;
-    const dpr = window.devicePixelRatio || 1, w = r.width, h = r.height;
-    const cx = curveCx;
-    cx.save(); cx.scale(dpr, dpr);
-    cx.clearRect(0, 0, w, h);
-
-    // grille
-    cx.strokeStyle = 'rgba(255,255,255,0.08)'; cx.lineWidth = 1;
-    for (let i = 1; i < 4; i++) {
-        cx.beginPath(); cx.moveTo(i/4*w, 0); cx.lineTo(i/4*w, h); cx.stroke();
-        cx.beginPath(); cx.moveTo(0, i/4*h); cx.lineTo(w, i/4*h); cx.stroke();
-    }
-
-    const pts = state.customCurve;
-    if (pts.length >= 2) {
-        // remplissage
-        cx.beginPath();
-        const p0c = pt2cv(pts[0],w,h);
-        cx.moveTo(p0c.x, h); cx.lineTo(p0c.x, p0c.y);
+// Éditeur de courbe réutilisable (Enveloppe, Variation › Dessinée) :
+// glisser pour déplacer, appui long pour supprimer, toucher pour ajouter ;
+// les deux extrémités restent à la même hauteur (la courbe boucle).
+//   getPts()  : points {x,y} ∈ [0,1] (modifiés sur place)
+//   onChange(): après chaque modification
+//   overlay(cx,w,h) / underlay(cx,w,h) : dessins supplémentaires (facultatifs)
+//   fillBase  : hauteur du zéro pour le remplissage (0 = bas, 0.5 = centre)
+//   fillBelow : couleur du remplissage sous le zéro (si fillBase > 0)
+function makeCurveEditor(canvas, opts) {
+    const ed = { canvas, cx: canvas.getContext('2d'), dragIdx: -1 };
+    let longPress = null, moved = false, downX = 0, downY = 0;
+    const bez = (cx, pts, w, h) => {
         for (let i = 0; i < pts.length-1; i++) {
             const a=pts[Math.max(0,i-1)], b=pts[i], c=pts[i+1], d=pts[Math.min(pts.length-1,i+2)];
-            const bc=pt2cv(b,w,h), cc=pt2cv(c,w,h);
-            const cp1x=bc.x+(pt2cv(c,w,h).x-pt2cv(a,w,h).x)/6, cp1y=bc.y+(pt2cv(c,w,h).y-pt2cv(a,w,h).y)/6;
-            const cp2x=cc.x-(pt2cv(d,w,h).x-pt2cv(b,w,h).x)/6, cp2y=cc.y-(pt2cv(d,w,h).y-pt2cv(b,w,h).y)/6;
-            cx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,cc.x,cc.y);
+            const ac=pt2cv(a,w,h), bc=pt2cv(b,w,h), cc=pt2cv(c,w,h), dc=pt2cv(d,w,h);
+            cx.bezierCurveTo(bc.x+(cc.x-ac.x)/6, bc.y+(cc.y-ac.y)/6, cc.x-(dc.x-bc.x)/6, cc.y-(dc.y-bc.y)/6, cc.x, cc.y);
         }
-        const lc=pt2cv(pts[pts.length-1],w,h); cx.lineTo(lc.x,h); cx.closePath();
-        const g=cx.createLinearGradient(0,0,0,h);
-        g.addColorStop(0, 'rgba(31,157,87,0.3)');
-        g.addColorStop(1,'rgba(0,0,0,0)'); cx.fillStyle=g; cx.fill();
-
-        // ligne
-        cx.beginPath(); cx.moveTo(pt2cv(pts[0],w,h).x, pt2cv(pts[0],w,h).y);
-        for (let i = 0; i < pts.length-1; i++) {
-            const a=pts[Math.max(0,i-1)], b=pts[i], c=pts[i+1], d=pts[Math.min(pts.length-1,i+2)];
-            const bc=pt2cv(b,w,h), cc=pt2cv(c,w,h);
-            const cp1x=bc.x+(pt2cv(c,w,h).x-pt2cv(a,w,h).x)/6, cp1y=bc.y+(pt2cv(c,w,h).y-pt2cv(a,w,h).y)/6;
-            const cp2x=cc.x-(pt2cv(d,w,h).x-pt2cv(b,w,h).x)/6, cp2y=cc.y-(pt2cv(d,w,h).y-pt2cv(b,w,h).y)/6;
-            cx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,cc.x,cc.y);
+    };
+    ed.resize = () => {
+        const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+    };
+    ed.draw = () => {
+        const r = canvas.getBoundingClientRect();
+        if (r.width < 10) return;
+        const dpr = window.devicePixelRatio || 1, w = r.width, h = r.height, cx = ed.cx;
+        if (canvas.width !== Math.round(w * dpr)) ed.resize();
+        cx.save(); cx.scale(dpr, dpr); cx.clearRect(0, 0, w, h);
+        cx.strokeStyle = 'rgba(255,255,255,0.08)'; cx.lineWidth = 1;   // grille
+        for (let i = 1; i < 4; i++) {
+            cx.beginPath(); cx.moveTo(i/4*w, 0); cx.lineTo(i/4*w, h); cx.stroke();
+            cx.beginPath(); cx.moveTo(0, i/4*h); cx.lineTo(w, i/4*h); cx.stroke();
         }
-        cx.strokeStyle = '#1f9d57';
-        cx.lineWidth = 2.5; cx.stroke();
-    }
-
-    // courbe réellement jouée pendant la variation
-    if (liveCurve) {
-        cx.save();
-        cx.setLineDash([5, 4]); cx.strokeStyle = 'rgba(255,255,255,0.7)'; cx.lineWidth = 1.8;
-        cx.beginPath();
-        for (let i = 0; i <= 120; i++) {
-            const t = i / 120, y = catmullRomY(liveCurve, t);
-            i ? cx.lineTo(t * w, (1 - y) * h) : cx.moveTo(t * w, (1 - y) * h);
+        if (opts.underlay) opts.underlay(cx, w, h);
+        const pts = opts.getPts();
+        if (pts.length >= 2) {
+            const p0c = pt2cv(pts[0],w,h), lc = pt2cv(pts[pts.length-1],w,h);
+            const by = (1 - (opts.fillBase || 0)) * h;                                          // ligne du zéro
+            cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h);  // remplissage
+            cx.lineTo(lc.x, by); cx.closePath();
+            if (opts.fillBase) {   // au-dessus du zéro en vert, en dessous en orange
+                cx.save(); cx.beginPath(); cx.rect(0, 0, w, by); cx.clip();
+                cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
+                cx.fillStyle = 'rgba(31,157,87,0.32)'; cx.fill(); cx.restore();
+                cx.save(); cx.beginPath(); cx.rect(0, by, w, h - by); cx.clip();
+                cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
+                cx.fillStyle = opts.fillBelow || 'rgba(255,150,60,0.3)'; cx.fill(); cx.restore();
+            } else {
+                const g = cx.createLinearGradient(0,0,0,h);
+                g.addColorStop(0, 'rgba(31,157,87,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+                cx.fillStyle = g; cx.fill();
+            }
+            cx.beginPath(); cx.moveTo(p0c.x, p0c.y); bez(cx, pts, w, h);                         // ligne
+            cx.strokeStyle = '#1f9d57'; cx.lineWidth = 2.5; cx.stroke();
         }
-        cx.stroke(); cx.restore();
-    }
-
-    // points de contrôle
-    pts.forEach((pt, idx) => {
-        const {x:px,y:py} = pt2cv(pt,w,h);
-        cx.beginPath(); cx.arc(px,py,9,0,2*Math.PI);
-        cx.fillStyle = idx===curveDragIdx ? '#fff' : '#1f9d57';
-        cx.fill(); cx.strokeStyle='rgba(255,255,255,0.6)'; cx.lineWidth=1.5; cx.stroke();
-    });
-    cx.restore();
-}
-
-function bindCurveEditor() {
-    if (!curveCanvas) return;
-    const getP = e => { const r=curveCanvas.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}; };
-    const nearPt = (px,py,w,h) => {
-        let best=-1, bd=28*28;
-        state.customCurve.forEach((pt,i)=>{ const c=pt2cv(pt,w,h); const d=(c.x-px)**2+(c.y-py)**2; if(d<bd){bd=d;best=i;} });
+        if (opts.overlay) opts.overlay(cx, w, h);
+        pts.forEach((pt, idx) => {                                                             // points
+            const c = pt2cv(pt,w,h);
+            cx.beginPath(); cx.arc(c.x, c.y, 9, 0, 2*Math.PI);
+            cx.fillStyle = idx === ed.dragIdx ? '#fff' : '#1f9d57';
+            cx.fill(); cx.strokeStyle = 'rgba(255,255,255,0.6)'; cx.lineWidth = 1.5; cx.stroke();
+        });
+        cx.restore();
+    };
+    const getP = e => { const r = canvas.getBoundingClientRect(); return { x: e.clientX-r.left, y: e.clientY-r.top, w: r.width, h: r.height }; };
+    const nearPt = (px, py, w, h) => {
+        let best = -1, bd = 28*28;
+        opts.getPts().forEach((pt, i) => { const c = pt2cv(pt,w,h), d = (c.x-px)**2 + (c.y-py)**2; if (d < bd) { bd = d; best = i; } });
         return best;
     };
-    // Position du toucher initial, partagée avec pointermove (seuil anti-tremblement)
-    let downX = 0, downY = 0;
     // iOS : empêcher le geste natif (sélection / loupe / menu) pendant l'appui long
-    curveCanvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
-    curveCanvas.addEventListener('contextmenu', e => e.preventDefault());
-    curveCanvas.addEventListener('pointerdown', e => {
-        e.preventDefault(); curveCanvas.setPointerCapture(e.pointerId);
-        const {x,y,w,h}=getP(e); curveDragMoved=false;
-        downX=x; downY=y;
-        const idx=nearPt(x,y,w,h);
-        if (idx>=0) {
-            curveDragIdx=idx;
-            curveLongPressTimer=setTimeout(()=>{
-                if(!curveDragMoved && curveDragIdx>0 && curveDragIdx<state.customCurve.length-1){
-                    state.customCurve.splice(curveDragIdx,1); curveDragIdx=-1; onCurveChanged(); drawCurveEditor();
+    canvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    canvas.addEventListener('pointerdown', e => {
+        e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+        const { x, y, w, h } = getP(e), pts = opts.getPts();
+        moved = false; downX = x; downY = y;
+        const idx = nearPt(x, y, w, h);
+        if (idx >= 0) {
+            ed.dragIdx = idx;
+            longPress = setTimeout(() => {
+                const pts = opts.getPts();
+                if (!moved && ed.dragIdx > 0 && ed.dragIdx < pts.length-1) {
+                    pts.splice(ed.dragIdx, 1); ed.dragIdx = -1; opts.onChange(); ed.draw();
                 }
-            },500);
-        } else if (state.customCurve.length<8) {
-            const np=cv2pt(x,y,w,h);
-            if(np.x>0.03&&np.x<0.97){
-                let ins=state.customCurve.length;
-                for(let i=0;i<state.customCurve.length;i++){if(state.customCurve[i].x>np.x){ins=i;break;}}
-                state.customCurve.splice(ins,0,np); curveDragIdx=ins; onCurveChanged();
+            }, 500);
+        } else if (pts.length < 8) {
+            const np = cv2pt(x, y, w, h);
+            if (np.x > 0.03 && np.x < 0.97) {
+                let ins = pts.length;
+                for (let i = 0; i < pts.length; i++) { if (pts[i].x > np.x) { ins = i; break; } }
+                pts.splice(ins, 0, np); ed.dragIdx = ins; opts.onChange();
             }
         }
-        drawCurveEditor();
-    }, {passive:false});
-
-    curveCanvas.addEventListener('pointermove', e => {
-        if(curveDragIdx<0) return; e.preventDefault();
-        const {x:mx,y:my}=getP(e);
-        if(!curveDragMoved && (Math.abs(mx-downX)>6||Math.abs(my-downY)>6)){ curveDragMoved=true; clearTimeout(curveLongPressTimer); }
-        if(!curveDragMoved) return;
-        const {x,y,w,h}=getP(e); const pt=cv2pt(mx,my,w,h);
-        const isEnd=curveDragIdx===0||curveDragIdx===state.customCurve.length-1;
-        if(isEnd){ state.customCurve[0].y=pt.y; state.customCurve[state.customCurve.length-1].y=pt.y; }
+        ed.draw();
+    }, { passive: false });
+    canvas.addEventListener('pointermove', e => {
+        if (ed.dragIdx < 0) return; e.preventDefault();
+        const { x: mx, y: my, w, h } = getP(e), pts = opts.getPts();
+        if (!moved && (Math.abs(mx-downX) > 6 || Math.abs(my-downY) > 6)) { moved = true; clearTimeout(longPress); }
+        if (!moved) return;
+        const pt = cv2pt(mx, my, w, h);
+        if (ed.dragIdx === 0 || ed.dragIdx === pts.length-1) { pts[0].y = pt.y; pts[pts.length-1].y = pt.y; }
         else {
-            const px=state.customCurve[curveDragIdx-1].x+0.02;
-            const nx=state.customCurve[curveDragIdx+1].x-0.02;
-            state.customCurve[curveDragIdx].x=Math.max(px,Math.min(nx,pt.x));
-            state.customCurve[curveDragIdx].y=pt.y;
+            const lo = pts[ed.dragIdx-1].x + 0.02, hi = pts[ed.dragIdx+1].x - 0.02;
+            pts[ed.dragIdx].x = Math.max(lo, Math.min(hi, pt.x)); pts[ed.dragIdx].y = pt.y;
         }
-        onCurveChanged(); drawCurveEditor();
-    }, {passive:false});
-
-    const end=()=>{ clearTimeout(curveLongPressTimer); curveDragIdx=-1; drawCurveEditor(); };
-    curveCanvas.addEventListener('pointerup',end); curveCanvas.addEventListener('pointercancel',end);
+        opts.onChange(); ed.draw();
+    }, { passive: false });
+    const end = () => { clearTimeout(longPress); ed.dragIdx = -1; ed.draw(); };
+    canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+    window.addEventListener('resize', () => { ed.resize(); ed.draw(); });
+    ed.resize();
+    return ed;
 }
+
+// --- Éditeur de l'Enveloppe ---
+let curveCanvas = null, envEditor = null;
+function resizeCurveCanvas() { if (envEditor) envEditor.resize(); }
+function drawCurveEditor() { if (envEditor) envEditor.draw(); }
 
 function onCurveChanged() {
     saveState(); updateModBuffer();
@@ -2431,12 +2442,98 @@ function onCurveChanged() {
 }
 
 function initCurveEditor() {
-    curveCanvas=document.getElementById('curveCanvas');
-    if(!curveCanvas) return;
-    curveCx=curveCanvas.getContext('2d');
-    resizeCurveCanvas(); bindCurveEditor();
-    setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
-    window.addEventListener('resize',()=>{ resizeCurveCanvas(); drawCurveEditor(); });
+    curveCanvas = document.getElementById('curveCanvas');
+    if (!curveCanvas) return;
+    envEditor = makeCurveEditor(curveCanvas, {
+        getPts: () => state.customCurve,
+        onChange: onCurveChanged,
+        // courbe réellement jouée pendant la Variation › Courbe (pointillés)
+        overlay: (cx, w, h) => {
+            if (!liveCurve) return;
+            cx.save(); cx.setLineDash([5, 4]); cx.strokeStyle = 'rgba(255,255,255,0.7)'; cx.lineWidth = 1.8;
+            cx.beginPath();
+            for (let i = 0; i <= 120; i++) {
+                const t = i / 120, y = catmullRomY(liveCurve, t);
+                i ? cx.lineTo(t * w, (1 - y) * h) : cx.moveTo(t * w, (1 - y) * h);
+            }
+            cx.stroke(); cx.restore();
+        }
+    });
+    setTimeout(() => { resizeCurveCanvas(); drawCurveEditor(); }, 50);
+}
+
+// --- Variation › Vitesse variable ---
+// La ligne donne la vitesse de la variation au fil d'un cycle (x = position
+// dans le cycle) ; le zéro est au CENTRE (ligne jaune = vitesse normale, celle
+// de la Période) : au-dessus elle accélère (jusqu'à ×4, vert), en dessous elle
+// ralentit (jusqu'à ×¼, orange). Marche en Aléatoire et en Cyclique.
+const VAR_SPEED_PRESETS = {
+    constante: [{x:0,y:0.5},{x:1,y:0.5}],
+    accelere:  [{x:0,y:0.2},{x:0.85,y:0.85},{x:1,y:0.2}],
+    ralentit:  [{x:0,y:0.8},{x:0.85,y:0.2},{x:1,y:0.8}],
+    vague:     [{x:0,y:0.25},{x:0.5,y:0.85},{x:1,y:0.25}],
+    creux:     [{x:0,y:0.75},{x:0.5,y:0.15},{x:1,y:0.75}]
+};
+let varSpeedEditor = null;
+function varSpeedMult(phase) {   // multiplicateur de vitesse, ¼ à 4
+    if (!state.varSpeedCurveOn) return 1;
+    const p = ((phase % 1) + 1) % 1;
+    return Math.pow(4, 2 * catmullRomY(state.varSpeedCurve, p) - 1);
+}
+// Durée réelle d'un cycle (s) avec la vitesse variable
+function varCycleSeconds() {
+    if (!state.varSpeedCurveOn) return 1 / state.varSpeed;
+    let t = 0; const n = 200;
+    for (let i = 0; i < n; i++) t += 1 / varSpeedMult((i + 0.5) / n);
+    return t / n / state.varSpeed;
+}
+function fmtVarPeriod() {
+    const base = `${(1 / state.varSpeed).toFixed(0)} s`;
+    return state.varSpeedCurveOn ? `${base} · cycle réel ${varCycleSeconds().toFixed(0)} s` : base;
+}
+function updateVarPeriodLabel() { const el = document.getElementById('varSpeedVal'); if (el) el.textContent = fmtVarPeriod(); }
+function drawVarSpeed() { if (varSpeedEditor && state.varSpeedCurveOn) varSpeedEditor.draw(); }
+function initVarSpeedEditor() {
+    const cv = document.getElementById('varSpeedCanvas');
+    if (!cv) return;
+    varSpeedEditor = makeCurveEditor(cv, {
+        getPts: () => state.varSpeedCurve,
+        onChange: () => { saveState(); updateVarPeriodLabel(); },
+        fillBase: 0.5,            // le zéro (vitesse normale) est au centre
+        underlay: (cx, w, h) => {   // zéro au centre + repères
+            cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(255,210,74,0.7)'; cx.lineWidth = 1.2;
+            cx.beginPath(); cx.moveTo(0, h / 2); cx.lineTo(w, h / 2); cx.stroke(); cx.setLineDash([]);
+            cx.font = '10px ui-monospace, monospace';
+            cx.fillStyle = 'rgba(31,200,110,0.8)'; cx.fillText('accéléré ×4', 16, 12);
+            cx.fillStyle = 'rgba(255,210,74,0.85)'; cx.fillText('0', 16, h / 2 - 5);
+            cx.fillStyle = 'rgba(255,160,80,0.85)'; cx.fillText('ralenti ×¼', 16, h - 4);
+            cx.restore();
+        },
+        overlay: (cx, w, h) => {    // tête de lecture
+            if (!(state.varActive && state.playing)) return;
+            const x = varPhase * w, y = (1 - catmullRomY(state.varSpeedCurve, varPhase)) * h;
+            cx.save(); cx.strokeStyle = 'rgba(255,255,255,0.55)'; cx.lineWidth = 1.5;
+            cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke();
+            cx.beginPath(); cx.arc(x, y, 5, 0, 2 * Math.PI); cx.fillStyle = '#ffd24a'; cx.fill(); cx.restore();
+        }
+    });
+    document.querySelectorAll('#varSpeedPresets .curve-preset-btn').forEach(btn => btn.addEventListener('click', () => {
+        const k = btn.dataset.spreset;
+        if (VAR_SPEED_PRESETS[k]) {
+            state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(VAR_SPEED_PRESETS[k])));
+            saveState(); updateVarPeriodLabel(); drawVarSpeed();
+        }
+    }));
+    const tg = document.getElementById('varSpeedCurveOn');
+    tg.addEventListener('change', () => { state.varSpeedCurveOn = tg.checked; saveState(); syncVarSpeedBox(); });
+}
+function syncVarSpeedBox() {
+    const box = document.getElementById('varSpeedBox'), tg = document.getElementById('varSpeedCurveOn');
+    if (!box) return;
+    tg.checked = !!state.varSpeedCurveOn;
+    box.hidden = !state.varSpeedCurveOn;
+    updateVarPeriodLabel();
+    if (!box.hidden) setTimeout(() => { if (varSpeedEditor) { varSpeedEditor.resize(); varSpeedEditor.draw(); } }, 30);
 }
 
 function initCurvePresets() {
@@ -2686,7 +2783,8 @@ function tickVariation(ts) {
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
     varPrevTime = ts;
-    const dPhase = state.varSpeed * dt;
+    // Vitesse variable : la phase avance plus ou moins vite selon la ligne dessinée
+    const dPhase = state.varSpeed * dt * varSpeedMult(varPhase);
     varPhase = (varPhase + dPhase) % 1;
     const sinOsc = Math.sin(2 * Math.PI * varPhase);
     const random = state.varMode === 'random';
@@ -2783,12 +2881,11 @@ function initVariation() {
     const speedPlus  = document.getElementById('varSpeedPlus');
     const speedVal   = document.getElementById('varSpeedVal');
 
-    const fmtSpeed = v => `${(1/v).toFixed(0)} s`;
-    const setSpeed = v => {
+        const setSpeed = v => {
         v = Math.max(0.005, Math.min(0.2, Math.round(v / 0.005) * 0.005));
         state.varSpeed = v;
         speedRange.value = v;
-        speedVal.textContent = fmtSpeed(v);
+        speedVal.textContent = fmtVarPeriod();
         speedRange.style.setProperty('--hs-fill', ((v - 0.005) / (0.2 - 0.005) * 100) + '%');
         saveState();
     };
@@ -2803,6 +2900,8 @@ function initVariation() {
         state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); saveState();
     }));
     syncVarMode();
+    initVarSpeedEditor();
+    syncVarSpeedBox();
 
     toggle.checked = !!state.varActive;
     toggle.addEventListener('change', () => {
@@ -2865,9 +2964,10 @@ function syncAllUI() {
         vt.checked = !!state.varActive;
         document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
             b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
+        syncVarSpeedBox();
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
-        if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
+        if (sr && sv) { sr.value = state.varSpeed; sv.textContent = fmtVarPeriod(); }
         [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Shape', 100], ['Curve', 50]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
@@ -3252,6 +3352,7 @@ function animateFrame(skipDraw) {
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
+    if ((animFrame & 3) === 1 && state.varSpeedCurveOn && state.varActive && state.playing) drawVarSpeed();
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -3432,7 +3533,8 @@ function initAccordion() {
                 }
             }
             if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
-            if (!collapsed && id === 'carrier') setTimeout(updateSweepUI, 50);   // curseur double mesuré à 0 px si replié
+            if (!collapsed && id === 'carrier') setTimeout(updateSweepUI, 50);
+            if (!collapsed && id === 'var') syncVarSpeedBox();   // curseur double mesuré à 0 px si replié
         };
         head.addEventListener('click', e => { if (!fromControl(e.target)) toggle(); });
         head.addEventListener('keydown', e => {
@@ -3443,7 +3545,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.36';
+const APP_VERSION = '1.37';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
