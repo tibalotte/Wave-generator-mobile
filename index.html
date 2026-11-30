@@ -392,8 +392,9 @@
         .seg-btn:active { filter: brightness(0.95); }
         .seg-row-2 { grid-template-columns: repeat(2, 1fr); }
         .seg-row-3 { grid-template-columns: repeat(3, 1fr); }
-        #varCurveBox { margin: 4px 0 14px; }
-        #varCurveBox[hidden] { display: none; }
+        .var-speedvar { margin: 0 0 16px; }
+        #varSpeedBox { margin-top: 10px; }
+        #varSpeedBox[hidden] { display: none; }
         .var-curve-canvas { height: 120px; }
         .pan-link-label {
             display: flex;
@@ -807,20 +808,9 @@
                 <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
             </div>
             <div id="varBody" class="acc-body">
-                <div class="seg-row seg-row-3" id="varModeSeg" role="group" aria-label="Type de variation">
+                <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
                     <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
                     <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique sinusoïdale, tous paramètres synchronisés">Cyclique</button>
-                    <button type="button" class="seg-btn" data-mode="curve" aria-label="Variation selon une courbe dessinée, tous paramètres synchronisés">Dessinée</button>
-                </div>
-                <div id="varCurveBox" hidden>
-                    <div class="curve-presets" id="varCurvePresets">
-                        <button class="curve-preset-btn" data-vpreset="sinus">Sinus</button>
-                        <button class="curve-preset-btn" data-vpreset="plateaux">Plateaux</button>
-                        <button class="curve-preset-btn" data-vpreset="montee">Montée</button>
-                        <button class="curve-preset-btn" data-vpreset="double">Double</button>
-                    </div>
-                    <canvas id="varCurveCanvas" class="curve-canvas var-curve-canvas"></canvas>
-                    <div class="curve-hint">Forme de la variation sur une période · haut = +profondeur, ligne jaune = base, bas = −profondeur</div>
                 </div>
                 <div class="hs-row">
                     <div class="hs-label-row">
@@ -831,6 +821,23 @@
                         <button type="button" class="hs-btn" id="varSpeedMinus" aria-label="Période plus longue">−</button>
                         <input type="range" class="hs-range" id="varSpeedRange" min="0.005" max="0.2" step="0.005">
                         <button type="button" class="hs-btn" id="varSpeedPlus" aria-label="Période plus courte">+</button>
+                    </div>
+                </div>
+                <div class="var-speedvar">
+                    <label class="var-target-label">
+                        <input type="checkbox" class="toggle-ios" id="varSpeedCurveOn" aria-label="Vitesse variable">
+                        <span>Vitesse variable</span>
+                    </label>
+                    <div id="varSpeedBox" hidden>
+                        <div class="curve-presets" id="varSpeedPresets">
+                            <button class="curve-preset-btn" data-spreset="constante">Constante</button>
+                            <button class="curve-preset-btn" data-spreset="accelere">Accélère</button>
+                            <button class="curve-preset-btn" data-spreset="ralentit">Ralentit</button>
+                            <button class="curve-preset-btn" data-spreset="vague">Vague</button>
+                            <button class="curve-preset-btn" data-spreset="creux">Creux</button>
+                        </div>
+                        <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
+                        <div class="curve-hint">Vitesse de la variation au fil d'un cycle · haut = 4× plus vite, ligne jaune = normale, bas = 4× plus lent</div>
                     </div>
                 </div>
                 <div class="var-targets">
@@ -1156,7 +1163,7 @@ const ORGANIQUE = {
     sweepActive: false, invertSweep: false, doubleSweep: false,
     balance: 32, panActive: false, panRate: 0.3, panDepth: 5, panRatio: 71,
     panSync: 'x1', panPhase: 0, panLinkRatio: false,
-    varActive: true, varSpeed: 0.005, varMode: 'cyclic',
+    varActive: true, varSpeed: 0.005, varMode: 'cyclic', varSpeedCurveOn: false,
     varRythmOn: true,  varRythmDepth: 20,
     varDepthOn: false, varDepthDepth: 10,
     varFreqOn: true,   varFreqDepth: 10,
@@ -1170,7 +1177,7 @@ const BLOWSLOW = {
     waveform: 'sine', freq: 400, volume: 60, rythm: 0.6, depth: 5,
     customCurve: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}], curveEnabled: true,
     sweepActive: false, invertSweep: false, doubleSweep: false, balance: 0, panActive: false,
-    varActive: true, varSpeed: 0.025, varMode: 'cyclic',
+    varActive: true, varSpeed: 0.025, varMode: 'cyclic', varSpeedCurveOn: false,
     varRythmOn: true, varRythmDepth: 10,
     varDepthOn: true, varDepthDepth: 10,
     varFreqOn: true,  varFreqDepth: 10,
@@ -1190,7 +1197,7 @@ const defaultState = {
     varDepthOn: false, varDepthDepth: 40,
     varFreqOn: false,  varFreqDepth: 20,
     varCurveOn: false, varCurveDepth: 25,
-    varCurve: [{x:0,y:0.5},{x:0.25,y:1},{x:0.5,y:0.5},{x:0.75,y:0},{x:1,y:0.5}],
+    varSpeedCurveOn: false, varSpeedCurve: [{x:0,y:0.5},{x:1,y:0.5}],
     varShapeOn: false, varShapeDepth: 50,
     varRatioOn: false,  varRatioDepth: 30,
     varAttackOn: false, varAttackDepth: 30,
@@ -1223,8 +1230,10 @@ function loadState() {
     state.panPhase = Math.max(0, Math.min(360, state.panPhase || 0));
     state.panLinkRatio = !!state.panLinkRatio;
     state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
-    if (!['random','cyclic','curve'].includes(state.varMode)) state.varMode = 'random';
-    state.varCurve = normalizeCurve(Array.isArray(state.varCurve) ? state.varCurve : defaultState.varCurve);
+    if (!['random','cyclic'].includes(state.varMode)) state.varMode = 'random';
+    delete state.varCurve;
+    state.varSpeedCurveOn = !!state.varSpeedCurveOn;
+    state.varSpeedCurve = normalizeCurve(Array.isArray(state.varSpeedCurve) ? state.varSpeedCurve : defaultState.varSpeedCurve);
     state.varRythmDepth = Math.max(5, Math.min(80, state.varRythmDepth ?? 40));
     state.varDepthDepth = Math.max(5, Math.min(80, state.varDepthDepth ?? 40));
     state.varFreqDepth  = Math.max(5, Math.min(50, state.varFreqDepth  ?? 20));
@@ -2441,50 +2450,74 @@ function initCurveEditor() {
     setTimeout(() => { resizeCurveCanvas(); drawCurveEditor(); }, 50);
 }
 
-// --- Variation › Dessinée : forme de la variation sur une période ---
-// Haut = +profondeur, milieu = valeur de base, bas = −profondeur. Tous les
-// paramètres variés suivent cette même forme (comme en Cyclique, où c'est une
-// sinusoïde) ; la tête de lecture montre où en est la période.
-const VAR_CURVE_PRESETS = {
-    sinus:    [{x:0,y:0.5},{x:0.25,y:1},{x:0.5,y:0.5},{x:0.75,y:0},{x:1,y:0.5}],
-    plateaux: [{x:0,y:0.5},{x:0.12,y:1},{x:0.38,y:1},{x:0.62,y:0},{x:0.88,y:0},{x:1,y:0.5}],
-    montee:   [{x:0,y:0},{x:0.8,y:1},{x:1,y:0}],
-    double:   [{x:0,y:0.5},{x:0.125,y:1},{x:0.375,y:0},{x:0.625,y:1},{x:0.875,y:0},{x:1,y:0.5}]
+// --- Variation › Vitesse variable ---
+// La ligne donne la vitesse de la variation au fil d'un cycle (x = position
+// dans le cycle) : haut = 4× plus vite, ligne jaune = vitesse normale (celle
+// de la Période), bas = 4× plus lent. Marche en Aléatoire et en Cyclique.
+const VAR_SPEED_PRESETS = {
+    constante: [{x:0,y:0.5},{x:1,y:0.5}],
+    accelere:  [{x:0,y:0.2},{x:0.85,y:0.85},{x:1,y:0.2}],
+    ralentit:  [{x:0,y:0.8},{x:0.85,y:0.2},{x:1,y:0.8}],
+    vague:     [{x:0,y:0.25},{x:0.5,y:0.85},{x:1,y:0.25}],
+    creux:     [{x:0,y:0.75},{x:0.5,y:0.15},{x:1,y:0.75}]
 };
-let varCurveEditor = null;
-function varCurveOsc(phase) {   // ∈ [-1, 1]
+let varSpeedEditor = null;
+function varSpeedMult(phase) {   // multiplicateur de vitesse, ¼ à 4
+    if (!state.varSpeedCurveOn) return 1;
     const p = ((phase % 1) + 1) % 1;
-    return catmullRomY(state.varCurve, p) * 2 - 1;
+    return Math.pow(4, 2 * catmullRomY(state.varSpeedCurve, p) - 1);
 }
-function drawVarCurve() { if (varCurveEditor && state.varMode === 'curve') varCurveEditor.draw(); }
-function initVarCurveEditor() {
-    const cv = document.getElementById('varCurveCanvas');
+// Durée réelle d'un cycle (s) avec la vitesse variable
+function varCycleSeconds() {
+    if (!state.varSpeedCurveOn) return 1 / state.varSpeed;
+    let t = 0; const n = 200;
+    for (let i = 0; i < n; i++) t += 1 / varSpeedMult((i + 0.5) / n);
+    return t / n / state.varSpeed;
+}
+function fmtVarPeriod() {
+    const base = `${(1 / state.varSpeed).toFixed(0)} s`;
+    return state.varSpeedCurveOn ? `${base} · cycle réel ${varCycleSeconds().toFixed(0)} s` : base;
+}
+function updateVarPeriodLabel() { const el = document.getElementById('varSpeedVal'); if (el) el.textContent = fmtVarPeriod(); }
+function drawVarSpeed() { if (varSpeedEditor && state.varSpeedCurveOn) varSpeedEditor.draw(); }
+function initVarSpeedEditor() {
+    const cv = document.getElementById('varSpeedCanvas');
     if (!cv) return;
-    varCurveEditor = makeCurveEditor(cv, {
-        getPts: () => state.varCurve,
-        onChange: () => saveState(),
-        underlay: (cx, w, h) => {   // ligne de base (milieu)
+    varSpeedEditor = makeCurveEditor(cv, {
+        getPts: () => state.varSpeedCurve,
+        onChange: () => { saveState(); updateVarPeriodLabel(); },
+        underlay: (cx, w, h) => {   // vitesse normale (milieu) + repères
             cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(255,210,74,0.45)'; cx.lineWidth = 1;
-            cx.beginPath(); cx.moveTo(0, h / 2); cx.lineTo(w, h / 2); cx.stroke(); cx.restore();
+            cx.beginPath(); cx.moveTo(0, h / 2); cx.lineTo(w, h / 2); cx.stroke(); cx.setLineDash([]);
+            cx.fillStyle = 'rgba(255,255,255,0.35)'; cx.font = '10px ui-monospace, monospace';
+            cx.fillText('×4', 4, 12); cx.fillText('×1', 4, h / 2 - 4); cx.fillText('×¼', 4, h - 4);
+            cx.restore();
         },
         overlay: (cx, w, h) => {    // tête de lecture
             if (!(state.varActive && state.playing)) return;
-            const x = varPhase * w, y = (1 - catmullRomY(state.varCurve, varPhase)) * h;
+            const x = varPhase * w, y = (1 - catmullRomY(state.varSpeedCurve, varPhase)) * h;
             cx.save(); cx.strokeStyle = 'rgba(255,255,255,0.55)'; cx.lineWidth = 1.5;
             cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke();
             cx.beginPath(); cx.arc(x, y, 5, 0, 2 * Math.PI); cx.fillStyle = '#ffd24a'; cx.fill(); cx.restore();
         }
     });
-    document.querySelectorAll('#varCurvePresets .curve-preset-btn').forEach(btn => btn.addEventListener('click', () => {
-        const k = btn.dataset.vpreset;
-        if (VAR_CURVE_PRESETS[k]) { state.varCurve = normalizeCurve(JSON.parse(JSON.stringify(VAR_CURVE_PRESETS[k]))); saveState(); drawVarCurve(); }
+    document.querySelectorAll('#varSpeedPresets .curve-preset-btn').forEach(btn => btn.addEventListener('click', () => {
+        const k = btn.dataset.spreset;
+        if (VAR_SPEED_PRESETS[k]) {
+            state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(VAR_SPEED_PRESETS[k])));
+            saveState(); updateVarPeriodLabel(); drawVarSpeed();
+        }
     }));
+    const tg = document.getElementById('varSpeedCurveOn');
+    tg.addEventListener('change', () => { state.varSpeedCurveOn = tg.checked; saveState(); syncVarSpeedBox(); });
 }
-function syncVarCurveBox() {
-    const box = document.getElementById('varCurveBox');
+function syncVarSpeedBox() {
+    const box = document.getElementById('varSpeedBox'), tg = document.getElementById('varSpeedCurveOn');
     if (!box) return;
-    box.hidden = state.varMode !== 'curve';
-    if (!box.hidden) setTimeout(() => { if (varCurveEditor) { varCurveEditor.resize(); varCurveEditor.draw(); } }, 30);
+    tg.checked = !!state.varSpeedCurveOn;
+    box.hidden = !state.varSpeedCurveOn;
+    updateVarPeriodLabel();
+    if (!box.hidden) setTimeout(() => { if (varSpeedEditor) { varSpeedEditor.resize(); varSpeedEditor.draw(); } }, 30);
 }
 
 function initCurvePresets() {
@@ -2734,13 +2767,12 @@ function tickVariation(ts) {
     if (varPrevTime === null) { varPrevTime = ts; return; }
     const dt = Math.min((ts - varPrevTime) / 1000, 0.1);
     varPrevTime = ts;
-    const dPhase = state.varSpeed * dt;
+    // Vitesse variable : la phase avance plus ou moins vite selon la ligne dessinée
+    const dPhase = state.varSpeed * dt * varSpeedMult(varPhase);
     varPhase = (varPhase + dPhase) % 1;
     const sinOsc = Math.sin(2 * Math.PI * varPhase);
     const random = state.varMode === 'random';
-    const drawn = state.varMode === 'curve';
-    const curveOsc = drawn ? varCurveOsc(varPhase) : 0;
-    const oscOf = k => random ? noiseOsc(k, dPhase) : drawn ? curveOsc : sinOsc;
+    const oscOf = k => random ? noiseOsc(k, dPhase) : sinOsc;
     let changed = false;
     // Seuils fins (v1.36) : évolution continue, sans paliers. Avant, le rythme
     // avançait par sauts de 0,005 Hz (non lissés) et n'atteignait pas ses
@@ -2777,9 +2809,7 @@ function tickVariation(ts) {
 // décalée d'un point à l'autre (la forme ondule).
 function tickCurveVariation(ts, dPhase, random) {
     const base = state.customCurve, n = base.length, amp = state.varCurveDepth / 100;
-    const shift = (key, i) => varPhase + i * 0.37 + (key === 'cx' ? 0.25 : 0);
-    const osc = (key, i) => random ? noiseOsc(key + i, dPhase)
-        : state.varMode === 'curve' ? varCurveOsc(shift(key, i)) : Math.sin(2 * Math.PI * shift(key, i));
+    const osc = (key, i) => random ? noiseOsc(key + i, dPhase) : Math.sin(2 * Math.PI * (varPhase + i * 0.37 + (key === 'cx' ? 0.25 : 0)));
     // une seule lecture par point et par image (le bruit avance à chaque lecture)
     const oy = base.map((q, i) => i === n - 1 ? null : osc('cy', i));
     oy[n - 1] = oy[0];                              // dernière extrémité = première
@@ -2835,12 +2865,11 @@ function initVariation() {
     const speedPlus  = document.getElementById('varSpeedPlus');
     const speedVal   = document.getElementById('varSpeedVal');
 
-    const fmtSpeed = v => `${(1/v).toFixed(0)} s`;
-    const setSpeed = v => {
+        const setSpeed = v => {
         v = Math.max(0.005, Math.min(0.2, Math.round(v / 0.005) * 0.005));
         state.varSpeed = v;
         speedRange.value = v;
-        speedVal.textContent = fmtSpeed(v);
+        speedVal.textContent = fmtVarPeriod();
         speedRange.style.setProperty('--hs-fill', ((v - 0.005) / (0.2 - 0.005) * 100) + '%');
         saveState();
     };
@@ -2852,11 +2881,11 @@ function initVariation() {
     const syncVarMode = () => document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
         b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
     document.querySelectorAll('#varModeSeg .seg-btn').forEach(b => b.addEventListener('click', () => {
-        state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); syncVarCurveBox(); saveState();
+        state.varMode = b.dataset.mode; resetVarNoise(); syncVarMode(); saveState();
     }));
     syncVarMode();
-    initVarCurveEditor();
-    syncVarCurveBox();
+    initVarSpeedEditor();
+    syncVarSpeedBox();
 
     toggle.checked = !!state.varActive;
     toggle.addEventListener('change', () => {
@@ -2919,10 +2948,10 @@ function syncAllUI() {
         vt.checked = !!state.varActive;
         document.querySelectorAll('#varModeSeg .seg-btn').forEach(b =>
             b.setAttribute('aria-pressed', b.dataset.mode === state.varMode ? 'true' : 'false'));
-        syncVarCurveBox();
+        syncVarSpeedBox();
         const sr = document.getElementById('varSpeedRange');
         const sv = document.getElementById('varSpeedVal');
-        if (sr && sv) { sr.value = state.varSpeed; sv.textContent = `${(1/state.varSpeed).toFixed(0)} s`; }
+        if (sr && sv) { sr.value = state.varSpeed; sv.textContent = fmtVarPeriod(); }
         [['Rythm', 80], ['Depth', 80], ['Freq', 50], ['Shape', 100], ['Curve', 50]].forEach(([p, mx]) => {
             const cb = document.getElementById('var'+p+'On');
             const dr = document.getElementById('var'+p+'Depth');
@@ -3307,7 +3336,7 @@ function animateFrame(skipDraw) {
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
-    if ((animFrame & 3) === 1 && state.varMode === 'curve' && state.varActive && state.playing) drawVarCurve();
+    if ((animFrame & 3) === 1 && state.varSpeedCurveOn && state.varActive && state.playing) drawVarSpeed();
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -3489,7 +3518,7 @@ function initAccordion() {
             }
             if (!collapsed && (id === 'curve' || id === 'env')) setTimeout(()=>{ resizeCurveCanvas(); drawCurveEditor(); }, 50);
             if (!collapsed && id === 'carrier') setTimeout(updateSweepUI, 50);
-            if (!collapsed && id === 'var') syncVarCurveBox();   // curseur double mesuré à 0 px si replié
+            if (!collapsed && id === 'var') syncVarSpeedBox();   // curseur double mesuré à 0 px si replié
         };
         head.addEventListener('click', e => { if (!fromControl(e.target)) toggle(); });
         head.addEventListener('keydown', e => {
