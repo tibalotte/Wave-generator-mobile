@@ -1278,6 +1278,11 @@ const fromBlowSlow = o => Object.assign(JSON.parse(JSON.stringify(BLOWSLOW)), o)
 const CURVE_DOUCE = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
 const BUILTIN_PRESETS = [
     { name: 'Organique', state: ORGANIQUE },
+    // Organique+ : Organique, mais le temps du cycle est déformé par la Vitesse
+    // variable : la ligne monte doucement (le cycle accélère peu à peu) puis
+    // redescend vite (retour rapide au ralenti). Mêmes amplitudes.
+    { name: 'Organique+', state: Object.assign(JSON.parse(JSON.stringify(ORGANIQUE)), {
+        varSpeedCurveOn: true, varSpeedCurve: [{x:0,y:0.25},{x:0.75,y:0.8},{x:1,y:0.25}] }) },
     { name: 'BlowSlow',  state: BLOWSLOW },
     // Plus discret : profondeur 3 %, plus lent, variations au minimum
     { name: 'Murmure',   state: fromBlowSlow({ freq: 420, rythm: 0.45, depth: 3,
@@ -1320,6 +1325,8 @@ function applyPreset(ps, name) {
     state.customCurve = normalizeCurve((ps.curveEnabled && Array.isArray(ps.customCurve))
         ? JSON.parse(JSON.stringify(ps.customCurve)) : paramsToCurve(ps));
     state.curveEnabled = true;
+    // copie (sinon modifier la ligne de vitesse modifierait le preset lui-même)
+    state.varSpeedCurve = normalizeCurve(JSON.parse(JSON.stringify(Array.isArray(ps.varSpeedCurve) ? ps.varSpeedCurve : state.varSpeedCurve)));
     state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -3545,7 +3552,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.37';
+const APP_VERSION = '1.38';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
