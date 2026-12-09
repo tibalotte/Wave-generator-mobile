@@ -1899,6 +1899,7 @@ function initAudio() {
     const rate = parseInt(ratePref(), 10);
     if (rate) opts.sampleRate = rate;
     try { ctx = new AC(opts); } catch (e) { ctx = new AC(); }
+    applySelectedSink();   // sortie choisie avant le premier Play
     // le système a interrompu le son (appel, Siri, autre app…) : Stop
     ctx.addEventListener('statechange', () => {
         if (state.playing && ctx.state !== 'running' && ctx.state !== 'closed') stopForInterruption('le système a interrompu le son');
@@ -3454,12 +3455,16 @@ function setupDevices() {
         // liste, et on le relâche aussitôt.
         const md = navigator.mediaDevices;
         const fill = () => md.enumerateDevices().then(devices => {
+            const prev = sel.value;
             while (sel.options.length > 1) sel.remove(1);
             devices.filter(d => d.kind === 'audiooutput').forEach((d, i) => {
                 const o = document.createElement('option');
                 o.value = d.deviceId; o.text = d.label || `Sortie ${i+1}`;
                 sel.appendChild(o);
             });
+            // garde le choix s'il existe encore, sinon revient au défaut
+            sel.value = [...sel.options].some(o => o.value === prev) ? prev : '';
+            applySelectedSink();
             return devices.some(d => d.kind === 'audiooutput' && d.label);
         });
         let asked = false;
@@ -3478,10 +3483,22 @@ function setupDevices() {
         };
         sel.addEventListener('pointerdown', askLabels);
         sel.addEventListener('focus', askLabels);
-        sel.addEventListener('change', e => {
-            if (ctx && typeof ctx.setSinkId === 'function') ctx.setSinkId(e.target.value).catch(console.error);
-        });
+        sel.addEventListener('change', applySelectedSink);
+        // sortie branchée / débranchée : liste à jour, choix conservé
+        if (md && md.addEventListener) md.addEventListener('devicechange', () => fill().catch(() => {}));
     }
+}
+
+// Envoie le son vers la sortie choisie dans la liste. Appelé au changement
+// de la liste ET à la création du contexte audio : avant, un choix fait
+// avant le premier Play était ignoré et le son partait sur la sortie par
+// défaut (souvent les écouteurs).
+function applySelectedSink() {
+    const sel = document.getElementById('deviceSelect');
+    if (!ctx || !sel || typeof ctx.setSinkId !== 'function') return;
+    const id = sel.value || '';
+    if ((ctx.sinkId || '') === id) return;
+    ctx.setSinkId(id).catch(err => console.error('setSinkId', err));
 }
 
 // --- ACCORDÉON ---
@@ -3552,7 +3569,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.39';
+const APP_VERSION = '1.40';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
