@@ -798,6 +798,10 @@
                     <button class="curve-preset-btn" data-preset="succion" title="Aspirer, retenir, relâcher d'un coup">Succion</button>
                     <button class="curve-preset-btn" data-preset="mixte" title="Une moitié du cycle pieuvre, l'autre moitié succion">Mixte</button>
                 </div>
+                <div class="curve-presets" id="curveFlips">
+                    <button class="curve-preset-btn" data-flip="v" title="Retourner la courbe haut/bas : les montées deviennent des descentes">↕ Inverser haut/bas</button>
+                    <button class="curve-preset-btn" data-flip="h" title="Retourner la courbe dans le temps : la fin devient le début">↔ Miroir gauche/droite</button>
+                </div>
                 <canvas id="curveCanvas" class="curve-canvas"></canvas>
                 <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
                 <label class="curve-enable-row" for="envAltToggle">
@@ -2583,7 +2587,17 @@ function syncVarSpeedBox() {
     if (!box.hidden) setTimeout(() => { if (varSpeedEditor) { varSpeedEditor.resize(); varSpeedEditor.draw(); } }, 30);
 }
 
+// Retournements de la courbe en cours (n'importe laquelle, dessinée comprise) :
+// v = haut/bas (y → 1 − y : la pulsation devient un creux, le signal part du
+// haut et descend), h = gauche/droite (x → 1 − x : la courbe jouée à rebours).
+function flipCurve(dir) {
+    const c = state.customCurve.map(q => dir === 'v' ? { x: q.x, y: +(1 - q.y).toFixed(4) } : { x: +(1 - q.x).toFixed(4), y: q.y });
+    state.customCurve = normalizeCurve(c);
+}
 function initCurvePresets() {
+    document.querySelectorAll('#curveFlips .curve-preset-btn').forEach(btn => btn.addEventListener('click', () => {
+        flipCurve(btn.dataset.flip); onCurveChanged(); drawCurveEditor();
+    }));
     const alt = document.getElementById('envAltToggle');
     if (alt) {
         alt.checked = !!state.envAlt;
@@ -3619,7 +3633,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.41';
+const APP_VERSION = '1.42';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.

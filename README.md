@@ -26,6 +26,7 @@ It is a **single, self‑contained, 100 % client‑side HTML file**: no dependen
 - **Ratio** — envelope asymmetry (attack/decay via phase warping)
 - **Envelope curves** — Soft, Pulsed, Wave, Linear, plus **Octopus** (slow fill, sharp squeeze, long glide), **Suction** (draw in, hold, sudden release) and **Mixed** (half octopus, half suction in one cycle)
 - **Mirror alternation** — one cycle with the curve, the next with the same curve reversed in time (Octopus ⇄ Suction); each pulse keeps the Rhythm's duration and the synced auto-pan stays locked to the pulses
+- **Flip** the current curve — **↕ upside down** (rises become dips: the signal starts high and drops) or **↔ left/right** (played backwards)
 
 ### Frequency sweep
 - Low/high range set with a dual slider
