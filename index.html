@@ -929,6 +929,16 @@
                             <span class="hs-val" id="varHesDepthVal">≤50%</span>
                         </div>
                     </div>
+                    <div class="var-target-row">
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="varSwapOn" aria-label="Faire basculer peu à peu la courbe vers son miroir, de Pieuvre vers Succion">
+                            <span>Bascule ⇄</span>
+                        </label>
+                        <div class="var-depth-wrap">
+                            <input type="range" class="hs-range" id="varSwapDepth" min="5" max="100" step="5">
+                            <span class="hs-val" id="varSwapDepthVal">≤100%</span>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1246,7 +1256,8 @@ const defaultState = {
     // Variations du geste de la courbe (v1.43)
     varAmpOn: false,  varAmpDepth: 30,
     varTimeOn: false, varTimeDepth: 30,
-    varHesOn: false,  varHesDepth: 50
+    varHesOn: false,  varHesDepth: 50,
+    varSwapOn: false, varSwapDepth: 100
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1288,6 +1299,7 @@ function loadState() {
     state.varAmpDepth  = Math.max(5, Math.min(80, state.varAmpDepth  ?? 30));
     state.varTimeDepth = Math.max(5, Math.min(80, state.varTimeDepth ?? 30));
     state.varHesDepth  = Math.max(5, Math.min(95, state.varHesDepth  ?? 50));
+    state.varSwapDepth = Math.max(5, Math.min(100, state.varSwapDepth ?? 100));
     state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
     state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
@@ -1367,7 +1379,7 @@ const BUILTIN_PRESETS = [
         customCurve: [{x:0,y:1},{x:0.14,y:0.9},{x:0.32,y:0.6},{x:0.5,y:0.08},{x:0.58,y:0},{x:0.7,y:0.9},{x:1,y:1}],
         envAlt: true, varMode: 'cyclic', varSpeed: 0.005,
         varRythmDepth: 10, varDepthDepth: 10, varFreqDepth: 20, varShapeDepth: 10, varCurveOn: false,
-        varAmpOn: true, varAmpDepth: 30, varTimeOn: true, varTimeDepth: 35, varHesOn: true, varHesDepth: 60,
+        varAmpOn: true, varAmpDepth: 30, varTimeOn: true, varTimeDepth: 35, varHesOn: true, varHesDepth: 60, varSwapOn: true, varSwapDepth: 100,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
 ];
@@ -1556,7 +1568,7 @@ function noiseOsc(k, dPhase) {
     return Math.max(-1, Math.min(1, v));
 }
 function resetVarNoise() { Object.keys(varNoise).forEach(k => delete varNoise[k]); }
-const fmtVarDepth = (key, v) => key === 'varHesDepth' ? `≤${v}%` : VAR_POINT_KEYS.includes(key) ? `±${v} pts` : `±${v}%`;
+const fmtVarDepth = (key, v) => (key === 'varHesDepth' || key === 'varSwapDepth') ? `≤${v}%` : VAR_POINT_KEYS.includes(key) ? `±${v} pts` : `±${v}%`;
 // Valeur de base (réglée par l'utilisateur) autour de laquelle chaque paramètre varie.
 // Stockée dans state pour survivre au rechargement : sinon on repartirait de la
 // valeur déjà modulée et la base dériverait.
@@ -2408,13 +2420,50 @@ let liveCurve = null, liveCurveLastBuild = 0, liveCurveBuilt = null;
 //      temps : u = t + d·sin(πt)/π, toujours croissant pour |d| < 1.
 //  h : hésitation, la course ralentit presque jusqu'à l'arrêt trois fois par
 //      cycle puis repart : u −= h·sin(6πu)/(6π), toujours croissant pour h ≤ 1.
-const gesture = { g: 1, d: 0, h: 0 };
-const gestureNeutral = () => gesture.g === 1 && gesture.d === 0 && gesture.h === 0;
+//  s : bascule 0 → 1, la courbe se transforme peu à peu en son miroir
+//      (Pieuvre → Succion) : l'attaque prend la forme du relâchement et
+//      inversement. Déformation du temps W qui fait parcourir à la courbe
+//      les mêmes hauteurs que son miroir (même niveau sur la montée et sur la
+//      descente), mélangée au temps normal : u = (1 − s)·t + s·W(t).
+const gesture = { g: 1, d: 0, h: 0, s: 0 };
+const gestureNeutral = () => gesture.g === 1 && gesture.d === 0 && gesture.h === 0 && gesture.s === 0;
+// Table de W pour une courbe (recalculée seulement quand la courbe change).
+// e = écart au repos ; rEnv = son maximum courant sur l'aller (jusqu'au moment
+// fort xp), fEnv = son maximum vers la fin sur le retour : deux profils
+// monotones, que l'on inverse pour trouver, à chaque instant du miroir, le
+// moment de la courbe qui a le même écart.
+const SWAP_N = 512;
+let _swapCache = { c: null, W: null };
+function swapWarp(c) {
+    if (_swapCache.c === c) return _swapCache.W;
+    const N = SWAP_N, y0 = c[0].y, e = new Float32Array(N + 1);
+    let xp = 0, best = -1;
+    for (let i = 0; i <= N; i++) { e[i] = Math.abs(catmullRomY(c, i / N) - y0); if (e[i] > best) { best = e[i]; xp = i; } }
+    const env = new Float32Array(N + 1);
+    for (let i = 0, m = 0; i <= xp; i++) { m = Math.max(m, e[i]); env[i] = m; }
+    for (let i = N, m = 0; i >= xp; i--) { m = Math.max(m, e[i]); env[i] = m; }
+    const W = new Float32Array(N + 1), mp = N - xp;   // moment fort du miroir
+    for (let j = 0; j <= N; j++) {
+        const v = env[N - j];                          // écart du miroir à l'instant j
+        let u;
+        if (j <= mp) { u = 0; while (u < xp && env[u] < v) u++; }   // sur l'aller
+        else { u = xp; while (u < N && env[u] > v) u++; }           // sur le retour
+        W[j] = u / N;
+    }
+    for (let j = 1; j <= N; j++) if (W[j] < W[j - 1]) W[j] = W[j - 1];   // toujours croissant
+    W[0] = 0; W[N] = 1;
+    _swapCache = { c, W };
+    return W;
+}
 function sampleCustomCurve(t) {
     const c = liveCurve || state.customCurve;
     if (gestureNeutral()) return catmullRomY(c, t);
     let u = t + gesture.d * Math.sin(Math.PI * t) / Math.PI;
     if (gesture.h) u -= gesture.h * Math.sin(6 * Math.PI * u) / (6 * Math.PI);
+    if (gesture.s) {
+        const W = swapWarp(c), x = Math.max(0, Math.min(1, u)) * SWAP_N, i = Math.min(SWAP_N - 1, x | 0);
+        u = (1 - gesture.s) * u + gesture.s * (W[i] + (W[i + 1] - W[i]) * (x - i));
+    }
     const y0 = c[0].y, y = y0 + (catmullRomY(c, Math.max(0, Math.min(1, u))) - y0) * gesture.g;
     return Math.max(0, Math.min(1, y));
 }
@@ -2997,17 +3046,20 @@ function tickGesture(ts, dPhase, random) {
     const g = state.varAmpOn  ? 1 + osc('gAmp', 1, 0.1) * state.varAmpDepth / 100 : 1;
     const d = state.varTimeOn ? osc('gTime', 2, 0.35) * state.varTimeDepth / 100 * 0.9 : 0;
     const h = state.varHesOn  ? Math.max(0, osc('gHes', 3, 0.6)) * state.varHesDepth / 100 : 0;
-    const moved = Math.abs(g - gesture.g) > 0.004 || Math.abs(d - gesture.d) > 0.003 || Math.abs(h - gesture.h) > 0.004
-        || (g === 1 && gesture.g !== 1) || (d === 0 && gesture.d !== 0) || (h === 0 && gesture.h !== 0);
+    // Bascule : un aller-retour complet par Période en Personnalisé (départ
+    // sur la courbe dessinée, miroir à mi-période) ; dérive libre en Aléatoire.
+    const s = state.varSwapOn ? (random ? (noiseOsc('gSwap', dPhase) + 1) / 2 : 0.5 - 0.5 * Math.cos(2 * Math.PI * varPhase)) * state.varSwapDepth / 100 : 0;
+    const moved = Math.abs(g - gesture.g) > 0.004 || Math.abs(d - gesture.d) > 0.003 || Math.abs(h - gesture.h) > 0.004 || Math.abs(s - gesture.s) > 0.004
+        || (g === 1 && gesture.g !== 1) || (d === 0 && gesture.d !== 0) || (h === 0 && gesture.h !== 0) || (s === 0 && gesture.s !== 0);
     if (!moved || ts - liveCurveLastBuild <= 100) return;   // même cadence que Variation › Courbe
-    gesture.g = g; gesture.d = d; gesture.h = h;
+    gesture.g = g; gesture.d = d; gesture.h = h; gesture.s = s;
     liveCurveLastBuild = ts;
     if (audioInit) updateModBuffer();
     if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
 }
 function stopGesture() {
     if (gestureNeutral()) return;
-    gesture.g = 1; gesture.d = 0; gesture.h = 0;
+    gesture.g = 1; gesture.d = 0; gesture.h = 0; gesture.s = 0;
     if (audioInit) updateModBuffer();
     drawCurveEditor();
 }
@@ -3087,6 +3139,7 @@ function initVariation() {
         { onId:'varAmpOn',      depthId:'varAmpDepth',      depthValId:'varAmpDepthVal',      onKey:'varAmpOn',      depthKey:'varAmpDepth',      max:80 },
         { onId:'varTimeOn',     depthId:'varTimeDepth',     depthValId:'varTimeDepthVal',     onKey:'varTimeOn',     depthKey:'varTimeDepth',     max:80 },
         { onId:'varHesOn',      depthId:'varHesDepth',      depthValId:'varHesDepthVal',      onKey:'varHesOn',      depthKey:'varHesDepth',      max:95 },
+        { onId:'varSwapOn',     depthId:'varSwapDepth',     depthValId:'varSwapDepthVal',     onKey:'varSwapOn',     depthKey:'varSwapDepth',     max:100 },
     ];
     TARGETS.forEach(t => {
         const cb = document.getElementById(t.onId);
