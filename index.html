@@ -794,9 +794,17 @@
                     <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
                     <button class="curve-preset-btn" data-preset="vague">Vague</button>
                     <button class="curve-preset-btn" data-preset="lineaire">Linéaire</button>
+                    <button class="curve-preset-btn" data-preset="pieuvre" title="Remplir lentement, serrer d'un coup, glisser">Pieuvre</button>
+                    <button class="curve-preset-btn" data-preset="succion" title="Aspirer, retenir, relâcher d'un coup">Succion</button>
+                    <button class="curve-preset-btn" data-preset="mixte" title="Une moitié du cycle pieuvre, l'autre moitié succion">Mixte</button>
                 </div>
                 <canvas id="curveCanvas" class="curve-canvas"></canvas>
                 <div class="curve-hint">Glisser pour déplacer · Appui long pour supprimer · Toucher pour ajouter · les deux extrémités restent à la même hauteur</div>
+                <label class="curve-enable-row" for="envAltToggle">
+                    <input type="checkbox" class="toggle-ios" id="envAltToggle" aria-label="Alterner la courbe et son miroir, un cycle sur deux">
+                    <span>⇄ Alternance miroir</span>
+                </label>
+                <div class="curve-hint">Un cycle avec la courbe, le suivant avec la courbe retournée dans le temps (Pieuvre ⇄ Succion). Chaque pulsation garde la durée du Rythme.</div>
             </div>
         </section>
 
@@ -1199,7 +1207,8 @@ const defaultState = {
     varAttackOn: false, varAttackDepth: 30,
     varDetenteOn: false, varDetenteDepth: 30,
     panActive: false, panRate: 0.3, panDepth: 70, panRatio: 50,
-    panSync: 'free', panPhase: 0, panLinkRatio: false
+    panSync: 'free', panPhase: 0, panLinkRatio: false,
+    envAlt: false
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1225,6 +1234,7 @@ function loadState() {
     if (!['free','half','x1','x2'].includes(state.panSync)) state.panSync = 'free';
     state.panPhase = Math.max(0, Math.min(360, state.panPhase || 0));
     state.panLinkRatio = !!state.panLinkRatio;
+    state.envAlt = !!state.envAlt;
     state.varSpeed = Math.max(0.005, Math.min(0.2, state.varSpeed || 0.025));
     if (!['random','cyclic'].includes(state.varMode)) state.varMode = 'random';
     delete state.varCurve;
@@ -1275,6 +1285,7 @@ function saveState() {
 // seul aspect pour explorer autour d'un réglage qui plaît.
 const fromBlowSlow = o => Object.assign(JSON.parse(JSON.stringify(BLOWSLOW)), o);
 const CURVE_DOUCE = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
+const CURVE_PIEUVRE = [{x:0,y:0},{x:0.3,y:0.1},{x:0.42,y:1},{x:0.5,y:0.92},{x:0.68,y:0.4},{x:0.86,y:0.1},{x:1,y:0}];
 const BUILTIN_PRESETS = [
     { name: 'Organique', state: ORGANIQUE },
     // Organique+ : Organique, mais le temps du cycle est déformé par la Vitesse
@@ -1300,6 +1311,14 @@ const BUILTIN_PRESETS = [
     // Le son se promène lentement entre gauche et droite (Auto-pan ÷2)
     { name: 'Balade',    state: fromBlowSlow({ panActive: true, panRate: 0.3, panDepth: 50, panRatio: 50,
         panSync: 'half', panPhase: 0, panLinkRatio: false }) },
+    // Pieuvre ⇄ Succion : 550 Hz, rythme 0,6 Hz, profondeur 16 %, variation
+    // Personnalisée sur 200 s, auto-pan ×1 étroit (5 %, ratio 71/29). Courbe
+    // Pieuvre en Alternance miroir : une poussée, puis une succion, etc.
+    { name: 'Pieuvre',   state: fromBlowSlow({ freq: 550, rythm: 0.6, depth: 16,
+        customCurve: CURVE_PIEUVRE, envAlt: true,
+        varMode: 'cyclic', varSpeed: 0.005, varDepthOn: false,
+        panActive: true, panRate: 0.3, panDepth: 5, panRatio: 71,
+        panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
 ];
 
 function loadUserPresets() {
@@ -1677,7 +1696,7 @@ function wgParams() {
     if (!wgNode) return;
     const sp = shownShape === null ? targetShape() : shownShape;
     const depth = state.depth / 100;
-    const mult = PAN_MULTS[state.panSync];
+    const mult = panSyncMult();
     let sw = state.sweepActive ? (state.sweepHi - state.sweepLo) / 2 : 0;
     if (state.invertSweep) sw = -sw;
     const p = {
@@ -1686,7 +1705,7 @@ function wgParams() {
         a0: 1 - depth / 2, a1: depth / 2,
         sw, dbl: !!(state.doubleSweep && state.sweepActive),
         bal: state.balance / 100, pw: state.panActive ? state.panDepth / 100 : 0,
-        modRate: state.hold ? 0 : state.rythm,
+        modRate: state.hold ? 0 : modRateHz(),
         panRate: state.hold ? 0 : state.panRate,
         panMult: mult === null ? null : mult,
         panOff: state.panPhase / 360,
@@ -2038,14 +2057,14 @@ function updateModBuffer() {
     if (!ctx) return;
     if (engine === 'worklet') {
         const tab = new Float32Array(MOD_TABLE_SIZE);
-        for (let i = 0; i < MOD_TABLE_SIZE; i++) tab[i] = sampleCustomCurve(i / MOD_TABLE_SIZE) * 2 - 1;
+        for (let i = 0; i < MOD_TABLE_SIZE; i++) tab[i] = sampleEnv(i / MOD_TABLE_SIZE) * 2 - 1;
         wgNode.port.postMessage({ type: 'env', tab, fade: MOD_XFADE }, [tab.buffer]);
         return;
     }
     const size = MOD_TABLE_SIZE;
     const buf = ctx.createBuffer(1, size, size); // durée 1 s
     const data = buf.getChannelData(0);
-    for (let i = 0; i < size; i++) data[i] = sampleCustomCurve(i/size) * 2 - 1;
+    for (let i = 0; i < size; i++) data[i] = sampleEnv(i/size) * 2 - 1;
 
     const newOsc = ctx.createBufferSource();
     newOsc.buffer = buf; newOsc.loop = true;
@@ -2060,7 +2079,7 @@ function updateModBuffer() {
     // jamais avant la fin du fondu précédent : l'ancienne table est alors à 1.
     const first = !modOsc;
     const t = first ? ctx.currentTime : Math.max(ctx.currentTime + 0.02, modXfadeEnd);
-    if (first) { modClock.t0 = t; modClock.p0 = 0; modClock.rate = state.hold ? 0 : state.rythm; }
+    if (first) { modClock.t0 = t; modClock.p0 = 0; modClock.rate = state.hold ? 0 : modRateHz(); }
     newOsc.playbackRate.value = modClock.rate;
     const phase = lfoPhaseAt(modClock, t);
     newGain.gain.value = first ? 1 : 0;
@@ -2122,9 +2141,9 @@ function updatePanBuffer() {
     // En sync, la phase du pan est verrouillée sur celle du rythme (× mult)
     // décalée du déphasage choisi ; le lock audio est assuré par un
     // playbackRate proportionnel (cf. updateAudioParams).
-    const mult = PAN_MULTS[state.panSync];
+    const mult = panSyncMult();
     const synced = mult !== null;
-    const rate = state.hold ? 0 : (synced ? state.rythm * mult : state.panRate);
+    const rate = state.hold ? 0 : (synced ? modRateHz() * mult : state.panRate);
     const now = ctx.currentTime;
     // phase de départ : verrouillée sur l'horloge du rythme en sync, sinon
     // continuité avec l'orbite en cours
@@ -2213,7 +2232,7 @@ function updateAudioParams() {
     const now = ctx.currentTime;
 
     setParam('master', masterG.gain, state.playing ? state.volume / 100 : 0, now);
-    if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : state.rythm);
+    if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : modRateHz());
 
     applyCarrierShape(0);
     connectSweep(!!state.sweepActive);
@@ -2238,8 +2257,8 @@ function updateAudioParams() {
         panShaperL.curve = panCurve('L', b, pd);
         panShaperR.curve = panCurve('R', b, pd);
     }
-    const panMult = PAN_MULTS[state.panSync];
-    const panRate = panMult !== null ? state.rythm * panMult : state.panRate;
+    const panMult = panSyncMult();
+    const panRate = panMult !== null ? modRateHz() * panMult : state.panRate;
     if (panOsc) setLfoRate(panClock, panOsc, state.hold ? 0 : panRate);
 
     let sr = state.sweepActive ? (state.sweepHi - state.sweepLo)/2 : 0;
@@ -2300,7 +2319,16 @@ const CURVE_PRESETS = {
     douce:    [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}],
     pulse:    [{x:0,y:0},{x:0.08,y:1},{x:0.22,y:0},{x:1,y:0}],
     vague:    [{x:0,y:0},{x:0.25,y:1},{x:0.5,y:0},{x:0.75,y:1},{x:1,y:0}],
-    lineaire: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}]
+    lineaire: [{x:0,y:0},{x:0.5,y:1},{x:1,y:0}],
+    // Pieuvre : le manteau se remplit lentement (montée faible), se contracte
+    // d'un coup (pic bref, à peine tenu), puis l'élan glisse et s'éteint.
+    pieuvre:  CURVE_PIEUVRE,
+    // Succion : miroir exact de Pieuvre. On aspire progressivement, on retient
+    // la pression (petit plateau en haut), puis on relâche brusquement.
+    succion:  [{x:0,y:0},{x:0.14,y:0.1},{x:0.32,y:0.4},{x:0.5,y:0.92},{x:0.58,y:1},{x:0.7,y:0.1},{x:1,y:0}],
+    // Mixte : première moitié du cycle en Pieuvre, seconde moitié en Succion.
+    mixte:    [{x:0,y:0},{x:0.15,y:0.1},{x:0.21,y:1},{x:0.25,y:0.92},{x:0.34,y:0.4},{x:0.43,y:0.1},{x:0.5,y:0},
+               {x:0.57,y:0.1},{x:0.66,y:0.4},{x:0.75,y:0.92},{x:0.79,y:1},{x:0.85,y:0.1},{x:1,y:0}]
 };
 
 function catmullRomY(pts, x) {
@@ -2321,6 +2349,17 @@ function catmullRomY(pts, x) {
 // l'utilisateur (state.customCurve) reste la base et n'est jamais modifiée.
 let liveCurve = null, liveCurveLastBuild = 0, liveCurveBuilt = null;
 function sampleCustomCurve(t) { return catmullRomY(liveCurve || state.customCurve, t); }
+// Alternance miroir : la table d'enveloppe couvre alors DEUX pulsations, la
+// courbe puis la même courbe retournée dans le temps (Pieuvre ⇄ Succion). Elle
+// est jouée deux fois moins vite pour que chaque pulsation garde la durée du
+// Rythme, et la synchro du pan est doublée pour rester calée sur les pulsations.
+function envCycles() { return state.envAlt ? 2 : 1; }
+function sampleEnv(ph) {
+    if (!state.envAlt) return sampleCustomCurve(ph);
+    return ph < 0.5 ? sampleCustomCurve(ph * 2) : sampleCustomCurve(2 - ph * 2);
+}
+function modRateHz() { return state.rythm / envCycles(); }
+function panSyncMult() { const m = PAN_MULTS[state.panSync]; return m === null ? null : m * envCycles(); }
 
 function pt2cv(pt, w, h) { return { x: pt.x * w, y: (1 - pt.y) * h }; }
 function cv2pt(cx, cy, w, h) { return { x: Math.max(0,Math.min(1,cx/w)), y: Math.max(0,Math.min(1,1-cy/h)) }; }
@@ -2545,6 +2584,16 @@ function syncVarSpeedBox() {
 }
 
 function initCurvePresets() {
+    const alt = document.getElementById('envAltToggle');
+    if (alt) {
+        alt.checked = !!state.envAlt;
+        alt.addEventListener('change', e => {
+            state.envAlt = e.target.checked;
+            updateModBuffer();
+            if (audioInit) { updatePanBuffer(); updateAudioParams(); }
+            saveState();
+        });
+    }
     document.getElementById('curvePresets')?.querySelectorAll('.curve-preset-btn').forEach(btn=>{
         btn.addEventListener('click',()=>{
             const k=btn.dataset.preset;
@@ -2965,6 +3014,7 @@ function syncAllUI() {
     updatePanUI();
     document.getElementById('invertToggle').checked = !!state.invertSweep;
     document.getElementById('doubleToggle').checked = !!state.doubleSweep;
+    document.getElementById('envAltToggle').checked = !!state.envAlt;
     drawCurveEditor();
     // sync variation
     const vt = document.getElementById('varToggle');
@@ -3337,8 +3387,8 @@ function animateFrame(skipDraw) {
         currentPhaseIntegrator = lfoPhaseAt(modClock, ctx.currentTime);
         panPhaseIntegrator = lfoPhaseAt(panClock, ctx.currentTime);
     } else if (state.playing && !state.hold) {
-        currentPhaseIntegrator = (currentPhaseIntegrator + dt * state.rythm) % 1.0;
-        const mult = PAN_MULTS[state.panSync];
+        currentPhaseIntegrator = (currentPhaseIntegrator + dt * modRateHz()) % 1.0;
+        const mult = panSyncMult();
         if (mult !== null) {
             panPhaseIntegrator = (((currentPhaseIntegrator * mult + state.panPhase/360) % 1.0) + 1.0) % 1.0;
         } else {
@@ -3350,7 +3400,7 @@ function animateFrame(skipDraw) {
     if (audioInit) applyCarrierShape(dt);
     interpolateToTargets(dt);
     if (state.sweepActive && state.playing && !state.hold) {
-        let lfo = sampleCustomCurve(currentPhaseIntegrator) * 2 - 1;
+        let lfo = sampleEnv(currentPhaseIntegrator) * 2 - 1;
         if (state.doubleSweep) lfo = 2*Math.abs(lfo)-1;
         if (state.invertSweep) lfo = -lfo;
         const instFreq = (state.sweepLo+state.sweepHi)/2 + (state.sweepHi-state.sweepLo)/2*lfo;
@@ -3569,7 +3619,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.40';
+const APP_VERSION = '1.41';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
