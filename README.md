@@ -26,6 +26,7 @@ It is a **single, self‑contained, 100 % client‑side HTML file**: no dependen
 - **Ratio** — envelope asymmetry (attack/decay via phase warping)
 - **Envelope curves** — Soft, Pulsed, Wave, Linear, plus **Octopus** (slow fill, sharp squeeze, long glide), **Suction** (draw in, hold, sudden release) and **Mixed** (half octopus, half suction in one cycle)
 - **Mirror alternation** — one cycle with the curve, the next with the same curve reversed in time (Octopus ⇄ Suction); each pulse keeps the Rhythm's duration and the synced auto-pan stays locked to the pulses
+- **Gesture variations** (Variation section) that reshape the whole curve at once, over the variation period: **Amplitude** (bigger or more restrained gesture), **Early / late** (the gesture arrives ahead of or behind the beat) and **Hesitation** (now and then the movement nearly stops and starts again). In Custom mode they run at 1×, 2× and 3× the period, so their combinations keep changing and the full sequence repeats only once per period. New **Ressac** preset uses them.
 - **Flip** the current curve — **↕ upside down** (rises become dips: the signal starts high and drops) or **↔ left/right** (played backwards)
 
 ### Frequency sweep
