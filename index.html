@@ -858,10 +858,17 @@
                 <div class="sp-ends"><span>Jamais</span><span>Souvent</span></div>
             </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
-                <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
-                <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
-                <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+                <div class="sp-row1"><span class="sp-name">Sortie</span><span class="sp-val" id="spOutVal"></span></div>
+                <div class="seg-row seg-row-2" id="spOut" role="group" aria-label="Sortie mono ou stéréo">
+                    <button type="button" class="seg-btn" data-out="mono">Mono</button>
+                    <button type="button" class="seg-btn" data-out="stereo">Stéréo</button>
+                </div>
+                <div id="spStBox" hidden>
+                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
+                    <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
+                    <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
+                    <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+                </div>
             </div>
         <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Les réglages détaillés restent dans Réglages complets › Variation › Va-et-vient.</div>
     </div>
@@ -1196,6 +1203,11 @@
                 <input type="checkbox" class="toggle-ios" id="panToggle" aria-label="Activer l'auto-pan stéréo">
             </div>
             <div id="panBody" class="acc-body">
+                <label class="var-target-label" style="margin-bottom:10px">
+                    <input type="checkbox" class="toggle-ios" id="monoToggle" aria-label="Mono : les deux canaux reçoivent le même signal">
+                    <span>Mono (les deux canaux identiques)</span>
+                </label>
+                <div id="stereoOnly">
                 <div class="vv-box" style="margin-top:0;margin-bottom:12px">
                     <label class="var-target-label">
                         <input type="checkbox" class="toggle-ios" id="stFollow" aria-label="Position stéréo liée au geste : l'intensité glisse du canal du gland au canal de la base selon la profondeur">
@@ -1271,6 +1283,7 @@
                     <input type="checkbox" class="toggle-ios" id="panLinkRatio" aria-label="Lier le ratio du pan à la partie active de la courbe">
                     <span>🔗 Lier au ratio d'amplitude</span>
                 </label>
+            </div>
             </div>
         </section>
 
@@ -1539,7 +1552,8 @@ const defaultState = {
     vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
     vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
     // Position stéréo liée au geste (v1.53)
-    stFollow: false, stAmt: 80, stInvert: false
+    stFollow: false, stAmt: 80, stInvert: false,
+    mono: true
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1601,6 +1615,7 @@ function loadState() {
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
     state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
+    state.mono = state.mono !== false;
     delete state.vvPauseEvery; delete state.vvDeepEvery;
     state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
@@ -1741,7 +1756,7 @@ function applyPreset(ps, name) {
     _applyingPreset = true;
     // un preset ne change jamais Lecture / Hold (un preset perso enregistré
     // pendant la lecture contient playing: true)
-    const keep = { playing: state.playing, hold: state.hold };
+    const keep = { playing: state.playing, hold: state.hold, mono: state.mono };
     Object.assign(state, ps, keep);
     if (ps.varBase && typeof ps.varBase === 'object') {
         state.varBase = Object.assign({}, ps.varBase);
@@ -2122,8 +2137,7 @@ function wgParams() {
         cf: state.sweepActive ? (state.sweepLo + state.sweepHi) / 2 : state.freq,
         a0: 1 - depth / 2, a1: depth / 2,
         sw, dbl: !!(state.doubleSweep && state.sweepActive),
-        bal: state.stFollow ? stBalWidth().bal : state.balance / 100,
-        pw: state.stFollow ? stBalWidth().pw : state.panActive ? state.panDepth / 100 : 0,
+        bal: outBalWidth().bal, pw: outBalWidth().pw,
         modRate: state.hold ? 0 : modRateHz(),
         panRate: state.hold ? 0 : state.panRate,
         panMult: mult === null ? null : mult,
@@ -2682,9 +2696,8 @@ function updateAudioParams() {
     // la position autour de ce centre. Les WaveShapers appliquent la loi de
     // pan à puissance constante (L/R toujours en sens opposé) au LFO ;
     // pd=0 ⇒ courbe plate = Balance statique.
-    const stp = state.stFollow ? stBalWidth() : null;
-    const b = stp ? stp.bal : state.balance / 100;
-    const pd = stp ? stp.pw : state.panActive ? state.panDepth / 100 : 0;
+    const ob = outBalWidth();
+    const b = ob.bal, pd = ob.pw;
     const panKey = b + '|' + pd;
     if (_ap.pan !== panKey) {
         _ap.pan = panKey;
@@ -2888,6 +2901,13 @@ function panSyncMult() {
 // gland), jouée à la vitesse du rythme ; Balance = A·(1 − m), largeur = A·m.
 const ST_DMAX = 40;
 function stSide() { return state.stInvert ? -1 : 1; }   // +1 : gland à droite
+// Mono : les deux canaux reçoivent le même signal, centré (comme Balance 0,
+// sans Auto-pan ni mouvement stéréo).
+function outBalWidth() {
+    if (state.mono) return { bal: 0, pw: 0 };
+    if (state.stFollow) return stBalWidth();
+    return { bal: state.balance / 100, pw: state.panActive ? state.panDepth / 100 : 0 };
+}
 function stBalWidth() {
     const A = state.stAmt / 100;
     const m = Math.round(Math.min(1, state.depth / ST_DMAX) * 50) / 50;   // par pas de 2 % : pas de recalcul à chaque image
@@ -4163,11 +4183,26 @@ function syncStereoUI() {
     a.style.setProperty('--hs-fill', ((state.stAmt - 10) / 90 * 100) + '%');
     const b = document.getElementById('spStInv');
     if (b) b.textContent = `${lbl} · toucher pour inverser`;
+    document.getElementById('monoToggle').checked = !!state.mono;
+    document.getElementById('stereoOnly').hidden = !!state.mono;
+    document.querySelectorAll('#spOut .seg-btn').forEach(x => x.setAttribute('aria-pressed', (x.dataset.out === 'mono') === !!state.mono ? 'true' : 'false'));
+    const ov = document.getElementById('spOutVal');
+    if (ov) ov.textContent = state.mono ? 'même signal sur les deux canaux' : 'deux canaux';
+    const sb = document.getElementById('spStBox');
+    if (sb) sb.hidden = !!state.mono;
+}
+function setMono(on) {
+    state.mono = on;
+    if (audioInit) updateAudioParams();
+    saveState(); syncStereoUI();
+    const r = document.getElementById('spSt'); if (r) simpleSyncCtl(SIMPLE_CTLS.find(c => c.id === 'spSt'));
 }
 function initStereoFollow() {
     document.getElementById('stFollow').addEventListener('change', e => { state.stFollow = e.target.checked; stApply(); saveState(); syncStereoUI(); });
     document.getElementById('stInvert').addEventListener('change', e => { state.stInvert = e.target.checked; stApply(); saveState(); syncStereoUI(); });
     document.getElementById('stAmt').addEventListener('input', e => { state.stAmt = parseInt(e.target.value); stApply(); saveState(); syncStereoUI(); });
+    document.getElementById('monoToggle').addEventListener('change', e => setMono(e.target.checked));
+    document.querySelectorAll('#spOut .seg-btn').forEach(x => x.addEventListener('click', () => setMono(x.dataset.out === 'mono')));
     document.getElementById('spStInv').addEventListener('click', () => { state.stInvert = !state.stInvert; stApply(); saveState(); syncStereoUI(); });
     syncStereoUI();
 }
@@ -4389,7 +4424,7 @@ function drawVarViz(cv) {
     // une à la base ; chacune s'allume selon le gain de son canal (loi à
     // puissance constante, comme le moteur audio).
     let stG = null;
-    if (state.stFollow && state.playing) {
+    if (state.stFollow && !state.mono && state.playing) {
         const { bal, pw } = stBalWidth();
         const pos = Math.max(-1, Math.min(1, bal + pw * stSide() * (env * 2 - 1)));
         const th = (pos + 1) * Math.PI / 4, gL = Math.cos(th), gR = Math.sin(th);
@@ -4822,7 +4857,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.55';
+const APP_VERSION = '1.56';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
