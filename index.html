@@ -4382,6 +4382,31 @@ function drawVarViz(cv) {
     // graduations sur la tige (anneaux fins tous les 10 %)
     cx.strokeStyle = 'rgba(20,30,40,0.35)'; cx.lineWidth = 1;
     for (let k = 10; k <= DMAX; k += 10) { ring(posOf(k), R, -0.25 * Math.PI, 0.75 * Math.PI, 16); cx.stroke(); }
+    // Mouvement stéréo : deux électrodes, une près du bout (canal du gland),
+    // une à la base ; chacune s'allume selon le gain de son canal (loi à
+    // puissance constante, comme le moteur audio).
+    let stG = null;
+    if (state.stFollow && state.playing) {
+        const { bal, pw } = stBalWidth();
+        const pos = Math.max(-1, Math.min(1, bal + pw * stSide() * (env * 2 - 1)));
+        const th = (pos + 1) * Math.PI / 4, gL = Math.cos(th), gR = Math.sin(th);
+        const glans = stSide() > 0 ? gR : gL, base = stSide() > 0 ? gL : gR;
+        const chG = stSide() > 0 ? 'D' : 'G', chB = stSide() > 0 ? 'G' : 'D';
+        stG = { gL, gR };
+        const pad = (x, g, ch, below) => {
+            const a = Math.min(1, g * g * 2);              // puissance du canal (0,5 au centre → 1)
+            cx.shadowColor = `rgba(90,220,255,${0.9 * a})`; cx.shadowBlur = 4 + 14 * a;
+            cx.strokeStyle = `rgba(${90 + 120 * a | 0},${200 + 50 * a | 0},255,${0.25 + 0.75 * a})`; cx.lineWidth = 4 + 3 * a;
+            ring(x, R * 1.02, -0.25 * Math.PI, 0.75 * Math.PI, 16); cx.stroke();
+            cx.shadowBlur = 0;
+            const q = below ? P(x, R * 3.2, -R * 0.4) : P(x, -R * 0.2, R * 1.9);
+            cx.font = '700 10px system-ui, sans-serif'; cx.textAlign = 'center';
+            cx.fillStyle = `rgba(150,230,255,${0.45 + 0.55 * a})`;
+            cx.fillText(`${ch} ${Math.round(g * g * 100)}%`, q[0], q[1]);
+        };
+        pad(tip + R * 0.9, glans, chG, false);
+        pad(L - R * 1.6, base, chB);
+    }
     // moitié avant de l'anneau, avec lueur au moment fort
     cx.shadowColor = `rgba(255,90,140,${0.3 + 0.5 * env})`; cx.shadowBlur = 6 + 12 * env;
     cx.strokeStyle = ringCol; cx.lineWidth = ringW;
@@ -4393,7 +4418,18 @@ function drawVarViz(cv) {
     // légende
     cx.textAlign = 'left'; cx.font = '600 10px system-ui, sans-serif';
     cx.fillStyle = 'rgba(255,255,255,0.6)';
-    cx.fillText(`profondeur ${Math.round(pen)} %`, 8, 13);
+    cx.fillText(`profondeur ${Math.round(pen)} %`, 8, H - 6);
+    if (stG) {
+        // jauge G ↔ D : où se trouve l'intensité entre les deux canaux
+        const gx = 8, gy = H - 30, gw = 60;
+        cx.fillStyle = 'rgba(255,255,255,0.12)'; cx.fillRect(gx + 9, gy + 3, gw, 4);
+        const pos = (Math.atan2(stG.gR, stG.gL) / (Math.PI / 4)) - 1;   // −1 … +1
+        cx.fillStyle = 'rgba(120,220,255,0.95)';
+        cx.beginPath(); cx.arc(gx + 9 + (pos + 1) / 2 * gw, gy + 5, 4, 0, Math.PI * 2); cx.fill();
+        cx.font = '700 9px system-ui, sans-serif'; cx.fillStyle = 'rgba(150,230,255,0.8)';
+        cx.textAlign = 'left'; cx.fillText('G', gx, gy + 8);
+        cx.fillText('D', gx + gw + 13, gy + 8);
+    }
 
     // ---- vague ----
     const x0 = LW + 8, ww = W - x0 - 6, top = 18, bot = H - 18;
@@ -4783,7 +4819,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.53';
+const APP_VERSION = '1.54';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
