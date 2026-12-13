@@ -636,7 +636,7 @@
 
         /* ---- Variation automatique ---- */
         .var-targets { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
-        .var-viz { display: block; width: 100%; height: 150px; margin: 0 0 12px; border-radius: 12px;
+        .var-viz { display: block; width: 100%; height: 190px; margin: 0 0 12px; border-radius: 12px;
                    background: radial-gradient(ellipse at 20% 50%, #2a1420 0%, #0d1820 70%); border: 1.5px solid var(--line); }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
@@ -834,7 +834,7 @@
                 <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
             </div>
             <div id="varBody" class="acc-body">
-                <canvas id="varViz" class="var-viz" role="img" aria-label="Représentation animée de la variation : lèvres qui se serrent au moment fort et s'ouvrent au relâchement, et vague des dernières secondes"></canvas>
+                <canvas id="varViz" class="var-viz" role="img" aria-label="Représentation animée de la variation en vue isométrique : un anneau glisse le long d'une tige graduée en profondeur, et vague des dernières secondes"></canvas>
                 <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
                     <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
                     <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique personnalisable : tous paramètres synchronisés, vitesse du cycle dessinée">Personnalisé</button>
@@ -3953,49 +3953,99 @@ function drawVarViz() {
     const last = vizHist[vizHist.length - 1];
     const env = last ? last.env : 0.5, d = last ? last.d : state.depth / 100;
 
-    // ---- lèvres ----
-    const LW = Math.min(150, W * 0.38), lx = LW / 2 + 4, ly = H / 2;
-    const squeeze = env;                                    // 1 = moment fort
-    const open = (1 - env) * (0.25 + 1.6 * d) * H * 0.22;   // ouverture au relâchement
-    const half = LW * 0.42 * (1 - 0.18 * squeeze);          // la bouche se resserre
-    const up = H * 0.17 * (1 + 0.15 * squeeze), lo = H * 0.2 * (1 + 0.2 * squeeze);
-    const pucker = 0.12 * squeeze;
-    const glow = 0.35 + 0.65 * squeeze;
-    const grad = cx.createLinearGradient(0, ly - up - open, 0, ly + lo + open);
-    grad.addColorStop(0, `rgba(${200 + 40 * glow | 0},70,110,1)`);
-    grad.addColorStop(0.5, `rgba(${170 + 60 * glow | 0},40,80,1)`);
-    grad.addColorStop(1, `rgba(${210 + 30 * glow | 0},80,120,1)`);
-    cx.shadowColor = `rgba(255,90,140,${0.25 + 0.5 * squeeze})`; cx.shadowBlur = 8 + 14 * squeeze;
-    // intérieur de la bouche (visible quand elle s'ouvre)
-    if (open > 0.5) {
-        cx.fillStyle = '#2a0610';
-        cx.beginPath(); cx.ellipse(lx, ly, half * 0.8, open * 0.9 + 0.5, 0, 0, Math.PI * 2); cx.fill();
+    // ---- vue isométrique avec repère de profondeur ----
+    // Une tige vue en perspective isométrique (axe x), graduée au sol en
+    // profondeur (%). L'anneau (les lèvres) glisse le long de la tige :
+    // en haut du cycle (moment fort) il est près du bout, serré et lumineux ;
+    // au relâchement il descend, d'autant plus loin que la profondeur est
+    // grande. Le repère va de 0 à 40 % de profondeur.
+    const LW = Math.round(W * 0.58);
+    const C30 = Math.cos(Math.PI / 6), S30 = 0.5;
+    const L = Math.min((LW - 34) / C30, (H - 58) / S30), R = Math.max(9, L * 0.075);
+    const ox = 14 + R * C30, oy = 26 + R * 0.4;
+    const P = (x, y, z) => [ox + (x - y) * C30, oy + (x + y) * S30 - z];
+    const DMAX = 40, tip = L * 0.06;
+    const posOf = dep => tip + Math.min(1, dep / DMAX) * (L - tip - R * 0.6);
+    const pen = (1 - env) * d * 100;                           // profondeur atteinte (%)
+    const xr = posOf(pen), xMax = posOf(d * 100);
+    const floorZ = -R - 12;
+    const ring = (x, rad, from, to, n = 24) => {
+        cx.beginPath();
+        for (let i = 0; i <= n; i++) {
+            const th = from + (to - from) * i / n, q = P(x, rad * Math.cos(th), rad * Math.sin(th));
+            i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]);
+        }
+    };
+    // sol : grille isométrique
+    cx.strokeStyle = 'rgba(255,255,255,0.06)'; cx.lineWidth = 1;
+    // lignes du sol aux mêmes repères que la règle (relient la tige à la règle)
+    for (let k = 0; k <= DMAX; k += 10) {
+        const a1 = P(posOf(k), -R - 26, floorZ), a2 = P(posOf(k), R + 18, floorZ);
+        cx.strokeStyle = 'rgba(255,255,255,0.22)'; cx.setLineDash([3, 3]);
+        cx.beginPath(); cx.moveTo(a1[0], a1[1]); cx.lineTo(a2[0], a2[1]); cx.stroke(); cx.setLineDash([]);
     }
-    cx.fillStyle = grad;
-    // lèvre du haut, arc de Cupidon
-    const ty = ly - open / 2;
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    for (const gx of [0, L]) { const a1 = P(gx, -R - 26, floorZ), a2 = P(gx, R + 30, floorZ); cx.beginPath(); cx.moveTo(a1[0], a1[1]); cx.lineTo(a2[0], a2[1]); cx.stroke(); }
+    for (let gy = -R - 26; gy <= R + 30; gy += (2 * R + 56) / 4) { const a1 = P(0, gy, floorZ), a2 = P(L, gy, floorZ); cx.beginPath(); cx.moveTo(a1[0], a1[1]); cx.lineTo(a2[0], a2[1]); cx.stroke(); }
+    // repère de profondeur, au sol à côté de la tige
+    const ry = R + 18;
+    const r0 = P(posOf(0), ry, floorZ), r1 = P(posOf(DMAX), ry, floorZ);
+    cx.strokeStyle = 'rgba(255,255,255,0.45)'; cx.lineWidth = 1.5;
+    cx.beginPath(); cx.moveTo(r0[0], r0[1]); cx.lineTo(r1[0], r1[1]); cx.stroke();
+    cx.font = '600 9px system-ui, sans-serif'; cx.textAlign = 'center';
+    for (let k = 0; k <= DMAX; k += 5) {
+        const big = k % 10 === 0, a1 = P(posOf(k), ry, floorZ), a2 = P(posOf(k), ry + (big ? 7 : 4), floorZ);
+        cx.strokeStyle = big ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)';
+        cx.beginPath(); cx.moveTo(a1[0], a1[1]); cx.lineTo(a2[0], a2[1]); cx.stroke();
+        if (big) { const t = P(posOf(k), ry + 15, floorZ); cx.fillStyle = 'rgba(255,255,255,0.55)'; cx.fillText(k + (k === DMAX ? ' %' : ''), t[0], t[1] + 3); }
+    }
+    // portée du geste (jusqu'où va le relâchement) et position actuelle sur le repère
+    const m0 = P(xr, ry, floorZ), m1 = P(xMax, ry, floorZ), mt = P(tip, ry, floorZ);
+    cx.strokeStyle = 'rgba(120,200,255,0.55)'; cx.lineWidth = 4;
+    cx.beginPath(); cx.moveTo(mt[0], mt[1]); cx.lineTo(m1[0], m1[1]); cx.stroke();
+    cx.fillStyle = 'rgba(120,200,255,0.9)';
+    cx.beginPath(); cx.arc(m1[0], m1[1], 2.5, 0, Math.PI * 2); cx.fill();
+    cx.fillStyle = '#ff7aa2';
+    cx.beginPath(); cx.moveTo(m0[0], m0[1] - 2); cx.lineTo(m0[0] - 5, m0[1] - 10); cx.lineTo(m0[0] + 5, m0[1] - 10); cx.closePath(); cx.fill();
+    // ombre de l'anneau au sol
+    cx.fillStyle = `rgba(255,80,130,${0.1 + 0.15 * env})`;
     cx.beginPath();
-    cx.moveTo(lx - half, ty);
-    cx.bezierCurveTo(lx - half * 0.7, ty - up * (0.7 + pucker), lx - half * 0.35, ty - up * 1.05, lx - half * 0.12, ty - up * 0.95);
-    cx.quadraticCurveTo(lx, ty - up * 0.72, lx + half * 0.12, ty - up * 0.95);
-    cx.bezierCurveTo(lx + half * 0.35, ty - up * 1.05, lx + half * 0.7, ty - up * (0.7 + pucker), lx + half, ty);
-    cx.bezierCurveTo(lx + half * 0.5, ty + up * 0.12, lx + half * 0.15, ty - up * 0.02, lx, ty + up * 0.1);
-    cx.bezierCurveTo(lx - half * 0.15, ty - up * 0.02, lx - half * 0.5, ty + up * 0.12, lx - half, ty);
+    for (let i = 0; i <= 24; i++) { const th = 2 * Math.PI * i / 24, q = P(xr + R * 1.2 * Math.cos(th), R * 1.2 * Math.sin(th), floorZ); i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }
     cx.fill();
-    // lèvre du bas
-    const by = ly + open / 2;
-    cx.beginPath();
-    cx.moveTo(lx - half, by);
-    cx.bezierCurveTo(lx - half * 0.5, by - lo * 0.1, lx + half * 0.5, by - lo * 0.1, lx + half, by);
-    cx.bezierCurveTo(lx + half * 0.75, by + lo * (1 + pucker), lx - half * 0.75, by + lo * (1 + pucker), lx - half, by);
-    cx.fill();
+    // anneau (lèvres) : moitié arrière, tige, moitié avant
+    const ringR = R * (1.28 - 0.16 * env), ringW = 5 + 4 * env;
+    const ringCol = `rgba(${215 + 40 * env | 0},${70 + 30 * env | 0},${115 + 20 * env | 0},1)`;
+    cx.lineCap = 'round';
+    cx.strokeStyle = 'rgba(150,40,80,0.95)'; cx.lineWidth = ringW;
+    ring(xr, ringR, 0.75 * Math.PI, 1.75 * Math.PI); cx.stroke();
+    // tige : bandes entre les silhouettes (θ = 135° et −45°)
+    const sA = P(0, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI)), sB = P(L, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI));
+    const sC = P(L, R * Math.cos(-0.25 * Math.PI), R * Math.sin(-0.25 * Math.PI)), sD = P(0, R * Math.cos(-0.25 * Math.PI), R * Math.sin(-0.25 * Math.PI));
+    const sg = cx.createLinearGradient(sA[0], sA[1], sD[0], sD[1]);
+    sg.addColorStop(0, '#5a6b7d'); sg.addColorStop(0.45, '#b9c7d6'); sg.addColorStop(1, '#3b4855');
+    cx.fillStyle = sg;
+    cx.beginPath(); cx.moveTo(sA[0], sA[1]); cx.lineTo(sB[0], sB[1]); cx.lineTo(sC[0], sC[1]); cx.lineTo(sD[0], sD[1]); cx.closePath(); cx.fill();
+    // bout arrondi (côté 0) et base (côté profond)
+    cx.fillStyle = '#8796a6'; ring(0, R, -0.25 * Math.PI, 0.75 * Math.PI); cx.closePath(); cx.fill();
+    cx.fillStyle = '#6f7e8e'; ring(L, R, 0, 2 * Math.PI, 32); cx.fill();
+    // graduations sur la tige (anneaux fins tous les 10 %)
+    cx.strokeStyle = 'rgba(20,30,40,0.35)'; cx.lineWidth = 1;
+    for (let k = 10; k <= DMAX; k += 10) { ring(posOf(k), R, -0.25 * Math.PI, 0.75 * Math.PI, 16); cx.stroke(); }
+    // moitié avant de l'anneau, avec lueur au moment fort
+    cx.shadowColor = `rgba(255,90,140,${0.3 + 0.5 * env})`; cx.shadowBlur = 6 + 12 * env;
+    cx.strokeStyle = ringCol; cx.lineWidth = ringW;
+    ring(xr, ringR, -0.25 * Math.PI, 0.75 * Math.PI); cx.stroke();
     cx.shadowBlur = 0;
-    // reflet
-    cx.fillStyle = `rgba(255,255,255,${0.12 + 0.18 * squeeze})`;
-    cx.beginPath(); cx.ellipse(lx - half * 0.15, by + lo * 0.45, half * 0.28, lo * 0.14, -0.1, 0, Math.PI * 2); cx.fill();
+    cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1.5;
+    ring(xr, ringR + ringW * 0.15, 0.05 * Math.PI, 0.45 * Math.PI, 8); cx.stroke();
+    cx.lineCap = 'butt';
+    // légende
+    cx.textAlign = 'left'; cx.font = '600 10px system-ui, sans-serif';
+    cx.fillStyle = 'rgba(255,255,255,0.6)';
+    cx.fillText(`profondeur ${Math.round(pen)} %`, 8, 13);
 
     // ---- vague ----
-    const x0 = LW + 14, ww = W - x0 - 6, top = 14, bot = H - 18;
+    const x0 = LW + 8, ww = W - x0 - 6, top = 18, bot = H - 18;
     // échelle de 30 % à 100 % d'intensité : les creux se voient mieux
     const yOf = a => bot - Math.max(0, (a - 0.3) / 0.7) * (bot - top);
     cx.strokeStyle = 'rgba(255,255,255,0.08)'; cx.lineWidth = 1;
@@ -4003,12 +4053,18 @@ function drawVarViz() {
     if (vizHist.length > 1) {
         const tNow = last.t, xOf = t => x0 + ww * (1 - (tNow - t) / VIZ_SPAN);
         // zones d'arrêt et de coup profond
-        for (let i = 1; i < vizHist.length; i++) {
-            const h = vizHist[i]; if (!h.tag || h.t < tNow - VIZ_SPAN) continue;
-            cx.fillStyle = h.tag === 'profond' ? 'rgba(120,90,255,0.16)' : 'rgba(255,200,80,0.14)';
-            const xa = Math.max(x0, xOf(vizHist[i - 1].t)), xb = xOf(h.t);
-            cx.fillRect(Math.floor(xa), top - 6, Math.ceil(xb - xa) + 1, bot - top + 6);
+        // une seule bande par zone (pas de rayures)
+        let zs = null, zTag = '';
+        const flush = xe => {
+            if (!zTag) return;
+            cx.fillStyle = zTag === 'profond' ? 'rgba(120,90,255,0.16)' : 'rgba(255,200,80,0.14)';
+            cx.fillRect(zs, top - 6, xe - zs, bot - top + 6);
+        };
+        for (const h of vizHist) {
+            const x = Math.max(x0, xOf(h.t)), tg = h.tag === 'profond' ? 'profond' : h.tag ? 'arret' : '';
+            if (tg !== zTag) { flush(x); zTag = tg; zs = x; }
         }
+        flush(x0 + ww);
         const wg = cx.createLinearGradient(0, top, 0, bot);
         wg.addColorStop(0, 'rgba(255,110,150,0.85)'); wg.addColorStop(1, 'rgba(80,170,255,0.15)');
         cx.beginPath(); let started = false;
@@ -4029,7 +4085,8 @@ function drawVarViz() {
     }
     cx.font = '600 11px system-ui, sans-serif'; cx.fillStyle = 'rgba(255,255,255,0.6)';
     cx.textAlign = 'left';
-    cx.fillText(state.playing ? `${state.rythm.toFixed(2).replace('.', ',')} /s · prof. ${Math.round(state.depth)} %` : 'Play pour voir la variation', x0, H - 4);
+    cx.font = '600 11px system-ui, sans-serif';
+    cx.fillText(state.playing ? `${state.rythm.toFixed(2).replace('.', ',')} /s · prof. ${Math.round(state.depth)} %` : 'Play pour voir', x0, H - 4);
     cx.textAlign = 'right';
     const tag = last && state.playing ? last.tag : '';
     if (tag) { cx.fillStyle = tag === 'profond' ? '#b9a6ff' : '#ffd27a'; cx.fillText(tag === 'profond' ? 'coup profond' : tag, W - 6, 12); }
@@ -4374,7 +4431,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.47';
+const APP_VERSION = '1.48';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
