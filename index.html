@@ -636,6 +636,8 @@
 
         /* ---- Variation automatique ---- */
         .var-targets { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
+        .var-viz { display: block; width: 100%; height: 150px; margin: 0 0 12px; border-radius: 12px;
+                   background: radial-gradient(ellipse at 20% 50%, #2a1420 0%, #0d1820 70%); border: 1.5px solid var(--line); }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
         #vvBody[hidden] { display: none; }
@@ -832,6 +834,7 @@
                 <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
             </div>
             <div id="varBody" class="acc-body">
+                <canvas id="varViz" class="var-viz" role="img" aria-label="Représentation animée de la variation : lèvres qui se serrent au moment fort et s'ouvrent au relâchement, et vague des dernières secondes"></canvas>
                 <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
                     <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
                     <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique personnalisable : tous paramètres synchronisés, vitesse du cycle dessinée">Personnalisé</button>
@@ -3921,6 +3924,119 @@ function initCanvas() {
     sCtx.scale(dpr, dpr); vCtx.scale(dpr, dpr);
 }
 
+// --- REPRÉSENTATION VISUELLE DE LA VARIATION ---
+// À gauche : des lèvres stylisées. Elles se serrent et se pincent au moment
+// fort (enveloppe haute, succion) et s'entrouvrent au relâchement ; plus la
+// profondeur est grande, plus elles s'ouvrent.
+// À droite : la vague des 10 dernières secondes (hauteur = intensité jouée),
+// qui défile vers la gauche : on y voit le rythme, la profondeur, les
+// arrêts (plateau en haut) et les coups profonds (creux lents et larges).
+const VIZ_SPAN = 10;                       // secondes affichées
+const vizHist = [];                        // { t, a, tag }
+let vizCanvas = null, vizLastT = 0;
+function vizSample(now) {
+    if (!state.playing) return;
+    const env = sampleEnv(currentPhaseIntegrator), d = state.depth / 100;
+    const a = 1 - d * (1 - env);           // intensité réelle (0..1)
+    const tag = vv.pause === 'hold' ? 'arrêt' : vv.pause !== 'idle' ? 'ralenti' : vv.deep ? 'profond' : '';
+    vizHist.push({ t: now / 1000, a, env, d, tag });
+    while (vizHist.length && vizHist[0].t < now / 1000 - VIZ_SPAN - 0.5) vizHist.shift();
+}
+function drawVarViz() {
+    if (!vizCanvas) vizCanvas = document.getElementById('varViz');
+    const cv = vizCanvas;
+    if (!cv || !cv.offsetParent) return;
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const cx = cv.getContext('2d'), W = r.width, H = r.height;
+    cx.save(); cx.scale(dpr, dpr); cx.clearRect(0, 0, W, H);
+    const last = vizHist[vizHist.length - 1];
+    const env = last ? last.env : 0.5, d = last ? last.d : state.depth / 100;
+
+    // ---- lèvres ----
+    const LW = Math.min(150, W * 0.38), lx = LW / 2 + 4, ly = H / 2;
+    const squeeze = env;                                    // 1 = moment fort
+    const open = (1 - env) * (0.25 + 1.6 * d) * H * 0.22;   // ouverture au relâchement
+    const half = LW * 0.42 * (1 - 0.18 * squeeze);          // la bouche se resserre
+    const up = H * 0.17 * (1 + 0.15 * squeeze), lo = H * 0.2 * (1 + 0.2 * squeeze);
+    const pucker = 0.12 * squeeze;
+    const glow = 0.35 + 0.65 * squeeze;
+    const grad = cx.createLinearGradient(0, ly - up - open, 0, ly + lo + open);
+    grad.addColorStop(0, `rgba(${200 + 40 * glow | 0},70,110,1)`);
+    grad.addColorStop(0.5, `rgba(${170 + 60 * glow | 0},40,80,1)`);
+    grad.addColorStop(1, `rgba(${210 + 30 * glow | 0},80,120,1)`);
+    cx.shadowColor = `rgba(255,90,140,${0.25 + 0.5 * squeeze})`; cx.shadowBlur = 8 + 14 * squeeze;
+    // intérieur de la bouche (visible quand elle s'ouvre)
+    if (open > 0.5) {
+        cx.fillStyle = '#2a0610';
+        cx.beginPath(); cx.ellipse(lx, ly, half * 0.8, open * 0.9 + 0.5, 0, 0, Math.PI * 2); cx.fill();
+    }
+    cx.fillStyle = grad;
+    // lèvre du haut, arc de Cupidon
+    const ty = ly - open / 2;
+    cx.beginPath();
+    cx.moveTo(lx - half, ty);
+    cx.bezierCurveTo(lx - half * 0.7, ty - up * (0.7 + pucker), lx - half * 0.35, ty - up * 1.05, lx - half * 0.12, ty - up * 0.95);
+    cx.quadraticCurveTo(lx, ty - up * 0.72, lx + half * 0.12, ty - up * 0.95);
+    cx.bezierCurveTo(lx + half * 0.35, ty - up * 1.05, lx + half * 0.7, ty - up * (0.7 + pucker), lx + half, ty);
+    cx.bezierCurveTo(lx + half * 0.5, ty + up * 0.12, lx + half * 0.15, ty - up * 0.02, lx, ty + up * 0.1);
+    cx.bezierCurveTo(lx - half * 0.15, ty - up * 0.02, lx - half * 0.5, ty + up * 0.12, lx - half, ty);
+    cx.fill();
+    // lèvre du bas
+    const by = ly + open / 2;
+    cx.beginPath();
+    cx.moveTo(lx - half, by);
+    cx.bezierCurveTo(lx - half * 0.5, by - lo * 0.1, lx + half * 0.5, by - lo * 0.1, lx + half, by);
+    cx.bezierCurveTo(lx + half * 0.75, by + lo * (1 + pucker), lx - half * 0.75, by + lo * (1 + pucker), lx - half, by);
+    cx.fill();
+    cx.shadowBlur = 0;
+    // reflet
+    cx.fillStyle = `rgba(255,255,255,${0.12 + 0.18 * squeeze})`;
+    cx.beginPath(); cx.ellipse(lx - half * 0.15, by + lo * 0.45, half * 0.28, lo * 0.14, -0.1, 0, Math.PI * 2); cx.fill();
+
+    // ---- vague ----
+    const x0 = LW + 14, ww = W - x0 - 6, top = 14, bot = H - 18;
+    // échelle de 30 % à 100 % d'intensité : les creux se voient mieux
+    const yOf = a => bot - Math.max(0, (a - 0.3) / 0.7) * (bot - top);
+    cx.strokeStyle = 'rgba(255,255,255,0.08)'; cx.lineWidth = 1;
+    for (let k = 1; k < VIZ_SPAN; k++) { const x = x0 + ww * k / VIZ_SPAN; cx.beginPath(); cx.moveTo(x, top); cx.lineTo(x, bot); cx.stroke(); }
+    if (vizHist.length > 1) {
+        const tNow = last.t, xOf = t => x0 + ww * (1 - (tNow - t) / VIZ_SPAN);
+        // zones d'arrêt et de coup profond
+        for (let i = 1; i < vizHist.length; i++) {
+            const h = vizHist[i]; if (!h.tag || h.t < tNow - VIZ_SPAN) continue;
+            cx.fillStyle = h.tag === 'profond' ? 'rgba(120,90,255,0.16)' : 'rgba(255,200,80,0.14)';
+            const xa = Math.max(x0, xOf(vizHist[i - 1].t)), xb = xOf(h.t);
+            cx.fillRect(Math.floor(xa), top - 6, Math.ceil(xb - xa) + 1, bot - top + 6);
+        }
+        const wg = cx.createLinearGradient(0, top, 0, bot);
+        wg.addColorStop(0, 'rgba(255,110,150,0.85)'); wg.addColorStop(1, 'rgba(80,170,255,0.15)');
+        cx.beginPath(); let started = false;
+        for (const h of vizHist) {
+            if (h.t < tNow - VIZ_SPAN) continue;
+            const x = xOf(h.t), y = yOf(h.a);
+            if (!started) { cx.moveTo(x, bot); cx.lineTo(x, y); started = true; } else cx.lineTo(x, y);
+        }
+        cx.lineTo(x0 + ww, bot); cx.closePath(); cx.fillStyle = wg; cx.fill();
+        cx.beginPath(); started = false;
+        for (const h of vizHist) {
+            if (h.t < tNow - VIZ_SPAN) continue;
+            const x = xOf(h.t), y = yOf(h.a);
+            started ? cx.lineTo(x, y) : (cx.moveTo(x, y), started = true);
+        }
+        cx.strokeStyle = '#ffd1de'; cx.lineWidth = 2; cx.stroke();
+        cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x0 + ww, yOf(last.a), 3.5, 0, Math.PI * 2); cx.fill();
+    }
+    cx.font = '600 11px system-ui, sans-serif'; cx.fillStyle = 'rgba(255,255,255,0.6)';
+    cx.textAlign = 'left';
+    cx.fillText(state.playing ? `${state.rythm.toFixed(2).replace('.', ',')} /s · prof. ${Math.round(state.depth)} %` : 'Play pour voir la variation', x0, H - 4);
+    cx.textAlign = 'right';
+    const tag = last && state.playing ? last.tag : '';
+    if (tag) { cx.fillStyle = tag === 'profond' ? '#b9a6ff' : '#ffd27a'; cx.fillText(tag === 'profond' ? 'coup profond' : tag, W - 6, 12); }
+    else { cx.fillText(`${VIZ_SPAN} s`, W - 6, 12); }
+    cx.restore();
+}
+
 function drawScope() {
     const w = scopeCanvas.offsetWidth || 280, h = scopeCanvas.offsetHeight || 96;
     sCtx.fillStyle = '#0a151a';
@@ -4034,6 +4150,7 @@ function animateFrame(skipDraw) {
     }
 
     tickVariation(now);
+    vizSample(now);
     if (audioInit) applyCarrierShape(dt);
     interpolateToTargets(dt);
     if (state.sweepActive && state.playing && !state.hold) {
@@ -4048,6 +4165,7 @@ function animateFrame(skipDraw) {
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
     if ((animFrame & 3) === 1 && state.varMode === 'cyclic' && state.varActive && state.playing) drawVarSpeed();
+    if ((animFrame & 1) === 1) drawVarViz();
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -4256,7 +4374,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.46';
+const APP_VERSION = '1.47';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
