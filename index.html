@@ -662,6 +662,7 @@
         .sp-val { font-weight: 700; color: #ffb3c8; font-size: 0.9rem; }
         .sp-ctl .hs-range { width: 100%; }
         .sp-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ink-soft); margin-top: 4px; }
+        #spSens .seg-btn { font-size: 0.8rem; padding: 6px 4px; line-height: 1.15; min-height: 48px; }
         .sp-note { font-size: 0.78rem; color: var(--ink-soft); text-align: center; line-height: 1.4; }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
@@ -800,6 +801,14 @@
         </div>
         <canvas id="spViz" class="sp-viz" role="img" aria-label="Représentation animée : anneau qui glisse sur une tige graduée en profondeur, et vague des dernières secondes"></canvas>
         <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
+        <div class="sp-ctl">
+            <div class="sp-row1"><span class="sp-name">Sensation</span><span class="sp-val" id="spSensVal"></span></div>
+            <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Sensation : forme du geste">
+                <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Pieuvre inversée : la même courbe à chaque cycle">Pieuvre inversée</button>
+                <button type="button" class="seg-btn" data-sens="alt" aria-label="Alternance : Pieuvre inversée puis Succion inversée, un cycle sur deux">Alternance</button>
+                <button type="button" class="seg-btn" data-sens="allure" aria-label="Selon l'allure : Pieuvre inversée quand c'est lent, Succion inversée quand c'est rapide">Selon l'allure</button>
+            </div>
+        </div>
             <div class="sp-ctl">
                 <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
                 <input type="range" class="hs-range" id="spVol" min="0" max="100" step="1">
@@ -1569,6 +1578,8 @@ function saveState() {
 const fromBlowSlow = o => Object.assign(JSON.parse(JSON.stringify(BLOWSLOW)), o);
 const CURVE_DOUCE = [{x:0,y:0},{x:0.5,y:0.3},{x:0.72,y:1},{x:0.88,y:0.08},{x:1,y:0}];
 const CURVE_PIEUVRE = [{x:0,y:0},{x:0.3,y:0.1},{x:0.42,y:1},{x:0.5,y:0.92},{x:0.68,y:0.4},{x:0.86,y:0.1},{x:1,y:0}];
+// Pieuvre retournée haut/bas : extrémités en haut (moment fort), creux au centre
+const CURVE_PIEUVRE_INV = CURVE_PIEUVRE.map(q => ({ x: q.x, y: Math.round((1 - q.y) * 100) / 100 }));
 const BUILTIN_PRESETS = [
     { name: 'Organique', state: ORGANIQUE },
     // Organique+ : Organique, mais le temps du cycle est déformé par la Vitesse
@@ -1626,6 +1637,19 @@ const BUILTIN_PRESETS = [
         vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6,
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
+        panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
+        panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
+    // Pieuvre inversée : comme Va-et-vient, mais la même courbe à chaque
+    // cycle (ni Alternance, ni courbe selon l'allure).
+    { name: 'Pieuvre inversée', state: fromBlowSlow({ freq: 650, volume: 63, rythm: 0.5, depth: 16,
+        customCurve: CURVE_PIEUVRE_INV,
+        envAlt: false, varMode: 'random', varSpeed: 0.02,
+        varRythmOn: false, varDepthOn: false, varFreqOn: true, varFreqDepth: 10,
+        varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
+        varEndOn: true, varEndDepth: 30,
+        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6,
+        vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
+        vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvSwapOn: false, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
     // Va-et-vient ⇄ : même chose, mais sans Alternance : la courbe passe de
@@ -4038,8 +4062,36 @@ function setSimpleOpen(open) {
     }
     SIMPLE_CTLS.forEach(simpleSyncCtl);
     simpleSyncPlay();
+    syncSimpleSens();
+}
+// Sensation : forme du geste. Les trois choix gardent la Pieuvre inversée
+// comme courbe ; ils changent seulement l'Alternance et la courbe selon
+// l'allure. Les curseurs ne bougent pas.
+const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'Pieuvre ⇄ Succion, un cycle sur deux',
+                     allure: 'Pieuvre lent, Succion rapide', autre: 'courbe personnalisée' };
+function sameCurve(a, b) {
+    return a.length === b.length && a.every((q, i) => Math.abs(q.x - b[i].x) < 1e-3 && Math.abs(q.y - b[i].y) < 1e-3);
+}
+function currentSens() {
+    if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 'autre';
+    if (state.envAlt) return 'alt';
+    return state.vvSwapOn ? 'allure' : 'pieuvre';
+}
+function syncSimpleSens() {
+    const k = currentSens();
+    document.querySelectorAll('#spSens .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.sens === k ? 'true' : 'false'));
+    document.getElementById('spSensVal').textContent = SENS_LABEL[k];
+}
+function setSimpleSens(k) {
+    state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
+    state.envAlt = k === 'alt';
+    state.vvSwapOn = k === 'allure';
+    updateModBuffer();
+    if (audioInit) { updatePanBuffer(); updateAudioParams(); }
+    saveState(); syncSimpleSens();
 }
 function initSimplePage() {
+    document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
     document.getElementById('simpleOpen').addEventListener('click', () => setSimpleOpen(true));
     document.getElementById('simpleClose').addEventListener('click', () => setSimpleOpen(false));
     document.getElementById('spPlay').addEventListener('click', () => document.getElementById('btnPlay').click());
@@ -4560,7 +4612,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.49';
+const APP_VERSION = '1.50';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
