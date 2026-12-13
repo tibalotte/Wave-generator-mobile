@@ -1481,7 +1481,8 @@ const ORGANIQUE = {
     varDepthOn: false, varDepthDepth: 10,
     varFreqOn: true,   varFreqDepth: 10,
     varCurveOn: true,  varCurveDepth: 10,
-    varShapeOn: true,  varShapeDepth: 10
+    varShapeOn: true,  varShapeDepth: 10,
+    stFollow: false
 };
 // BlowSlow : ancien réglage de départ, base des presets ci-dessous.
 // Porteuse sinus 400 Hz, rythme 0,6 Hz, profondeur 5 %, enveloppe Linéaire,
@@ -1497,7 +1498,8 @@ const BLOWSLOW = {
     varCurveOn: true, varCurveDepth: 10,
     varShapeOn: true, varShapeDepth: 10,
     envAlt: false, varAmpOn: false, varTimeOn: false, varHesOn: false, varSwapOn: false,
-    varEndOn: false, vvOn: false, vvPauseOn: false, vvArcOn: false, vvSwapOn: false, vvDeepOn: false, vvFlipOn: false
+    varEndOn: false, vvOn: false, vvPauseOn: false, vvArcOn: false, vvSwapOn: false, vvDeepOn: false, vvFlipOn: false,
+    stFollow: false
 };
 const defaultState = {
     waveform: 'sine',
@@ -1684,7 +1686,7 @@ const BUILTIN_PRESETS = [
         varAmpOn: true, varAmpDepth: 30, varTimeOn: true, varTimeDepth: 35, varHesOn: true, varHesDepth: 60, varSwapOn: true, varSwapDepth: 100,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
-    // Va-et-vient : Pieuvre retournée haut/bas (extrémités en haut = moment
+    // Va-et-vient : Pieuvre retournée haut/bas (+ mouvement stéréo, v1.55) (extrémités en haut = moment
     // fort, creux au centre = relâchement) en Alternance avec son miroir. Le
     // rythme change au hasard entre 0,25 et 1 par seconde ; plus lent = plus
     // profond (28 %), plus rapide = moins profond (8 %). Les extrémités
@@ -1699,7 +1701,8 @@ const BUILTIN_PRESETS = [
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
-        panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
+        panSync: 'x1', panPhase: 0, panLinkRatio: false,
+        stFollow: true, stAmt: 80 }) },
     // Pieuvre inversée : comme Va-et-vient, mais la même courbe à chaque
     // cycle (ni Alternance, ni courbe selon l'allure).
     { name: 'Pieuvre inversée', state: fromBlowSlow({ freq: 650, volume: 63, rythm: 0.5, depth: 16,
@@ -4819,7 +4822,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.54';
+const APP_VERSION = '1.55';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
