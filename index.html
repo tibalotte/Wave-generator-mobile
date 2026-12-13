@@ -638,6 +638,31 @@
         .var-targets { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
         .var-viz { display: block; width: 100%; height: 190px; margin: 0 0 12px; border-radius: 12px;
                    background: radial-gradient(ellipse at 20% 50%, #2a1420 0%, #0d1820 70%); border: 1.5px solid var(--line); }
+        /* ---- Page simple ---- */
+        .simple-open-btn { width: 100%; min-height: 52px; border-radius: 14px; border: 1.5px solid #c2456f;
+            background: linear-gradient(90deg, #4a1a2c, #1d2a3a); color: #fff; font-size: 1.02rem; font-weight: 700;
+            cursor: pointer; margin-bottom: 12px; grid-column: 1 / -1; }
+        #simplePage { position: fixed; inset: 0; z-index: 60; overflow-y: auto; -webkit-overflow-scrolling: touch;
+            background: radial-gradient(ellipse at 30% 0%, #2a1622 0%, var(--brand-deep, #0b1620) 60%);
+            padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+        #simplePage[hidden] { display: none; }
+        .sp-wrap { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+        .sp-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+        .sp-title { font-size: 1.25rem; font-weight: 800; color: #fff; }
+        .sp-full { border: 1.5px solid var(--line); background: rgba(255,255,255,0.06); color: var(--ink-soft);
+            border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 0.85rem; cursor: pointer; min-height: 40px; }
+        .sp-viz { display: block; width: 100%; height: 230px; border-radius: 16px; border: 1.5px solid var(--line);
+            background: radial-gradient(ellipse at 25% 50%, #2a1420 0%, #0d1820 70%); }
+        .sp-play { width: 100%; min-height: 60px; border-radius: 16px; border: none; font-size: 1.2rem; font-weight: 800;
+            color: #fff; background: var(--go); cursor: pointer; }
+        .sp-play[aria-pressed="true"] { background: #b8324f; }
+        .sp-ctl { background: rgba(255,255,255,0.04); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px 14px 10px; }
+        .sp-row1 { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+        .sp-name { font-weight: 800; color: #fff; font-size: 1rem; }
+        .sp-val { font-weight: 700; color: #ffb3c8; font-size: 0.9rem; }
+        .sp-ctl .hs-range { width: 100%; }
+        .sp-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ink-soft); margin-top: 4px; }
+        .sp-note { font-size: 0.78rem; color: var(--ink-soft); text-align: center; line-height: 1.4; }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
         #vvBody[hidden] { display: none; }
@@ -767,8 +792,50 @@
             </div>
         </div>
     </header>
+<div id="simplePage" hidden role="dialog" aria-label="Mode simple">
+    <div class="sp-wrap">
+        <div class="sp-head">
+            <span class="sp-title">✨ Va-et-vient</span>
+            <button type="button" class="sp-full" id="simpleClose">Réglages complets ›</button>
+        </div>
+        <canvas id="spViz" class="sp-viz" role="img" aria-label="Représentation animée : anneau qui glisse sur une tige graduée en profondeur, et vague des dernières secondes"></canvas>
+        <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
+                <input type="range" class="hs-range" id="spVol" min="0" max="100" step="1">
+                <div class="sp-ends"><span>Douce</span><span>Forte</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spTrend">Allure</label><span class="sp-val" id="spTrendVal"></span></div>
+                <input type="range" class="hs-range" id="spTrend" min="-100" max="100" step="10">
+                <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
+                <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
+                <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spRandom">Rythme</label><span class="sp-val" id="spRandomVal"></span></div>
+                <input type="range" class="hs-range" id="spRandom" min="0" max="100" step="10">
+                <div class="sp-ends"><span>Régulier</span><span>Imprévu</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spPause">Arrêts au moment fort</label><span class="sp-val" id="spPauseVal"></span></div>
+                <input type="range" class="hs-range" id="spPause" min="0" max="6" step="0.5">
+                <div class="sp-ends"><span>Jamais</span><span>Souvent</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spDeep">Coups profonds</label><span class="sp-val" id="spDeepVal"></span></div>
+                <input type="range" class="hs-range" id="spDeep" min="0" max="6" step="0.5">
+                <div class="sp-ends"><span>Jamais</span><span>Souvent</span></div>
+            </div>
+        <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Les réglages détaillés restent dans Réglages complets › Variation › Va-et-vient.</div>
+    </div>
+</div>
 
     <main class="scroller">
+        <button type="button" class="simple-open-btn" id="simpleOpen">✨ Mode simple · Va-et-vient</button>
         <section class="card acc" aria-label="Porteuse" data-acc="carrier">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎵 Porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
             <div class="acc-body">
@@ -3924,6 +3991,68 @@ function initCanvas() {
     sCtx.scale(dpr, dpr); vCtx.scale(dpr, dpr);
 }
 
+// --- PAGE SIMPLE ---
+// Quelques curseurs pour le Va-et-vient, avec la représentation animée.
+// Chaque curseur écrit dans les mêmes réglages que la page complète.
+let simpleOpen = false;
+const fmtNum = v => String(Math.round(v * 10) / 10).replace('.', ',');
+const SIMPLE_CTLS = [
+    { id: 'spVol', get: () => Math.round(targets.volume ?? state.volume), set: v => { targets.volume = v; },
+      fmt: v => `${v} %` },
+    { id: 'spTrend', get: () => state.vvTrend, set: v => { state.vvTrend = v; },
+      fmt: v => v === 0 ? 'neutre' : v < 0 ? `plus lent ${-v} %` : `plus rapide ${v} %` },
+    // profondeur au plus lent ; au plus rapide = 30 % de celle-ci
+    { id: 'spDepth', get: () => state.vvDepthSlow, set: v => { state.vvDepthSlow = v; state.vvDepthFast = Math.round(v * 0.3); },
+      fmt: v => `jusqu'à ${v} %` },
+    { id: 'spRandom', get: () => state.vvRandom, set: v => { state.vvRandom = v; },
+      fmt: v => v === 0 ? 'régulier' : `imprévu ${v} %` },
+    { id: 'spPause', get: () => state.vvPauseOn ? state.vvPauseRate : 0,
+      set: v => { state.vvPauseOn = v > 0; if (v > 0) state.vvPauseRate = v; },
+      fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
+    { id: 'spDeep', get: () => state.vvDeepOn ? state.vvDeepRate : 0,
+      set: v => { state.vvDeepOn = v > 0; if (v > 0) state.vvDeepRate = v; },
+      fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
+];
+function simpleSyncCtl(c) {
+    const r = document.getElementById(c.id), v = c.get();
+    r.value = v;
+    document.getElementById(c.id + 'Val').textContent = c.fmt(+r.value);
+    r.style.setProperty('--hs-fill', ((+r.value - +r.min) / (+r.max - +r.min) * 100) + '%');
+}
+function simpleSyncPlay() {
+    const b = document.getElementById('spPlay');
+    if (!b) return;
+    b.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
+    b.textContent = state.playing ? '■ Stop' : '▶ Play';
+}
+function setSimpleOpen(open) {
+    simpleOpen = open;
+    document.getElementById('simplePage').hidden = !open;
+    document.body.style.overflow = open ? 'hidden' : '';
+    try { history.replaceState(null, '', open ? '#simple' : location.pathname + location.search); } catch (e) {}
+    if (!open) { syncAllUI(); return; }
+    // le mode simple s'appuie sur le Va-et-vient : on part du préréglage s'il n'est pas actif
+    if (!state.vvOn || !state.varActive) {
+        const ps = BUILTIN_PRESETS.find(p => p.name === 'Va-et-vient');
+        if (ps) applyPreset(ps.state, ps.name);
+    }
+    SIMPLE_CTLS.forEach(simpleSyncCtl);
+    simpleSyncPlay();
+}
+function initSimplePage() {
+    document.getElementById('simpleOpen').addEventListener('click', () => setSimpleOpen(true));
+    document.getElementById('simpleClose').addEventListener('click', () => setSimpleOpen(false));
+    document.getElementById('spPlay').addEventListener('click', () => document.getElementById('btnPlay').click());
+    SIMPLE_CTLS.forEach(c => {
+        const r = document.getElementById(c.id);
+        r.addEventListener('input', () => {
+            const v = r.step.includes('.') ? parseFloat(r.value) : parseInt(r.value);
+            c.set(v); simpleSyncCtl(c); saveState();
+        });
+    });
+    if (location.hash === '#simple') setSimpleOpen(true);
+}
+
 // --- REPRÉSENTATION VISUELLE DE LA VARIATION ---
 // À gauche : des lèvres stylisées. Elles se serrent et se pincent au moment
 // fort (enveloppe haute, succion) et s'entrouvrent au relâchement ; plus la
@@ -3942,9 +4071,8 @@ function vizSample(now) {
     vizHist.push({ t: now / 1000, a, env, d, tag });
     while (vizHist.length && vizHist[0].t < now / 1000 - VIZ_SPAN - 0.5) vizHist.shift();
 }
-function drawVarViz() {
-    if (!vizCanvas) vizCanvas = document.getElementById('varViz');
-    const cv = vizCanvas;
+function drawVarViz(cv) {
+    if (!cv) { if (!vizCanvas) vizCanvas = document.getElementById('varViz'); cv = vizCanvas; }
     if (!cv || !cv.offsetParent) return;
     const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
@@ -4222,7 +4350,7 @@ function animateFrame(skipDraw) {
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
     if ((animFrame & 3) === 1 && state.varMode === 'cyclic' && state.varActive && state.playing) drawVarSpeed();
-    if ((animFrame & 1) === 1) drawVarViz();
+    if ((animFrame & 1) === 1) { if (simpleOpen) drawVarViz(document.getElementById('spViz')); else drawVarViz(); }
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -4242,6 +4370,7 @@ function togglePlay() {
     if (audioInit) updateAudioParams();
     applyDnd();
     if (ANDROID_APP) { try { window.AndroidAudio.setPlaying(!!state.playing); } catch (e) {} }
+    simpleSyncPlay();
 }
 
 // --- ARRÊT AUTOMATIQUE APRÈS UNE INTERRUPTION ---
@@ -4431,7 +4560,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.48';
+const APP_VERSION = '1.49';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -4545,6 +4674,7 @@ window.addEventListener('load', () => {
     initCurveEditor();
     initCurvePresets();
     initVariation();
+    initSimplePage();
 
     function waitForLayout(attempts) {
         initCanvas();
