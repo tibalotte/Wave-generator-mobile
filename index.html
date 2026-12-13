@@ -641,7 +641,8 @@
         #vvBody[hidden] { display: none; }
         #vvBody { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
         .vv-sub { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); margin-top: 2px; }
-        .vv-line { display: grid; grid-template-columns: 92px 1fr 64px; align-items: center; gap: 8px; }
+        .vv-line { display: grid; grid-template-columns: 78px 34px 1fr 34px 58px; align-items: center; gap: 6px; }
+        .vv-line .hs-btn { width: 34px; height: 34px; min-width: 34px; font-size: 1.1rem; padding: 0; }
         .vv-line label { font-size: 0.82rem; color: var(--ink-soft); }
         .vv-line .hs-val { font-size: 0.78rem; color: var(--ink-soft); text-align: right; }
         .vv-opt { margin-top: 6px; }
@@ -903,19 +904,29 @@
                             <input type="range" class="hs-range" id="vvChange" min="2" max="30" step="1">
                             <span class="hs-val" id="vvChangeVal"></span>
                         </div>
+                        <div class="vv-line">
+                            <label for="vvRandom">Imprévu</label>
+                            <input type="range" class="hs-range" id="vvRandom" min="0" max="100" step="10">
+                            <span class="hs-val" id="vvRandomVal"></span>
+                        </div>
                         <label class="var-target-label vv-opt">
-                            <input type="checkbox" class="toggle-ios" id="vvPauseOn" aria-label="Pauses au moment fort : de temps en temps, le mouvement s'arrête en haut du cycle puis repart">
-                            <span>Pauses au moment fort</span>
+                            <input type="checkbox" class="toggle-ios" id="vvPauseOn" aria-label="Arrêts au moment fort : de temps en temps, le mouvement ralentit doucement jusqu'à s'arrêter en haut du cycle, puis repart doucement">
+                            <span>Arrêts au moment fort</span>
                         </label>
                         <div class="vv-line" data-vv-for="vvPauseOn">
-                            <label for="vvPauseEvery">Toutes les</label>
-                            <input type="range" class="hs-range" id="vvPauseEvery" min="10" max="120" step="5">
-                            <span class="hs-val" id="vvPauseEveryVal"></span>
+                            <label for="vvPauseRate">Fréquence</label>
+                            <input type="range" class="hs-range" id="vvPauseRate" min="0.5" max="6" step="0.5">
+                            <span class="hs-val" id="vvPauseRateVal"></span>
                         </div>
                         <div class="vv-line" data-vv-for="vvPauseOn">
                             <label for="vvPauseLen">Durée</label>
-                            <input type="range" class="hs-range" id="vvPauseLen" min="1" max="8" step="0.5">
+                            <input type="range" class="hs-range" id="vvPauseLen" min="0.5" max="8" step="0.5">
                             <span class="hs-val" id="vvPauseLenVal"></span>
+                        </div>
+                        <div class="vv-line" data-vv-for="vvPauseOn">
+                            <label for="vvPauseApproach">Douceur</label>
+                            <input type="range" class="hs-range" id="vvPauseApproach" min="1" max="6" step="0.5">
+                            <span class="hs-val" id="vvPauseApproachVal"></span>
                         </div>
                         <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvArcOn" aria-label="Montée sur la séance : la tendance glisse toute seule, lent au début, de plus en plus rapide, puis retour au calme">
@@ -926,21 +937,36 @@
                             <input type="range" class="hs-range" id="vvArcMin" min="2" max="30" step="1">
                             <span class="hs-val" id="vvArcMinVal"></span>
                         </div>
+                        <div class="vv-line" data-vv-for="vvArcOn">
+                            <label for="vvArcAmt">Ampleur</label>
+                            <input type="range" class="hs-range" id="vvArcAmt" min="10" max="100" step="5">
+                            <span class="hs-val" id="vvArcAmtVal"></span>
+                        </div>
                         <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvSwapOn" aria-label="Pieuvre et Succion selon l'allure : la courbe dessinée quand c'est lent, son miroir quand c'est rapide">
                             <span>Courbe selon l'allure ⇄</span>
                         </label>
                         <label class="var-target-label vv-opt">
-                            <input type="checkbox" class="toggle-ios" id="vvDeepOn" aria-label="Coup profond isolé : de temps en temps, un seul cycle lent et profond">
-                            <span>Coup profond isolé</span>
+                            <input type="checkbox" class="toggle-ios" id="vvDeepOn" aria-label="Coup profond : de temps en temps, on glisse doucement vers un cycle lent et plus profond, puis on revient">
+                            <span>Coup profond</span>
                         </label>
                         <div class="vv-line" data-vv-for="vvDeepOn">
-                            <label for="vvDeepEvery">Toutes les</label>
-                            <input type="range" class="hs-range" id="vvDeepEvery" min="8" max="90" step="2">
-                            <span class="hs-val" id="vvDeepEveryVal"></span>
+                            <label for="vvDeepRate">Fréquence</label>
+                            <input type="range" class="hs-range" id="vvDeepRate" min="0.5" max="6" step="0.5">
+                            <span class="hs-val" id="vvDeepRateVal"></span>
+                        </div>
+                        <div class="vv-line" data-vv-for="vvDeepOn">
+                            <label for="vvDeepAmt">Intensité</label>
+                            <input type="range" class="hs-range" id="vvDeepAmt" min="0" max="100" step="5">
+                            <span class="hs-val" id="vvDeepAmtVal"></span>
+                        </div>
+                        <div class="vv-line" data-vv-for="vvDeepOn">
+                            <label for="vvDeepLen">Douceur</label>
+                            <input type="range" class="hs-range" id="vvDeepLen" min="2" max="12" step="1">
+                            <span class="hs-val" id="vvDeepLenVal"></span>
                         </div>
                         <div class="vv-now" id="vvNow" aria-live="off"></div>
-                        <div class="curve-hint">Le rythme accélère ou ralentit un peu au hasard ; la profondeur suit : plus c'est lent, plus c'est profond. − / + : penche vers plus lent ou plus rapide, sans arrêter le hasard. Remplace Variation › Rythme et Profondeur.<br>Pauses : le mouvement s'arrête en haut du cycle (moment fort), plus souvent quand c'est lent. Montée : la tendance va seule de lent à rapide, puis revient au calme ; − / + s'y ajoute. Courbe selon l'allure : courbe dessinée quand c'est lent, son miroir quand c'est rapide (plutôt avec l'Alternance coupée). Coup profond : un seul cycle lent et plus profond, puis on reprend.</div>
+                        <div class="curve-hint">Le rythme accélère ou ralentit un peu au hasard ; la profondeur suit : plus c'est lent, plus c'est profond. − / + : penche vers plus lent ou plus rapide, sans arrêter le hasard. Remplace Variation › Rythme et Profondeur.<br>Tout se fait en douceur, sans à-coup. Imprévu : 0 = l'allure suit seulement la tendance, tout à fait prévisible. Arrêts : le mouvement ralentit jusqu'à s'arrêter en haut du cycle (moment fort), puis repart ; Fréquence = arrêts par minute, Douceur = temps pour ralentir et repartir. Montée : la tendance va seule de lent à rapide, puis revient au calme ; − / + s'y ajoute. Courbe selon l'allure : courbe dessinée quand c'est lent, son miroir quand c'est rapide (plutôt avec l'Alternance coupée). Coup profond : on glisse vers un cycle lent et plus profond, puis on revient ; Intensité = profondeur en plus.</div>
                     </div>
                 </div>
                 <div class="var-targets">
@@ -1370,10 +1396,11 @@ const defaultState = {
     vvOn: false, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0,
     vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6,
     // Va-et-vient, options (v1.45)
-    vvPauseOn: false, vvPauseEvery: 30, vvPauseLen: 2.5,
-    vvArcOn: false, vvArcMin: 8,
+    vvRandom: 60,
+    vvPauseOn: false, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
+    vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
-    vvDeepOn: false, vvDeepEvery: 20
+    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1423,10 +1450,16 @@ function loadState() {
     state.vvDepthSlow = Math.max(0, Math.min(80, state.vvDepthSlow ?? 28));
     state.vvDepthFast = Math.max(0, Math.min(80, state.vvDepthFast ?? 8));
     state.vvChange = Math.max(2, Math.min(30, state.vvChange ?? 6));
-    state.vvPauseEvery = Math.max(10, Math.min(120, state.vvPauseEvery ?? 30));
-    state.vvPauseLen   = Math.max(1, Math.min(8, state.vvPauseLen ?? 2.5));
+    state.vvRandom     = Math.max(0, Math.min(100, state.vvRandom ?? 60));
+    state.vvPauseRate  = Math.max(0.5, Math.min(6, state.vvPauseRate ?? 2));
+    state.vvPauseLen   = Math.max(0.5, Math.min(8, state.vvPauseLen ?? 2.5));
+    state.vvPauseApproach = Math.max(1, Math.min(6, state.vvPauseApproach ?? 2.5));
     state.vvArcMin     = Math.max(2, Math.min(30, state.vvArcMin ?? 8));
-    state.vvDeepEvery  = Math.max(8, Math.min(90, state.vvDeepEvery ?? 20));
+    state.vvArcAmt     = Math.max(10, Math.min(100, state.vvArcAmt ?? 65));
+    state.vvDeepRate   = Math.max(0.5, Math.min(6, state.vvDeepRate ?? 2));
+    state.vvDeepAmt    = Math.max(0, Math.min(100, state.vvDeepAmt ?? 30));
+    state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
+    delete state.vvPauseEvery; delete state.vvDeepEvery;
     state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
     state.varAttackDepth  = Math.max(5, Math.min(60, state.varAttackDepth  ?? 30));
@@ -1521,8 +1554,8 @@ const BUILTIN_PRESETS = [
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
         vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6,
-        vvPauseOn: true, vvPauseEvery: 30, vvPauseLen: 2.5,
-        vvArcOn: true, vvArcMin: 8, vvDeepOn: true, vvDeepEvery: 20,
+        vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
+        vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
     // Va-et-vient ⇄ : même chose, mais sans Alternance : la courbe passe de
@@ -1535,8 +1568,8 @@ const BUILTIN_PRESETS = [
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
         vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6,
-        vvPauseOn: true, vvPauseEvery: 30, vvPauseLen: 2.5,
-        vvArcOn: true, vvArcMin: 8, vvSwapOn: true, vvDeepOn: true, vvDeepEvery: 20,
+        vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
+        vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvSwapOn: true, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
 ];
@@ -2662,7 +2695,7 @@ function sampleEnv(ph) {
     if (!state.envAlt) return sampleCustomCurve(ph);
     return ph < 0.5 ? sampleCustomCurve(ph * 2) : sampleCustomCurve(2 - ph * 2);
 }
-function modRateHz() { return (vv && vv.pausing) ? 0 : state.rythm / envCycles(); }
+function modRateHz() { return state.rythm / envCycles() * (vv ? vv.mul : 1); }
 function panSyncMult() { const m = PAN_MULTS[state.panSync]; return m === null ? null : m * envCycles(); }
 
 function pt2cv(pt, w, h) { return { x: pt.x * w, y: (1 - pt.y) * h }; }
@@ -3139,7 +3172,7 @@ function tickVariation(ts) {
     const running = state.varActive && state.playing;
     if (!(running && state.varCurveOn)) stopCurveVariation();
     if (!running) stopGesture();
-    if (!(running && state.vvOn) && (vv.pausing || vv.deep)) { vvEndPause(); vv.deep = false; }
+    if (!(running && state.vvOn) && (vv.pause !== 'idle' || vv.deep || vv.mul !== 1)) { vv.pause = 'idle'; vv.deep = false; vv.deepAmt = 0; vvSetMul(1); }
     if (!(running && state.varShapeOn) && liveShape !== null) {
         liveShape = null;
     }
@@ -3193,21 +3226,29 @@ function tickVariation(ts) {
 }
 
 // Va-et-vient : une « allure » x (0 = au plus lent, 1 = au plus rapide) avance
-// par petits pas au hasard, un peu plus vite ou un peu moins vite, environ
-// toutes les vvChange secondes ; les pas sont reliés par une spline
-// (accélérations et ralentissements progressifs, jamais de saut). La tendance
-// déplace le point d'équilibre vers lequel l'allure revient : elle continue
-// de varier, mais passe plus de temps du côté lent ou rapide.
+// par petits pas, un peu plus vite ou un peu moins vite, environ toutes les
+// vvChange secondes ; les pas sont reliés par une spline (accélérations et
+// ralentissements progressifs, jamais de saut). La tendance déplace le point
+// d'équilibre vers lequel l'allure revient. L'Imprévu règle la taille des
+// pas au hasard : à 0, l'allure suit seulement la tendance (prévisible).
 //   rythme     = lent × (rapide / lent)^x  (progression perçue régulière)
 //   profondeur = au plus lent → au plus rapide, linéaire en x
-var vv = { t: 0, p: null, x: 0.5, shown: 0,
-    pausing: false, pauseEnd: 0, pauseNext: 0, pauseArmed: false, prevEnv: 0, envMax: 1,
-    arcT: 0, deepNext: 0, deepArmed: false, deep: false, prevPulse: 0 };
-// Montée sur la séance : tendance ajoutée, de −60 (lent) à +70 (rapide) sur
-// les trois premiers quarts, puis retour au calme sur le dernier quart.
+// Tout ce qui suit est progressif : aucun changement d'un coup.
+var vv = { t: 0, p: null, x: 0.5, shown: 0, mul: 1,
+    // arrêt : 'idle' | 'decel' | 'hold' | 'accel'
+    pause: 'idle', pT0: 0, pT: 1, pEnd: 0, pauseNext: 0,
+    arcT: 0,
+    // coup profond : amt 0 → 1 → 0 (montée, tenue, descente)
+    deep: false, dT0: 0, deepNext: 0, deepAmt: 0 };
+const vvSmooth = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
+const vvImp = () => state.vvRandom / 100;
+// délai moyen ± une part d'imprévu (0 → toujours le même délai)
+const vvRand = mean => mean * (1 + (Math.random() * 2 - 1) * 0.4 * vvImp());
+// Montée sur la séance : de lent à rapide sur les trois premiers quarts,
+// retour au calme sur le dernier quart ; ± Amplitude points de tendance.
 function vvArcTrend(p) {
-    const sm = q => q * q * (3 - 2 * q);
-    return p < 0.75 ? -60 + 130 * sm(p / 0.75) : 70 - 130 * sm((p - 0.75) / 0.25);
+    const f = p < 0.75 ? -1 + 2 * vvSmooth(p / 0.75) : 1 - 2 * vvSmooth((p - 0.75) / 0.25);
+    return f * state.vvArcAmt;
 }
 function vvTrendNow() {
     const a = state.vvArcOn ? vvArcTrend(vv.arcT) : 0;
@@ -3215,71 +3256,89 @@ function vvTrendNow() {
 }
 function vvNextStep(prev) {
     const mean = 0.5 + 0.42 * vvTrendNow() / 100;
-    const next = prev + (Math.random() * 2 - 1) * 0.45 + (mean - prev) * 0.25;
+    const next = prev + (Math.random() * 2 - 1) * 0.6 * vvImp() + (mean - prev) * 0.3;
     return Math.max(0, Math.min(1, next));
+}
+function vvSetMul(m) {
+    if (Math.abs(m - vv.mul) < 1e-4 && !(m === 0 && vv.mul !== 0) && !(m === 1 && vv.mul !== 1)) return;
+    vv.mul = m;
+    if (audioInit) updateAudioParams();
 }
 function vvReset() {
     vv.p = null; vv.t = 0; vv.arcT = 0;
-    vv.pauseNext = vv.deepNext = 0; vv.pauseArmed = vv.deepArmed = false;
-    vvEndPause(); vvEndDeep();
+    vv.pauseNext = vv.deepNext = 0;
+    vv.pause = 'idle'; vv.deep = false; vv.deepAmt = 0;
+    vvSetMul(1);
 }
-const vvRand = (mean) => mean * (0.6 + Math.random() * 0.8);
-// Hauteur maximale de l'enveloppe jouée (le moment fort)
-function vvEnvMax() { let m = 0; for (let i = 0; i < 128; i++) m = Math.max(m, sampleEnv(i / 128)); return m; }
-function vvEndPause() {
-    if (!vv.pausing) return;
-    vv.pausing = false;
-    if (audioInit) updateAudioParams();
+// Prochain moment fort de l'enveloppe à au moins dMin de phase devant ph :
+// on avance jusqu'au haut de la courbe, puis jusqu'au sommet du plateau.
+function vvNextPeak(ph, dMin) {
+    let m = 0; for (let i = 0; i < 256; i++) m = Math.max(m, sampleEnv(i / 256));
+    const N = 1024;
+    let j = Math.ceil(dMin * N);
+    for (let k = 0; k < 2 * N && sampleEnv((ph + j / N) % 1) < m - 0.01; k++) j++;
+    while (j < 3 * N && sampleEnv((ph + (j + 1) / N) % 1) >= sampleEnv((ph + j / N) % 1) - 1e-6
+           && sampleEnv((ph + (j + 1) / N) % 1) > m - 0.01 && (j + 1) / N - dMin < 0.25) j++;
+    return j / N;
 }
-function vvEndDeep() {
-    if (!vv.deep) return;
-    vv.deep = false;
-    const v = vvValues(vv.x);
-    targets.rythm = v.rythm; targets.depth = v.depth;
+// Arrêts au moment fort : on ralentit en douceur de façon à arriver pile au
+// haut du cycle à vitesse nulle (distance parcourue = vitesse × durée / 2),
+// on y reste, puis on repart en douceur.
+function vvPauseTick(now) {
+    const r0 = state.rythm / envCycles();
+    if (vv.pause === 'idle') {
+        if (!state.vvPauseOn) { vv.pauseNext = 0; return; }
+        if (vv.deep) return;                               // attend la fin du coup profond
+        if (!vv.pauseNext) vv.pauseNext = now + vvRand(60 / state.vvPauseRate);
+        // côté rapide, l'arrêt attend un peu un moment plus lent (au plus 8 s)
+        if (now < vv.pauseNext || (vv.x > 0.6 && now < vv.pauseNext + 8)) return;
+        if (r0 <= 0) return;
+        const d = vvNextPeak(currentPhaseIntegrator, r0 * state.vvPauseApproach / 2);
+        vv.pause = 'decel'; vv.pT0 = now; vv.pT = 2 * d / r0;
+        vv.pauseNext = now + vvRand(60 / state.vvPauseRate);   // compté d'un début d'arrêt au suivant
+        targets.rythm = state.rythm;                       // le rythme ne bouge plus pendant l'arrêt
+    }
+    if (vv.pause === 'decel') {
+        const q = (now - vv.pT0) / vv.pT;
+        if (q >= 1) {
+            vv.pause = 'hold';
+            vv.pEnd = now + vvRand(state.vvPauseLen) * (1.15 - 0.3 * vv.x);   // un peu plus long quand c'est lent
+            vvSetMul(0);
+        } else vvSetMul(1 - vvSmooth(q));
+    }
+    if (vv.pause === 'hold' && (now >= vv.pEnd || !state.vvPauseOn)) { vv.pause = 'accel'; vv.pT0 = now; vv.pT = state.vvPauseApproach; }
+    if (vv.pause === 'accel') {
+        const q = (now - vv.pT0) / vv.pT;
+        if (q >= 1) {
+            vv.pause = 'idle'; vv.pauseNext = Math.max(vv.pauseNext, now + 4); vvSetMul(1);
+            if (vv.deepNext) vv.deepNext = Math.max(vv.deepNext, now + 6);   // un temps calme avant un coup profond
+        }
+        else vvSetMul(vvSmooth(q));
+    }
 }
-// Pauses, montée, coup profond : appelé à chaque image, avant le calcul du
-// rythme. Renvoie vrai si le rythme ne doit pas suivre l'allure (coup profond).
+// Coup profond : on glisse peu à peu vers un rythme plus lent et une
+// profondeur plus grande, on y reste le temps d'un cycle lent, puis on
+// revient tout aussi doucement à l'allure en cours.
+function vvDeepTick(now) {
+    if (!vv.deep) {
+        vv.deepAmt = 0;
+        if (!state.vvDeepOn || vv.pause !== 'idle') { if (!state.vvDeepOn) vv.deepNext = 0; return; }
+        if (!vv.deepNext) vv.deepNext = now + vvRand(60 / state.vvDeepRate);
+        if (now < vv.deepNext) return;
+        vv.deep = true; vv.dT0 = now; vv.deepNext = now + vvRand(60 / state.vvDeepRate);
+    }
+    const L = state.vvDeepLen, H = 1 / Math.min(state.vvSlow, state.vvFast) / 0.85, t = now - vv.dT0;
+    if (t < L) vv.deepAmt = vvSmooth(t / L);
+    else if (t < L + H) vv.deepAmt = 1;
+    else if (t < 2 * L + H) vv.deepAmt = 1 - vvSmooth((t - L - H) / L);
+    else { vv.deep = false; vv.deepAmt = 0; vv.deepNext = Math.max(vv.deepNext, now + 4); }
+}
 function vvEvents(ts, dt) {
     const now = ts / 1000;
     if (state.vvArcOn) vv.arcT = (vv.arcT + dt / (state.vvArcMin * 60)) % 1;
-    // Pause : armée au hasard (plus souvent quand l'allure est lente), elle
-    // démarre quand l'enveloppe atteint son moment fort. Là, la courbe est
-    // à plat : l'arrêt et la reprise ne font aucun saut.
-    if (vv.pausing && (now >= vv.pauseEnd || !state.vvPauseOn)) { vvEndPause(); vv.pauseNext = now + vvRand(state.vvPauseEvery); }
-    if (state.vvPauseOn && !vv.pausing && !vv.deep) {
-        if (!vv.pauseNext) vv.pauseNext = now + vvRand(state.vvPauseEvery);
-        if (!vv.pauseArmed && now >= vv.pauseNext) {
-            // côté rapide, la pause attend un moment plus lent (jusqu'à 2 × le délai)
-            if (vv.x < 0.6 || now >= vv.pauseNext + state.vvPauseEvery) { vv.pauseArmed = true; vv.envMax = vvEnvMax(); }
-        }
-        const e = sampleEnv(currentPhaseIntegrator);
-        if (vv.pauseArmed && e >= vv.envMax - 0.015 && e >= vv.prevEnv - 1e-4) {
-            vv.pauseArmed = false; vv.pausing = true;
-            vv.pauseEnd = now + vvRand(state.vvPauseLen) * (1.3 - 0.6 * vv.x);   // plus longue quand c'est lent
-            if (audioInit) updateAudioParams();
-        }
-        vv.prevEnv = e;
-    } else if (!state.vvPauseOn) { vv.pauseArmed = false; vv.pauseNext = 0; }
-    // Coup profond : au début d'une pulsation, un seul cycle lent et plus
-    // profond, puis retour en douceur à l'allure en cours.
-    const pulse = (currentPhaseIntegrator * envCycles()) % 1;
-    const wrapped = pulse < vv.prevPulse - 0.5;
-    vv.prevPulse = pulse;
-    if (vv.deep && (wrapped || !state.vvDeepOn)) { vvEndDeep(); vv.deepNext = now + vvRand(state.vvDeepEvery); }
-    else if (state.vvDeepOn && !vv.deep && !vv.pausing) {
-        if (!vv.deepNext) vv.deepNext = now + vvRand(state.vvDeepEvery);
-        if (now >= vv.deepNext) vv.deepArmed = true;
-        if (vv.deepArmed && wrapped) {
-            vv.deepArmed = false; vv.deep = true;
-            const lo = Math.min(state.vvSlow, state.vvFast);
-            const deepest = Math.max(state.vvDepthSlow, state.vvDepthFast);
-            state.rythm = targets.rythm = lo * 0.85;            // tout de suite : un seul cycle
-            targets.depth = Math.min(80, deepest * 1.2 + 2);
-            syncKnob('rythm');
-            if (audioInit) updateAudioParams();
-        }
-    } else if (!state.vvDeepOn) { vv.deepArmed = false; vv.deepNext = 0; }
-    return vv.deep;
+    vvDeepTick(now);
+    vvPauseTick(now);
+    return vv.pause !== 'idle';
 }
 function vvValues(x) {
     const lo = Math.min(state.vvSlow, state.vvFast), hi = Math.max(state.vvSlow, state.vvFast);
@@ -3299,13 +3358,19 @@ function tickVaEtVient(ts, dt) {
     vv.x = Math.max(0, Math.min(1, 0.5 * (2*p1 + (-p0 + p2)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t2 + (-p0 + 3*p1 - 3*p2 + p3)*t3)));
     const held = vvEvents(ts, dt);
     const v = vvValues(vv.x);
+    if (vv.deepAmt > 0) {
+        const lo = Math.min(state.vvSlow, state.vvFast);
+        const deepest = Math.min(80, Math.max(state.vvDepthSlow, state.vvDepthFast) * (1 + state.vvDeepAmt / 100));
+        v.rythm += (lo * 0.85 - v.rythm) * vv.deepAmt;
+        v.depth += (deepest - v.depth) * vv.deepAmt;
+    }
     if (!held && Math.abs(v.rythm - (targets.rythm ?? state.rythm)) > 0.0005) targets.rythm = v.rythm;
     if (!held && Math.abs(v.depth - (targets.depth ?? state.depth)) > 0.05) targets.depth = v.depth;
     if (ts - vv.shown > 300) {
         vv.shown = ts;
         const el = document.getElementById('vvNow');
         if (el && el.offsetParent) {
-            const tag = vv.pausing ? ' · pause' : vv.deep ? ' · coup profond' : '';
+            const tag = vv.pause === 'decel' ? ' · ralentit' : vv.pause === 'hold' ? ' · arrêt' : vv.pause === 'accel' ? ' · repart' : vv.deep ? ' · coup profond' : '';
             const arc = state.vvArcOn ? ` · séance ${Math.round(vv.arcT * 100)} %` : '';
             el.textContent = `Maintenant : ${state.rythm.toFixed(2).replace('.', ',')} /s · profondeur ${Math.round(state.depth)} %${tag}${arc}`;
         }
@@ -3494,10 +3559,15 @@ const VV_SLIDERS = [
     { id: 'vvDepthSlow', key: 'vvDepthSlow', fmt: v => `${v} %`,     parse: parseInt },
     { id: 'vvDepthFast', key: 'vvDepthFast', fmt: v => `${v} %`,     parse: parseInt },
     { id: 'vvChange',    key: 'vvChange',    fmt: v => `~${v} s`,    parse: parseInt },
-    { id: 'vvPauseEvery', key: 'vvPauseEvery', fmt: v => `~${v} s`,  parse: parseInt },
+    { id: 'vvRandom',    key: 'vvRandom',    fmt: v => +v === 0 ? 'aucun' : `${v} %`, parse: parseInt },
+    { id: 'vvPauseRate', key: 'vvPauseRate', fmt: v => `${String(v).replace('.', ',')} /min`, parse: parseFloat },
     { id: 'vvPauseLen',  key: 'vvPauseLen',  fmt: v => `~${String(v).replace('.', ',')} s`, parse: parseFloat },
+    { id: 'vvPauseApproach', key: 'vvPauseApproach', fmt: v => `${String(v).replace('.', ',')} s`, parse: parseFloat },
     { id: 'vvArcMin',    key: 'vvArcMin',    fmt: v => `${v} min`,   parse: parseInt },
-    { id: 'vvDeepEvery', key: 'vvDeepEvery', fmt: v => `~${v} s`,    parse: parseInt },
+    { id: 'vvArcAmt',    key: 'vvArcAmt',    fmt: v => `${v} %`,     parse: parseInt },
+    { id: 'vvDeepRate',  key: 'vvDeepRate',  fmt: v => `${String(v).replace('.', ',')} /min`, parse: parseFloat },
+    { id: 'vvDeepAmt',   key: 'vvDeepAmt',   fmt: v => `+${v} %`,    parse: parseInt },
+    { id: 'vvDeepLen',   key: 'vvDeepLen',   fmt: v => `${v} s`,     parse: parseInt },
 ];
 const VV_TOGGLES = ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn'];
 function syncVvSlider(d) {
@@ -3541,7 +3611,24 @@ function initVaEtVient() {
     });
     VV_SLIDERS.forEach(d => {
         const r = document.getElementById(d.id);
-        r.addEventListener('input', () => { state[d.key] = d.parse(r.value); syncVvSlider(d); saveState(); });
+        const set = v => {
+            const st = +r.step, mn = +r.min, mx = +r.max;
+            state[d.key] = d.parse(String(Math.max(mn, Math.min(mx, Math.round(v / st) * st)).toFixed(2)));
+            syncVvSlider(d); saveState();
+        };
+        r.addEventListener('input', () => set(d.parse(r.value)));
+        // − / + de part et d'autre du curseur (lignes compactes)
+        const line = r.closest('.vv-line');
+        if (line) {
+            const mk = (txt, dir) => {
+                const b = document.createElement('button');
+                b.type = 'button'; b.className = 'hs-btn'; b.textContent = txt;
+                b.setAttribute('aria-label', (dir < 0 ? 'Diminuer ' : 'Augmenter ') + (line.querySelector('label').textContent));
+                holdRepeat(b, () => set(state[d.key] + dir * +r.step));
+                return b;
+            };
+            r.before(mk('−', -1)); r.after(mk('+', 1));
+        }
     });
     VV_TOGGLES.forEach(k => document.getElementById(k).addEventListener('change', e => {
         state[k] = e.target.checked;
@@ -4169,7 +4256,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.45';
+const APP_VERSION = '1.46';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
