@@ -810,9 +810,21 @@
                 <button type="button" class="seg-btn" data-sens="flip" aria-label="Retournement : passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">Retournement ↕</button>
             </div>
             <div id="spFlipBox" hidden>
-                <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spFlip">Retournement</label><span class="sp-val" id="spFlipVal"></span></div>
-                <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10" style="width:100%">
-                <div class="sp-ends"><span>Souvent</span><span>Rarement</span></div>
+                <div class="seg-row seg-row-2" id="spFlipMode" role="group" aria-label="Rythme du retournement" style="margin-top:12px">
+                    <button type="button" class="seg-btn" data-fmode="free" aria-label="Le retournement suit son propre rythme">À son rythme</button>
+                    <button type="button" class="seg-btn" data-fmode="arc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">Avec la montée</button>
+                </div>
+                <div id="spFlipFree">
+                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spFlip">Retournement</label><span class="sp-val" id="spFlipVal"></span></div>
+                    <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10" style="width:100%">
+                    <div class="sp-ends"><span>Souvent</span><span>Rarement</span></div>
+                </div>
+                <div id="spFlipArcBox" hidden>
+                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spArc">Durée de la séance</label><span class="sp-val" id="spArcVal"></span></div>
+                    <input type="range" class="hs-range" id="spArc" min="2" max="30" step="1" style="width:100%">
+                    <div class="sp-ends"><span>Courte</span><span>Longue</span></div>
+                    <div class="sp-ends" style="margin-top:8px"><span>Calme : Pieuvre inversée → sommet : Pieuvre → retour au calme</span></div>
+                </div>
             </div>
         </div>
             <div class="sp-ctl">
@@ -1035,7 +1047,11 @@
                             <input type="checkbox" class="toggle-ios" id="vvFlipOn" aria-label="Retournement : la courbe passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">
                             <span>Retournement ↕</span>
                         </label>
-                        <div class="vv-line" data-vv-for="vvFlipOn">
+                        <label class="var-target-label vv-opt" data-vv-for="vvFlipOn" style="margin-left:8px">
+                            <input type="checkbox" class="toggle-ios" id="vvFlipArc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">
+                            <span>Suit la montée de la séance</span>
+                        </label>
+                        <div class="vv-line" data-vv-for="vvFlipOn" id="vvFlipSecLine">
                             <label for="vvFlipSec">Aller-retour</label>
                             <input type="range" class="hs-range" id="vvFlipSec" min="30" max="300" step="10">
                             <span class="hs-val" id="vvFlipSecVal"></span>
@@ -1495,7 +1511,7 @@ const defaultState = {
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
     vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
-    vvFlipOn: false, vvFlipSec: 90
+    vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1715,7 +1731,7 @@ function applyPreset(ps, name) {
     state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
     // anciens presets perso : sans Va-et-vient ni Extrémités
     if (ps.vvOn === undefined) state.vvOn = false;
-    ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
+    ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn', 'vvFlipArc'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
     if (ps.varEndOn === undefined) state.varEndOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -3360,10 +3376,10 @@ const vvImp = () => state.vvRandom / 100;
 const vvRand = mean => mean * (1 + (Math.random() * 2 - 1) * 0.4 * vvImp());
 // Montée sur la séance : de lent à rapide sur les trois premiers quarts,
 // retour au calme sur le dernier quart ; ± Amplitude points de tendance.
-function vvArcTrend(p) {
-    const f = p < 0.75 ? -1 + 2 * vvSmooth(p / 0.75) : 1 - 2 * vvSmooth((p - 0.75) / 0.25);
-    return f * state.vvArcAmt;
+function vvArcShape(p) {   // −1 (calme) → +1 (sommet, aux trois quarts) → −1
+    return p < 0.75 ? -1 + 2 * vvSmooth(p / 0.75) : 1 - 2 * vvSmooth((p - 0.75) / 0.25);
 }
+function vvArcTrend(p) { return vvArcShape(p) * state.vvArcAmt; }
 function vvTrendNow() {
     const a = state.vvArcOn ? vvArcTrend(vv.arcT) : 0;
     return Math.max(-100, Math.min(100, state.vvTrend + a));
@@ -3454,7 +3470,11 @@ function vvEvents(ts, dt) {
     // inversée en vvFlipSec secondes. Double lissage : on reste longtemps
     // sur chaque forme et on traverse plus vite le milieu, où le geste
     // s'aplatit (intensité moyenne, calme).
-    if (state.vvFlipOn) {
+    // Avec la montée : Pieuvre inversée au calme, Pieuvre au sommet de la
+    // séance, retour à la Pieuvre inversée pendant le retour au calme.
+    if (state.vvFlipOn && state.vvFlipArc && state.vvArcOn) {
+        vv.flip = vvSmooth(vvSmooth((vvArcShape(vv.arcT) + 1) / 2));
+    } else if (state.vvFlipOn) {
         vv.flipT = (vv.flipT + dt / state.vvFlipSec) % 1;
         vv.flip = vvSmooth(vvSmooth(0.5 - 0.5 * Math.cos(2 * Math.PI * vv.flipT)));
     } else { vv.flipT = 0; vv.flip = 0; }
@@ -3693,7 +3713,7 @@ const VV_SLIDERS = [
     { id: 'vvDeepLen',   key: 'vvDeepLen',   fmt: v => `${v} s`,     parse: parseInt },
     { id: 'vvFlipSec',   key: 'vvFlipSec',   fmt: v => v >= 60 ? `${fmtNum(v / 60)} min` : `${v} s`, parse: parseInt },
 ];
-const VV_TOGGLES = ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn'];
+const VV_TOGGLES = ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn', 'vvFlipArc'];
 function syncVvSlider(d) {
     const r = document.getElementById(d.id), val = document.getElementById(d.id + 'Val');
     if (!r) return;
@@ -3714,6 +3734,8 @@ function syncVaEtVient() {
         if (t) t.checked = !!state[k];
         document.querySelectorAll(`[data-vv-for="${k}"]`).forEach(el => { el.hidden = !state[k]; });
     });
+    // avec la montée, la durée de l'aller-retour est celle de la séance
+    if (state.vvFlipOn && state.vvFlipArc) document.getElementById('vvFlipSecLine').hidden = true;
     if (!state.vvOn) document.getElementById('vvNow').textContent = '';
 }
 function initVaEtVient() {
@@ -3758,6 +3780,7 @@ function initVaEtVient() {
         state[k] = e.target.checked;
         if (k === 'vvArcOn') vv.arcT = 0;
         if (k === 'vvFlipOn') { vv.flipT = 0; vv.flip = 0; }
+        if (k === 'vvFlipArc' && state.vvFlipArc && !state.vvArcOn) { state.vvArcOn = true; vv.arcT = 0; }
         syncVaEtVient(); saveState();
     }));
     const stepTrend = dv => { state.vvTrend = Math.max(-100, Math.min(100, state.vvTrend + dv)); syncVvSlider(VV_SLIDERS[0]); saveState(); };
@@ -4114,8 +4137,13 @@ function syncSimpleSens() {
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.sens === k ? 'true' : 'false'));
     document.getElementById('spSensVal').textContent = SENS_LABEL[k];
     document.getElementById('spFlipBox').hidden = k !== 'flip';
-    simpleSyncCtl(SP_FLIP);
+    const arc = !!(state.vvFlipArc && state.vvArcOn);
+    document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.setAttribute('aria-pressed', (b.dataset.fmode === 'arc') === arc ? 'true' : 'false'));
+    document.getElementById('spFlipFree').hidden = arc;
+    document.getElementById('spFlipArcBox').hidden = !arc;
+    simpleSyncCtl(SP_FLIP); simpleSyncCtl(SP_ARC);
 }
+const SP_ARC = { id: 'spArc', get: () => state.vvArcMin, set: v => { state.vvArcMin = v; }, fmt: v => `${v} min` };
 const SP_FLIP = { id: 'spFlip', get: () => state.vvFlipSec, set: v => { state.vvFlipSec = v; },
     fmt: v => `aller-retour en ${v >= 60 ? fmtNum(v / 60) + ' min' : v + ' s'}` };
 function setSimpleSens(k) {
@@ -4129,6 +4157,12 @@ function setSimpleSens(k) {
 }
 function initSimplePage() {
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
+    document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.addEventListener('click', () => {
+        state.vvFlipArc = b.dataset.fmode === 'arc';
+        if (state.vvFlipArc && !state.vvArcOn) { state.vvArcOn = true; vv.arcT = 0; }
+        saveState(); syncSimpleSens(); syncVaEtVient();
+    }));
+    document.getElementById('spArc').addEventListener('input', e => { SP_ARC.set(parseInt(e.target.value)); simpleSyncCtl(SP_ARC); saveState(); syncVaEtVient(); });
     document.getElementById('spFlip').addEventListener('input', e => { SP_FLIP.set(parseInt(e.target.value)); simpleSyncCtl(SP_FLIP); saveState(); syncVaEtVient(); });
     document.getElementById('simpleOpen').addEventListener('click', () => setSimpleOpen(true));
     document.getElementById('simpleClose').addEventListener('click', () => setSimpleOpen(false));
@@ -4650,7 +4684,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.51';
+const APP_VERSION = '1.52';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
