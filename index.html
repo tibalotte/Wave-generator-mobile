@@ -803,10 +803,16 @@
         <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
         <div class="sp-ctl">
             <div class="sp-row1"><span class="sp-name">Sensation</span><span class="sp-val" id="spSensVal"></span></div>
-            <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Sensation : forme du geste">
+            <div class="seg-row seg-row-2" id="spSens" role="group" aria-label="Sensation : forme du geste">
                 <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Pieuvre inversée : la même courbe à chaque cycle">Pieuvre inversée</button>
                 <button type="button" class="seg-btn" data-sens="alt" aria-label="Alternance : Pieuvre inversée puis Succion inversée, un cycle sur deux">Alternance</button>
                 <button type="button" class="seg-btn" data-sens="allure" aria-label="Selon l'allure : Pieuvre inversée quand c'est lent, Succion inversée quand c'est rapide">Selon l'allure</button>
+                <button type="button" class="seg-btn" data-sens="flip" aria-label="Retournement : passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">Retournement ↕</button>
+            </div>
+            <div id="spFlipBox" hidden>
+                <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spFlip">Retournement</label><span class="sp-val" id="spFlipVal"></span></div>
+                <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10" style="width:100%">
+                <div class="sp-ends"><span>Souvent</span><span>Rarement</span></div>
             </div>
         </div>
             <div class="sp-ctl">
@@ -1025,6 +1031,15 @@
                             <input type="checkbox" class="toggle-ios" id="vvSwapOn" aria-label="Pieuvre et Succion selon l'allure : la courbe dessinée quand c'est lent, son miroir quand c'est rapide">
                             <span>Courbe selon l'allure ⇄</span>
                         </label>
+                        <label class="var-target-label vv-opt">
+                            <input type="checkbox" class="toggle-ios" id="vvFlipOn" aria-label="Retournement : la courbe passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">
+                            <span>Retournement ↕</span>
+                        </label>
+                        <div class="vv-line" data-vv-for="vvFlipOn">
+                            <label for="vvFlipSec">Aller-retour</label>
+                            <input type="range" class="hs-range" id="vvFlipSec" min="30" max="300" step="10">
+                            <span class="hs-val" id="vvFlipSecVal"></span>
+                        </div>
                         <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvDeepOn" aria-label="Coup profond : de temps en temps, on glisse doucement vers un cycle lent et plus profond, puis on revient">
                             <span>Coup profond</span>
@@ -1442,7 +1457,7 @@ const BLOWSLOW = {
     varCurveOn: true, varCurveDepth: 10,
     varShapeOn: true, varShapeDepth: 10,
     envAlt: false, varAmpOn: false, varTimeOn: false, varHesOn: false, varSwapOn: false,
-    varEndOn: false, vvOn: false, vvPauseOn: false, vvArcOn: false, vvSwapOn: false, vvDeepOn: false
+    varEndOn: false, vvOn: false, vvPauseOn: false, vvArcOn: false, vvSwapOn: false, vvDeepOn: false, vvFlipOn: false
 };
 const defaultState = {
     waveform: 'sine',
@@ -1479,7 +1494,8 @@ const defaultState = {
     vvPauseOn: false, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
-    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5
+    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
+    vvFlipOn: false, vvFlipSec: 90
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1538,6 +1554,7 @@ function loadState() {
     state.vvDeepRate   = Math.max(0.5, Math.min(6, state.vvDeepRate ?? 2));
     state.vvDeepAmt    = Math.max(0, Math.min(100, state.vvDeepAmt ?? 30));
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
+    state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     delete state.vvPauseEvery; delete state.vvDeepEvery;
     state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
@@ -1698,7 +1715,7 @@ function applyPreset(ps, name) {
     state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
     // anciens presets perso : sans Va-et-vient ni Extrémités
     if (ps.vvOn === undefined) state.vvOn = false;
-    ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
+    ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
     if (ps.varEndOn === undefined) state.varEndOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -2719,8 +2736,10 @@ let liveCurve = null, liveCurveLastBuild = 0, liveCurveBuilt = null;
 //  e : extrémités, les deux bouts de la courbe (le repos) se rapprochent du
 //      centre de e (0 → 1) : baissés s'ils sont en haut, montés s'ils sont en
 //      bas, comme si on tirait les deux points d'extrémité dans l'éditeur.
-const gesture = { g: 1, d: 0, h: 0, s: 0, e: 0 };
-const gestureNeutral = () => gesture.g === 1 && gesture.d === 0 && gesture.h === 0 && gesture.s === 0 && gesture.e === 0;
+//  v : retournement haut/bas 0 → 1 (Pieuvre inversée → Pieuvre), mélange
+//      de la courbe et de son retournement : y → (1 − v)·y + v·(1 − y).
+const gesture = { g: 1, d: 0, h: 0, s: 0, e: 0, v: 0 };
+const gestureNeutral = () => gesture.g === 1 && gesture.d === 0 && gesture.h === 0 && gesture.s === 0 && gesture.e === 0 && gesture.v === 0;
 // Influence des deux points d'extrémité sur chaque instant de la courbe
 // (1 aux bouts, 0 aux autres points) : la spline est linéaire en y, baisser
 // les extrémités de e revient à retirer e × cette influence.
@@ -2777,7 +2796,8 @@ function sampleCustomCurve(t) {
         const k = K[i] + (K[i + 1] - K[i]) * (x - i), dir = y0 >= 0.5 ? -1 : 1;
         cy += dir * gesture.e * k; y0 += dir * gesture.e;
     }
-    const y = y0 + (cy - y0) * gesture.g;
+    let y = y0 + (cy - y0) * gesture.g;
+    if (gesture.v) y = y + gesture.v * (1 - 2 * y);
     return Math.max(0, Math.min(1, y));
 }
 // Alternance miroir : la table d'enveloppe couvre alors DEUX pulsations, la
@@ -3331,7 +3351,7 @@ function tickVariation(ts) {
 var vv = { t: 0, p: null, x: 0.5, shown: 0, mul: 1,
     // arrêt : 'idle' | 'decel' | 'hold' | 'accel'
     pause: 'idle', pT0: 0, pT: 1, pEnd: 0, pauseNext: 0,
-    arcT: 0,
+    arcT: 0, flipT: 0, flip: 0,
     // coup profond : amt 0 → 1 → 0 (montée, tenue, descente)
     deep: false, dT0: 0, deepNext: 0, deepAmt: 0 };
 const vvSmooth = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
@@ -3359,7 +3379,7 @@ function vvSetMul(m) {
     if (audioInit) updateAudioParams();
 }
 function vvReset() {
-    vv.p = null; vv.t = 0; vv.arcT = 0;
+    vv.p = null; vv.t = 0; vv.arcT = 0; vv.flipT = 0; vv.flip = 0;
     vv.pauseNext = vv.deepNext = 0;
     vv.pause = 'idle'; vv.deep = false; vv.deepAmt = 0;
     vvSetMul(1);
@@ -3430,6 +3450,14 @@ function vvDeepTick(now) {
 function vvEvents(ts, dt) {
     const now = ts / 1000;
     if (state.vvArcOn) vv.arcT = (vv.arcT + dt / (state.vvArcMin * 60)) % 1;
+    // Retournement : aller-retour Pieuvre inversée → Pieuvre → Pieuvre
+    // inversée en vvFlipSec secondes. Double lissage : on reste longtemps
+    // sur chaque forme et on traverse plus vite le milieu, où le geste
+    // s'aplatit (intensité moyenne, calme).
+    if (state.vvFlipOn) {
+        vv.flipT = (vv.flipT + dt / state.vvFlipSec) % 1;
+        vv.flip = vvSmooth(vvSmooth(0.5 - 0.5 * Math.cos(2 * Math.PI * vv.flipT)));
+    } else { vv.flipT = 0; vv.flip = 0; }
     vvDeepTick(now);
     vvPauseTick(now);
     return vv.pause !== 'idle';
@@ -3465,7 +3493,7 @@ function tickVaEtVient(ts, dt) {
         const el = document.getElementById('vvNow');
         if (el && el.offsetParent) {
             const tag = vv.pause === 'decel' ? ' · ralentit' : vv.pause === 'hold' ? ' · arrêt' : vv.pause === 'accel' ? ' · repart' : vv.deep ? ' · coup profond' : '';
-            const arc = state.vvArcOn ? ` · séance ${Math.round(vv.arcT * 100)} %` : '';
+            const arc = (state.vvArcOn ? ` · séance ${Math.round(vv.arcT * 100)} %` : '') + (state.vvFlipOn ? ` · retournement ${Math.round(vv.flip * 100)} %` : '');
             el.textContent = `Maintenant : ${state.rythm.toFixed(2).replace('.', ',')} /s · profondeur ${Math.round(state.depth)} %${tag}${arc}`;
         }
     }
@@ -3519,17 +3547,18 @@ function tickGesture(ts, dPhase, random) {
     // Extrémités : « des fois » en Aléatoire (à zéro la moitié du temps),
     // deux fois par Période en Personnalisé.
     const e = state.varEndOn ? (random ? Math.max(0, noiseOsc('gEnd', dPhase)) : 0.5 - 0.5 * Math.cos(2 * Math.PI * (varPhase * 2 + 0.15))) * state.varEndDepth / 100 : 0;
-    const moved = Math.abs(g - gesture.g) > 0.004 || Math.abs(d - gesture.d) > 0.003 || Math.abs(h - gesture.h) > 0.004 || Math.abs(s - gesture.s) > 0.004 || Math.abs(e - gesture.e) > 0.004
-        || (g === 1 && gesture.g !== 1) || (d === 0 && gesture.d !== 0) || (h === 0 && gesture.h !== 0) || (s === 0 && gesture.s !== 0) || (e === 0 && gesture.e !== 0);
+    const v = (state.vvOn && state.vvFlipOn) ? vv.flip : 0;
+    const moved = Math.abs(g - gesture.g) > 0.004 || Math.abs(d - gesture.d) > 0.003 || Math.abs(h - gesture.h) > 0.004 || Math.abs(s - gesture.s) > 0.004 || Math.abs(e - gesture.e) > 0.004 || Math.abs(v - gesture.v) > 0.004
+        || (g === 1 && gesture.g !== 1) || (d === 0 && gesture.d !== 0) || (h === 0 && gesture.h !== 0) || (s === 0 && gesture.s !== 0) || (e === 0 && gesture.e !== 0) || (v === 0 && gesture.v !== 0);
     if (!moved || ts - liveCurveLastBuild <= 100) return;   // même cadence que Variation › Courbe
-    gesture.g = g; gesture.d = d; gesture.h = h; gesture.s = s; gesture.e = e;
+    gesture.g = g; gesture.d = d; gesture.h = h; gesture.s = s; gesture.e = e; gesture.v = v;
     liveCurveLastBuild = ts;
     if (audioInit) updateModBuffer();
     if (curveCanvas && curveCanvas.offsetWidth) drawCurveEditor();
 }
 function stopGesture() {
     if (gestureNeutral()) return;
-    gesture.g = 1; gesture.d = 0; gesture.h = 0; gesture.s = 0; gesture.e = 0;
+    gesture.g = 1; gesture.d = 0; gesture.h = 0; gesture.s = 0; gesture.e = 0; gesture.v = 0;
     if (audioInit) updateModBuffer();
     drawCurveEditor();
 }
@@ -3662,8 +3691,9 @@ const VV_SLIDERS = [
     { id: 'vvDeepRate',  key: 'vvDeepRate',  fmt: v => `${String(v).replace('.', ',')} /min`, parse: parseFloat },
     { id: 'vvDeepAmt',   key: 'vvDeepAmt',   fmt: v => `+${v} %`,    parse: parseInt },
     { id: 'vvDeepLen',   key: 'vvDeepLen',   fmt: v => `${v} s`,     parse: parseInt },
+    { id: 'vvFlipSec',   key: 'vvFlipSec',   fmt: v => v >= 60 ? `${fmtNum(v / 60)} min` : `${v} s`, parse: parseInt },
 ];
-const VV_TOGGLES = ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn'];
+const VV_TOGGLES = ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn'];
 function syncVvSlider(d) {
     const r = document.getElementById(d.id), val = document.getElementById(d.id + 'Val');
     if (!r) return;
@@ -3727,6 +3757,7 @@ function initVaEtVient() {
     VV_TOGGLES.forEach(k => document.getElementById(k).addEventListener('change', e => {
         state[k] = e.target.checked;
         if (k === 'vvArcOn') vv.arcT = 0;
+        if (k === 'vvFlipOn') { vv.flipT = 0; vv.flip = 0; }
         syncVaEtVient(); saveState();
     }));
     const stepTrend = dv => { state.vvTrend = Math.max(-100, Math.min(100, state.vvTrend + dv)); syncVvSlider(VV_SLIDERS[0]); saveState(); };
@@ -4019,7 +4050,7 @@ function initCanvas() {
 // Quelques curseurs pour le Va-et-vient, avec la représentation animée.
 // Chaque curseur écrit dans les mêmes réglages que la page complète.
 let simpleOpen = false;
-const fmtNum = v => String(Math.round(v * 10) / 10).replace('.', ',');
+function fmtNum(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
 const SIMPLE_CTLS = [
     { id: 'spVol', get: () => Math.round(targets.volume ?? state.volume), set: v => { targets.volume = v; },
       fmt: v => `${v} %` },
@@ -4068,30 +4099,37 @@ function setSimpleOpen(open) {
 // comme courbe ; ils changent seulement l'Alternance et la courbe selon
 // l'allure. Les curseurs ne bougent pas.
 const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'Pieuvre ⇄ Succion, un cycle sur deux',
-                     allure: 'Pieuvre lent, Succion rapide', autre: 'courbe personnalisée' };
+                     allure: 'Pieuvre lent, Succion rapide', flip: 'Pieuvre inversée ↕ Pieuvre', autre: 'courbe personnalisée' };
 function sameCurve(a, b) {
     return a.length === b.length && a.every((q, i) => Math.abs(q.x - b[i].x) < 1e-3 && Math.abs(q.y - b[i].y) < 1e-3);
 }
 function currentSens() {
     if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 'autre';
     if (state.envAlt) return 'alt';
+    if (state.vvFlipOn) return 'flip';
     return state.vvSwapOn ? 'allure' : 'pieuvre';
 }
 function syncSimpleSens() {
     const k = currentSens();
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.sens === k ? 'true' : 'false'));
     document.getElementById('spSensVal').textContent = SENS_LABEL[k];
+    document.getElementById('spFlipBox').hidden = k !== 'flip';
+    simpleSyncCtl(SP_FLIP);
 }
+const SP_FLIP = { id: 'spFlip', get: () => state.vvFlipSec, set: v => { state.vvFlipSec = v; },
+    fmt: v => `aller-retour en ${v >= 60 ? fmtNum(v / 60) + ' min' : v + ' s'}` };
 function setSimpleSens(k) {
     state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
     state.envAlt = k === 'alt';
     state.vvSwapOn = k === 'allure';
+    if (state.vvFlipOn !== (k === 'flip')) { state.vvFlipOn = k === 'flip'; vv.flipT = 0; vv.flip = 0; }
     updateModBuffer();
     if (audioInit) { updatePanBuffer(); updateAudioParams(); }
     saveState(); syncSimpleSens();
 }
 function initSimplePage() {
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
+    document.getElementById('spFlip').addEventListener('input', e => { SP_FLIP.set(parseInt(e.target.value)); simpleSyncCtl(SP_FLIP); saveState(); syncVaEtVient(); });
     document.getElementById('simpleOpen').addEventListener('click', () => setSimpleOpen(true));
     document.getElementById('simpleClose').addEventListener('click', () => setSimpleOpen(false));
     document.getElementById('spPlay').addEventListener('click', () => document.getElementById('btnPlay').click());
@@ -4612,7 +4650,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.50';
+const APP_VERSION = '1.51';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
