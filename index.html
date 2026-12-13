@@ -857,6 +857,12 @@
                 <input type="range" class="hs-range" id="spDeep" min="0" max="6" step="0.5">
                 <div class="sp-ends"><span>Jamais</span><span>Souvent</span></div>
             </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
+                <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
+                <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+            </div>
         <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Les réglages détaillés restent dans Réglages complets › Variation › Va-et-vient.</div>
     </div>
 </div>
@@ -1190,6 +1196,24 @@
                 <input type="checkbox" class="toggle-ios" id="panToggle" aria-label="Activer l'auto-pan stéréo">
             </div>
             <div id="panBody" class="acc-body">
+                <div class="vv-box" style="margin-top:0;margin-bottom:12px">
+                    <label class="var-target-label">
+                        <input type="checkbox" class="toggle-ios" id="stFollow" aria-label="Position stéréo liée au geste : l'intensité glisse du canal du gland au canal de la base selon la profondeur">
+                        <span>Suit le geste (Stereostim)</span>
+                    </label>
+                    <div id="stBody" hidden style="margin-top:8px; display:flex; flex-direction:column; gap:10px">
+                        <div class="vv-line">
+                            <label for="stAmt">Ampleur</label>
+                            <input type="range" class="hs-range" id="stAmt" min="10" max="100" step="5">
+                            <span class="hs-val" id="stAmtVal"></span>
+                        </div>
+                        <label class="var-target-label">
+                            <input type="checkbox" class="toggle-ios" id="stInvert" aria-label="Inverser les canaux : gland à gauche">
+                            <span id="stInvertLbl">Gland à droite</span>
+                        </label>
+                        <div class="curve-hint">Une électrode près du gland sur un canal, une à la base sur l'autre. Au moment fort, l'intensité est du côté du gland ; au relâchement, elle descend vers la base, d'autant plus loin que c'est profond. Remplace la Balance et l'Auto-pan pendant qu'il est actif.</div>
+                    </div>
+                </div>
                 <div id="balanceWrap"></div>
                 <div class="hs-label-row" style="margin-top:14px; padding-bottom:4px; border-top:1px solid var(--line); padding-top:12px"><label>Auto-Pan</label></div>
                 <div class="hs-label-row"><label>Sync rythme</label></div>
@@ -1511,7 +1535,9 @@ const defaultState = {
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
     vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
-    vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false
+    vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
+    // Position stéréo liée au geste (v1.53)
+    stFollow: false, stAmt: 80, stInvert: false
 };
 Object.assign(defaultState, JSON.parse(JSON.stringify(ORGANIQUE)));
 
@@ -1571,6 +1597,8 @@ function loadState() {
     state.vvDeepAmt    = Math.max(0, Math.min(100, state.vvDeepAmt ?? 30));
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
+    state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
+    state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
     delete state.vvPauseEvery; delete state.vvDeepEvery;
     state.varShapeDepth = Math.max(5, Math.min(100, state.varShapeDepth ?? 50));
     state.varRatioDepth   = Math.max(5, Math.min(60, state.varRatioDepth   ?? 30));
@@ -2091,11 +2119,12 @@ function wgParams() {
         cf: state.sweepActive ? (state.sweepLo + state.sweepHi) / 2 : state.freq,
         a0: 1 - depth / 2, a1: depth / 2,
         sw, dbl: !!(state.doubleSweep && state.sweepActive),
-        bal: state.balance / 100, pw: state.panActive ? state.panDepth / 100 : 0,
+        bal: state.stFollow ? stBalWidth().bal : state.balance / 100,
+        pw: state.stFollow ? stBalWidth().pw : state.panActive ? state.panDepth / 100 : 0,
         modRate: state.hold ? 0 : modRateHz(),
         panRate: state.hold ? 0 : state.panRate,
         panMult: mult === null ? null : mult,
-        panOff: state.panPhase / 360,
+        panOff: state.stFollow ? 0 : state.panPhase / 360,
         sp: Math.round(sp * 1e4) / 1e4, sk: Math.round(shapeGain(sp) * 1e5) / 1e5
     };
     const key = JSON.stringify(p);
@@ -2446,6 +2475,7 @@ function updateModBuffer() {
         const tab = new Float32Array(MOD_TABLE_SIZE);
         for (let i = 0; i < MOD_TABLE_SIZE; i++) tab[i] = sampleEnv(i / MOD_TABLE_SIZE) * 2 - 1;
         wgNode.port.postMessage({ type: 'env', tab, fade: MOD_XFADE }, [tab.buffer]);
+        if (state.stFollow) updatePanBuffer();
         return;
     }
     const size = MOD_TABLE_SIZE;
@@ -2487,6 +2517,7 @@ function updateModBuffer() {
     }
     modXfadeEnd = t + MOD_XFADE;
     modOsc = newOsc; modGain = newGain;
+    if (state.stFollow && panOsc) updatePanBuffer();
 }
 
 // Courbe d'un WaveShaper convertissant la valeur du LFO (∈[-1,1]) en gain
@@ -2511,19 +2542,31 @@ function panCurve(side, b, depth) {
 function updatePanBuffer() {
     if (!ctx) return;
     if (engine === 'worklet') {
-        const n = 4096, tab = new Float32Array(n);
-        const r = (state.panLinkRatio ? curveActiveRatio() : state.panRatio) / 100;
-        for (let i = 0; i < n; i++) tab[i] = Math.sin(2 * Math.PI * warpPhase(i / n, r));
+        const n = 4096;
+        let tab;
+        if (state.stFollow) tab = stPanTable(n);
+        else {
+            tab = new Float32Array(n);
+            const r = (state.panLinkRatio ? curveActiveRatio() : state.panRatio) / 100;
+            for (let i = 0; i < n; i++) tab[i] = Math.sin(2 * Math.PI * warpPhase(i / n, r));
+        }
         wgNode.port.postMessage({ type: 'pan', tab, fade: MOD_XFADE }, [tab.buffer]);
         wgParams();
         return;
     }
-    const size = ctx.sampleRate;
-    const buf = ctx.createBuffer(1, size, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    // En mode lié, l'orbite emprunte le ratio de la modulation d'amplitude.
-    const effRatio = (state.panLinkRatio ? curveActiveRatio() : state.panRatio) / 100;
-    for (let i = 0; i < size; i++) data[i] = Math.sin(2 * Math.PI * warpPhase(i/size, effRatio));
+    let buf;
+    if (state.stFollow) {
+        // même résolution que la table d'enveloppe (4096 points sur 1 s)
+        buf = ctx.createBuffer(1, MOD_TABLE_SIZE, MOD_TABLE_SIZE);
+        buf.getChannelData(0).set(stPanTable(MOD_TABLE_SIZE));
+    } else {
+        const size = ctx.sampleRate;
+        buf = ctx.createBuffer(1, size, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        // En mode lié, l'orbite emprunte le ratio de la modulation d'amplitude.
+        const effRatio = (state.panLinkRatio ? curveActiveRatio() : state.panRatio) / 100;
+        for (let i = 0; i < size; i++) data[i] = Math.sin(2 * Math.PI * warpPhase(i/size, effRatio));
+    }
 
     // En sync, la phase du pan est verrouillée sur celle du rythme (× mult)
     // décalée du déphasage choisi ; le lock audio est assuré par un
@@ -2535,7 +2578,7 @@ function updatePanBuffer() {
     // phase de départ : verrouillée sur l'horloge du rythme en sync, sinon
     // continuité avec l'orbite en cours
     const startPhase = synced
-        ? (((lfoPhaseAt(modClock, now) * mult + state.panPhase/360) % 1) + 1) % 1
+        ? (((lfoPhaseAt(modClock, now) * mult + (state.stFollow ? 0 : state.panPhase/360)) % 1) + 1) % 1
         : (panOsc ? lfoPhaseAt(panClock, now) : panPhaseIntegrator);
     panClock.t0 = now; panClock.p0 = startPhase; panClock.rate = rate;
 
@@ -2636,8 +2679,9 @@ function updateAudioParams() {
     // la position autour de ce centre. Les WaveShapers appliquent la loi de
     // pan à puissance constante (L/R toujours en sens opposé) au LFO ;
     // pd=0 ⇒ courbe plate = Balance statique.
-    const b = state.balance / 100;
-    const pd = state.panActive ? state.panDepth / 100 : 0;
+    const stp = state.stFollow ? stBalWidth() : null;
+    const b = stp ? stp.bal : state.balance / 100;
+    const pd = stp ? stp.pw : state.panActive ? state.panDepth / 100 : 0;
     const panKey = b + '|' + pd;
     if (_ap.pan !== panKey) {
         _ap.pan = panKey;
@@ -2826,7 +2870,31 @@ function sampleEnv(ph) {
     return ph < 0.5 ? sampleCustomCurve(ph * 2) : sampleCustomCurve(2 - ph * 2);
 }
 function modRateHz() { return state.rythm / envCycles() * (vv ? vv.mul : 1); }
-function panSyncMult() { const m = PAN_MULTS[state.panSync]; return m === null ? null : m * envCycles(); }
+function panSyncMult() {
+    if (state.stFollow) return 1;   // position stéréo calée sur la table d'enveloppe
+    const m = PAN_MULTS[state.panSync]; return m === null ? null : m * envCycles();
+}
+// --- POSITION STÉRÉO LIÉE AU GESTE (Stereostim) ---
+// Une électrode près du gland sur un canal, une à la base sur l'autre :
+// l'intensité glisse d'un canal à l'autre en suivant l'anneau de la vue
+// isométrique. Au moment fort (enveloppe haute) elle est du côté du gland ;
+// au relâchement, elle descend vers la base, d'autant plus loin que la
+// profondeur est grande (toute la course à 40 %).
+//   position = A·(1 − m) + A·m·(2·env − 1) côté gland,  m = profondeur / 40 %
+// La table de pan est l'enveloppe elle-même (2·env − 1, signe = côté du
+// gland), jouée à la vitesse du rythme ; Balance = A·(1 − m), largeur = A·m.
+const ST_DMAX = 40;
+function stSide() { return state.stInvert ? -1 : 1; }   // +1 : gland à droite
+function stBalWidth() {
+    const A = state.stAmt / 100;
+    const m = Math.round(Math.min(1, state.depth / ST_DMAX) * 50) / 50;   // par pas de 2 % : pas de recalcul à chaque image
+    return { bal: stSide() * A * (1 - m), pw: A * m };
+}
+function stPanTable(n) {
+    const tab = new Float32Array(n), sd = stSide();
+    for (let i = 0; i < n; i++) tab[i] = sd * (sampleEnv(i / n) * 2 - 1);
+    return tab;
+}
 
 function pt2cv(pt, w, h) { return { x: pt.x * w, y: (1 - pt.y) * h }; }
 function cv2pt(cx, cy, w, h) { return { x: Math.max(0,Math.min(1,cx/w)), y: Math.max(0,Math.min(1,1-cy/h)) }; }
@@ -3820,6 +3888,7 @@ function syncAllUI() {
         vvReset(); syncVaEtVient();
     }
     updateVarLocks();
+    syncStereoUI();
 }
 
 // --- SWEEP ---
@@ -4074,6 +4143,31 @@ function initCanvas() {
 // Chaque curseur écrit dans les mêmes réglages que la page complète.
 let simpleOpen = false;
 function fmtNum(v) { return String(Math.round(v * 10) / 10).replace('.', ','); }
+function stApply() {
+    if (!audioInit) return;
+    updatePanBuffer(); updateAudioParams();
+}
+function syncStereoUI() {
+    const f = document.getElementById('stFollow');
+    if (!f) return;
+    f.checked = !!state.stFollow;
+    document.getElementById('stBody').hidden = !state.stFollow;
+    document.getElementById('stInvert').checked = !!state.stInvert;
+    const lbl = state.stInvert ? 'Gland à gauche' : 'Gland à droite';
+    document.getElementById('stInvertLbl').textContent = lbl;
+    const a = document.getElementById('stAmt');
+    a.value = state.stAmt; document.getElementById('stAmtVal').textContent = state.stAmt + ' %';
+    a.style.setProperty('--hs-fill', ((state.stAmt - 10) / 90 * 100) + '%');
+    const b = document.getElementById('spStInv');
+    if (b) b.textContent = `${lbl} · toucher pour inverser`;
+}
+function initStereoFollow() {
+    document.getElementById('stFollow').addEventListener('change', e => { state.stFollow = e.target.checked; stApply(); saveState(); syncStereoUI(); });
+    document.getElementById('stInvert').addEventListener('change', e => { state.stInvert = e.target.checked; stApply(); saveState(); syncStereoUI(); });
+    document.getElementById('stAmt').addEventListener('input', e => { state.stAmt = parseInt(e.target.value); stApply(); saveState(); syncStereoUI(); });
+    document.getElementById('spStInv').addEventListener('click', () => { state.stInvert = !state.stInvert; stApply(); saveState(); syncStereoUI(); });
+    syncStereoUI();
+}
 const SIMPLE_CTLS = [
     { id: 'spVol', get: () => Math.round(targets.volume ?? state.volume), set: v => { targets.volume = v; },
       fmt: v => `${v} %` },
@@ -4087,6 +4181,10 @@ const SIMPLE_CTLS = [
     { id: 'spPause', get: () => state.vvPauseOn ? state.vvPauseRate : 0,
       set: v => { state.vvPauseOn = v > 0; if (v > 0) state.vvPauseRate = v; },
       fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
+    { id: 'spSt', get: () => state.stFollow ? state.stAmt : 0,
+      set: v => { const was = state.stFollow; state.stFollow = v >= 10; if (v >= 10) state.stAmt = v;
+                  stApply(); syncStereoUI(); },
+      fmt: v => v < 10 ? 'aucun' : `${v} %` },
     { id: 'spDeep', get: () => state.vvDeepOn ? state.vvDeepRate : 0,
       set: v => { state.vvDeepOn = v > 0; if (v > 0) state.vvDeepRate = v; },
       fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
@@ -4115,6 +4213,7 @@ function setSimpleOpen(open) {
         if (ps) applyPreset(ps.state, ps.name);
     }
     SIMPLE_CTLS.forEach(simpleSyncCtl);
+    syncStereoUI();
     simpleSyncPlay();
     syncSimpleSens();
 }
@@ -4684,7 +4783,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.52';
+const APP_VERSION = '1.53';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -4798,6 +4897,7 @@ window.addEventListener('load', () => {
     initCurveEditor();
     initCurvePresets();
     initVariation();
+    initStereoFollow();
     initSimplePage();
 
     function waitForLayout(attempts) {
