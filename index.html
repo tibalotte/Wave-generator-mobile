@@ -662,7 +662,7 @@
         .sp-val { font-weight: 700; color: #ffb3c8; font-size: 0.9rem; }
         .sp-ctl .hs-range { width: 100%; }
         .sp-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ink-soft); margin-top: 4px; }
-        #spSens .seg-btn { font-size: 0.8rem; padding: 6px 4px; line-height: 1.15; min-height: 48px; }
+        #spSens .seg-btn, #spFlipMode .seg-btn { font-size: 0.8rem; padding: 6px 4px; line-height: 1.15; min-height: 48px; }
         .sp-note { font-size: 0.78rem; color: var(--ink-soft); text-align: center; line-height: 1.4; }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
@@ -803,17 +803,20 @@
         <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
         <div class="sp-ctl">
             <div class="sp-row1"><span class="sp-name">Sensation</span><span class="sp-val" id="spSensVal"></span></div>
-            <div class="seg-row seg-row-2" id="spSens" role="group" aria-label="Sensation : forme du geste">
+            <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Sensation : forme du geste">
                 <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Pieuvre inversée : la même courbe à chaque cycle">Pieuvre inversée</button>
                 <button type="button" class="seg-btn" data-sens="alt" aria-label="Alternance : Pieuvre inversée puis Succion inversée, un cycle sur deux">Alternance</button>
                 <button type="button" class="seg-btn" data-sens="allure" aria-label="Selon l'allure : Pieuvre inversée quand c'est lent, Succion inversée quand c'est rapide">Selon l'allure</button>
-                <button type="button" class="seg-btn" data-sens="flip" aria-label="Retournement : passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">Retournement ↕</button>
+            </div>
+        </div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><span class="sp-name">Retournement ↕</span><span class="sp-val" id="spFlipModeVal"></span></div>
+            <div class="seg-row seg-row-3" id="spFlipMode" role="group" aria-label="Retournement : Pieuvre inversée vers Pieuvre">
+                <button type="button" class="seg-btn" data-fmode="off" aria-label="Pas de retournement">Non</button>
+                <button type="button" class="seg-btn" data-fmode="free" aria-label="Le retournement suit son propre rythme">À son rythme</button>
+                <button type="button" class="seg-btn" data-fmode="arc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">Avec la montée</button>
             </div>
             <div id="spFlipBox" hidden>
-                <div class="seg-row seg-row-2" id="spFlipMode" role="group" aria-label="Rythme du retournement" style="margin-top:12px">
-                    <button type="button" class="seg-btn" data-fmode="free" aria-label="Le retournement suit son propre rythme">À son rythme</button>
-                    <button type="button" class="seg-btn" data-fmode="arc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">Avec la montée</button>
-                </div>
                 <div id="spFlipFree">
                     <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spFlip">Retournement</label><span class="sp-val" id="spFlipVal"></span></div>
                     <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10" style="width:100%">
@@ -1701,7 +1704,8 @@ const BUILTIN_PRESETS = [
         varAmpOn: true, varAmpDepth: 30, varTimeOn: true, varTimeDepth: 35, varHesOn: true, varHesDepth: 60, varSwapOn: true, varSwapDepth: 100,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false }) },
-    // Va-et-vient : Pieuvre retournée haut/bas (+ mouvement stéréo, v1.55) (extrémités en haut = moment
+    // Va-et-vient : Pieuvre retournée haut/bas (+ mouvement stéréo v1.55,
+    // + retournement avec la montée de la séance v1.57) (extrémités en haut = moment
     // fort, creux au centre = relâchement) en Alternance avec son miroir. Le
     // rythme change au hasard entre 0,25 et 1 par seconde ; plus lent = plus
     // profond (28 %), plus rapide = moins profond (8 %). Les extrémités
@@ -1717,7 +1721,8 @@ const BUILTIN_PRESETS = [
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
         panSync: 'x1', panPhase: 0, panLinkRatio: false,
-        stFollow: true, stAmt: 80 }) },
+        stFollow: true, stAmt: 80,
+        vvFlipOn: true, vvFlipArc: true, vvFlipSec: 90 }) },
     // Pieuvre inversée : comme Va-et-vient, mais la même courbe à chaque
     // cycle (ni Alternance, ni courbe selon l'allure).
     { name: 'Pieuvre inversée', state: fromBlowSlow({ freq: 650, volume: 63, rythm: 0.5, depth: 16,
@@ -4259,23 +4264,24 @@ function setSimpleOpen(open) {
 // comme courbe ; ils changent seulement l'Alternance et la courbe selon
 // l'allure. Les curseurs ne bougent pas.
 const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'Pieuvre ⇄ Succion, un cycle sur deux',
-                     allure: 'Pieuvre lent, Succion rapide', flip: 'Pieuvre inversée ↕ Pieuvre', autre: 'courbe personnalisée' };
+                     allure: 'Pieuvre lent, Succion rapide', autre: 'courbe personnalisée' };
 function sameCurve(a, b) {
     return a.length === b.length && a.every((q, i) => Math.abs(q.x - b[i].x) < 1e-3 && Math.abs(q.y - b[i].y) < 1e-3);
 }
 function currentSens() {
     if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 'autre';
     if (state.envAlt) return 'alt';
-    if (state.vvFlipOn) return 'flip';
     return state.vvSwapOn ? 'allure' : 'pieuvre';
 }
 function syncSimpleSens() {
     const k = currentSens();
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.sens === k ? 'true' : 'false'));
     document.getElementById('spSensVal').textContent = SENS_LABEL[k];
-    document.getElementById('spFlipBox').hidden = k !== 'flip';
     const arc = !!(state.vvFlipArc && state.vvArcOn);
-    document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.setAttribute('aria-pressed', (b.dataset.fmode === 'arc') === arc ? 'true' : 'false'));
+    const fm = !state.vvFlipOn ? 'off' : arc ? 'arc' : 'free';
+    document.getElementById('spFlipBox').hidden = fm === 'off';
+    document.getElementById('spFlipModeVal').textContent = { off: 'non', free: 'Pieuvre inversée ↕ Pieuvre', arc: 'suit la séance' }[fm];
+    document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.fmode === fm ? 'true' : 'false'));
     document.getElementById('spFlipFree').hidden = arc;
     document.getElementById('spFlipArcBox').hidden = !arc;
     simpleSyncCtl(SP_FLIP); simpleSyncCtl(SP_ARC);
@@ -4287,7 +4293,6 @@ function setSimpleSens(k) {
     state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
     state.envAlt = k === 'alt';
     state.vvSwapOn = k === 'allure';
-    if (state.vvFlipOn !== (k === 'flip')) { state.vvFlipOn = k === 'flip'; vv.flipT = 0; vv.flip = 0; }
     updateModBuffer();
     if (audioInit) { updatePanBuffer(); updateAudioParams(); }
     saveState(); syncSimpleSens();
@@ -4295,8 +4300,10 @@ function setSimpleSens(k) {
 function initSimplePage() {
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
     document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.addEventListener('click', () => {
-        state.vvFlipArc = b.dataset.fmode === 'arc';
-        if (state.vvFlipArc && !state.vvArcOn) { state.vvArcOn = true; vv.arcT = 0; }
+        const m = b.dataset.fmode;
+        if (state.vvFlipOn !== (m !== 'off')) { state.vvFlipOn = m !== 'off'; vv.flipT = 0; vv.flip = 0; }
+        if (m !== 'off') state.vvFlipArc = m === 'arc';
+        if (m === 'arc' && !state.vvArcOn) { state.vvArcOn = true; vv.arcT = 0; }
         saveState(); syncSimpleSens(); syncVaEtVient();
     }));
     document.getElementById('spArc').addEventListener('input', e => { SP_ARC.set(parseInt(e.target.value)); simpleSyncCtl(SP_ARC); saveState(); syncVaEtVient(); });
@@ -4857,7 +4864,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.56';
+const APP_VERSION = '1.57';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
