@@ -663,6 +663,13 @@
         .sp-ctl .hs-range { width: 100%; }
         .sp-ends { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--ink-soft); margin-top: 4px; }
         #spSens .seg-btn, #spFlipMode .seg-btn { font-size: 0.8rem; padding: 6px 4px; line-height: 1.15; min-height: 48px; }
+        #spLevel .seg-btn { font-size: 0.88rem; min-height: 50px; }
+        .sp-more { border: 1.5px solid var(--line); border-radius: 14px; background: rgba(255,255,255,0.02); }
+        .sp-more > summary { cursor: pointer; padding: 14px; font-weight: 800; color: var(--ink-soft); list-style: none; min-height: 48px; }
+        .sp-more > summary::-webkit-details-marker { display: none; }
+        .sp-more > summary::before { content: '▸ '; }
+        .sp-more[open] > summary::before { content: '▾ '; }
+        .sp-more-body { display: flex; flex-direction: column; gap: 14px; padding: 0 10px 12px; }
         .sp-note { font-size: 0.78rem; color: var(--ink-soft); text-align: center; line-height: 1.4; }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
@@ -802,6 +809,33 @@
         <canvas id="spViz" class="sp-viz" role="img" aria-label="Représentation animée : anneau qui glisse sur une tige graduée en profondeur, et vague des dernières secondes"></canvas>
         <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
         <div class="sp-ctl">
+            <div class="sp-row1"><span class="sp-name">Niveau</span><span class="sp-val" id="spLevelVal"></span></div>
+            <div class="seg-row seg-row-3" id="spLevel" role="group" aria-label="Niveau de complexité du signal">
+                <button type="button" class="seg-btn" data-level="1" aria-label="Niveau 1, simple : Pieuvre inversée, rythme et profondeur liés, rien d'autre">1 · Simple</button>
+                <button type="button" class="seg-btn" data-level="2" aria-label="Niveau 2, vivant : plus l'Alternance Pieuvre Succion et des arrêts au moment fort">2 · Vivant</button>
+                <button type="button" class="seg-btn" data-level="3" aria-label="Niveau 3, riche : plus les coups profonds, la montée sur la séance et le retournement">3 · Riche</button>
+            </div>
+            <div class="sp-ends" style="margin-top:8px"><span id="spLevelHint"></span></div>
+        </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
+                <input type="range" class="hs-range" id="spVol" min="0" max="100" step="1">
+                <div class="sp-ends"><span>Douce</span><span>Forte</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spTrend">Allure</label><span class="sp-val" id="spTrendVal"></span></div>
+                <input type="range" class="hs-range" id="spTrend" min="-100" max="100" step="10">
+                <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
+            </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
+                <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
+                <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
+            </div>
+        <details class="sp-more" id="spMore">
+            <summary>Réglages du niveau</summary>
+            <div class="sp-more-body">
+        <div class="sp-ctl">
             <div class="sp-row1"><span class="sp-name">Sensation</span><span class="sp-val" id="spSensVal"></span></div>
             <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Sensation : forme du geste">
                 <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Pieuvre inversée : la même courbe à chaque cycle">Pieuvre inversée</button>
@@ -831,21 +865,6 @@
             </div>
         </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
-                <input type="range" class="hs-range" id="spVol" min="0" max="100" step="1">
-                <div class="sp-ends"><span>Douce</span><span>Forte</span></div>
-            </div>
-            <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spTrend">Allure</label><span class="sp-val" id="spTrendVal"></span></div>
-                <input type="range" class="hs-range" id="spTrend" min="-100" max="100" step="10">
-                <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
-            </div>
-            <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
-                <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
-                <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
-            </div>
-            <div class="sp-ctl">
                 <div class="sp-row1"><label class="sp-name" for="spRandom">Rythme</label><span class="sp-val" id="spRandomVal"></span></div>
                 <input type="range" class="hs-range" id="spRandom" min="0" max="100" step="10">
                 <div class="sp-ends"><span>Régulier</span><span>Imprévu</span></div>
@@ -873,7 +892,9 @@
                     <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
                 </div>
             </div>
-        <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Les réglages détaillés restent dans Réglages complets › Variation › Va-et-vient.</div>
+            </div>
+        </details>
+        <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Choisis un niveau ; « Réglages du niveau » permet d'ajuster ce qu'il contient.</div>
     </div>
 </div>
 
@@ -4259,6 +4280,7 @@ function setSimpleOpen(open) {
     syncStereoUI();
     simpleSyncPlay();
     syncSimpleSens();
+    syncSimpleLevel();
 }
 // Sensation : forme du geste. Les trois choix gardent la Pieuvre inversée
 // comme courbe ; ils changent seulement l'Alternance et la courbe selon
@@ -4297,7 +4319,57 @@ function setSimpleSens(k) {
     if (audioInit) { updatePanBuffer(); updateAudioParams(); }
     saveState(); syncSimpleSens();
 }
+// --- NIVEAUX DU MODE SIMPLE ---
+// Chaque niveau ajoute des choses au précédent ; Intensité, Allure,
+// Profondeur et la sortie (mono / stéréo) ne changent pas.
+const LEVELS = {
+    1: { hint: 'Pieuvre inversée, le rythme varie doucement, la profondeur suit. Rien d’autre.',
+         set: { envAlt: false, vvSwapOn: false, vvFlipOn: false, vvPauseOn: false, vvDeepOn: false, vvArcOn: false,
+                varEndOn: false, varFreqOn: false, varShapeOn: false, vvRandom: 50 } },
+    2: { hint: 'Niveau 1 + Alternance Pieuvre ⇄ Succion + un arrêt au moment fort de temps en temps.',
+         set: { envAlt: true, vvSwapOn: false, vvFlipOn: false, vvPauseOn: true, vvPauseRate: 1.5, vvDeepOn: false, vvArcOn: false,
+                varEndOn: false, varFreqOn: true, varFreqDepth: 10, varShapeOn: true, varShapeDepth: 10, vvRandom: 60 } },
+    3: { hint: 'Niveau 2 + coups profonds, montée sur la séance et retournement Pieuvre inversée ↕ Pieuvre.',
+         set: { envAlt: true, vvSwapOn: false, vvFlipOn: true, vvFlipArc: true, vvPauseOn: true, vvPauseRate: 2,
+                vvDeepOn: true, vvDeepRate: 2, vvArcOn: true, vvArcMin: 8, varEndOn: true, varEndDepth: 30,
+                varFreqOn: true, varFreqDepth: 10, varShapeOn: true, varShapeDepth: 10, vvRandom: 60 } },
+};
+// Niveau reconnu d'après les interrupteurs (les curseurs fins comptent pas)
+function currentLevel() {
+    if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 0;
+    const keys = ['envAlt', 'vvSwapOn', 'vvFlipOn', 'vvPauseOn', 'vvDeepOn', 'vvArcOn', 'varEndOn'];
+    for (const n of [1, 2, 3]) if (keys.every(k => !!state[k] === !!LEVELS[n].set[k])) return n;
+    return 0;
+}
+function syncSimpleLevel() {
+    const n = currentLevel();
+    document.querySelectorAll('#spLevel .seg-btn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.level === n ? 'true' : 'false'));
+    document.getElementById('spLevelVal').textContent = n ? '' : 'personnalisé';
+    document.getElementById('spLevelHint').textContent = n ? LEVELS[n].hint : 'Réglages ajustés à la main. Choisis un niveau pour repartir de lui.';
+}
+function setSimpleLevel(n) {
+    const L = LEVELS[n];
+    if (!L) return;
+    const wasArc = state.vvArcOn, wasFlip = state.vvFlipOn;
+    Object.assign(state, L.set);
+    state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
+    state.vvOn = true;
+    if (!state.varActive) { state.varActive = true; captureAllVarBases(); varPhase = 0; varPrevTime = null; resetVarNoise(); }
+    if (state.vvArcOn && !wasArc) vv.arcT = 0;
+    if (state.vvFlipOn && !wasFlip) { vv.flipT = 0; vv.flip = 0; }
+    // la Variation › Fréquence coupée : revenir à la fréquence de base
+    if (!state.varFreqOn) restoreVarBase('freq');
+    updateModBuffer();
+    if (audioInit) { updatePanBuffer(); updateAudioParams(); }
+    saveState();
+    SIMPLE_CTLS.forEach(simpleSyncCtl);
+    syncSimpleSens(); syncSimpleLevel(); syncVaEtVient();
+}
 function initSimplePage() {
+    document.querySelectorAll('#spLevel .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleLevel(+b.dataset.level)));
+    // tout changement fait à la main remet à jour l'affichage du niveau
+    document.getElementById('simplePage').addEventListener('input', () => syncSimpleLevel());
+    document.getElementById('simplePage').addEventListener('click', e => { if (e.target.closest('.seg-btn') && !e.target.closest('#spLevel')) syncSimpleLevel(); });
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
     document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.addEventListener('click', () => {
         const m = b.dataset.fmode;
@@ -4864,7 +4936,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.57';
+const APP_VERSION = '1.58';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
