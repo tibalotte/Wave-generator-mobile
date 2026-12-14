@@ -675,6 +675,11 @@
         .vv-box .var-target-label { font-weight: 700; }
         #vvBody[hidden] { display: none; }
         #vvBody { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .scroller:not(.show-fine) .fine, .scroller:not(.show-fine) .fine-only { display: none !important; }
+        .fine-btn { width: 100%; margin-top: 18px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: rgba(255,255,255,0.04); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+        .fine-btn[aria-expanded="true"] { background: rgba(120,200,255,0.12); }
+        .mp-now { text-align: center; font-size: 0.85rem; font-weight: 700; margin: 8px 0 2px; min-height: 1.2em; }
+        .mp-hint { font-size: 0.74rem; color: var(--ink-soft); margin-top: 4px; }
         .grp-title { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
         .grp-title.grp-first { margin-top: 0; border-top: 0; padding-top: 0; }
         .var-targets > .grp-title { margin: 4px 0 -6px; }
@@ -749,6 +754,12 @@
             .scroller > section { margin: 0; }
             /* colonne 1 : Préréglages, Son, Pulsation ; 2 : Va-et-vient ;
                3 : Variation lente ; 4 : Stéréo, Sortie audio */
+            .scroller > [data-acc="main"]    { grid-column: 1 / span 2; grid-row: 1 / span 3; }
+            .scroller > .simple-open-btn     { grid-column: 3 / span 2; grid-row: 4; align-self: start; }
+            .scroller:not(.show-fine) > [data-acc="pan"]     { grid-column: 3; grid-row: 1 / span 3; }
+            .scroller:not(.show-fine) > [data-acc="presets"] { grid-column: 4; grid-row: 1; }
+            .scroller:not(.show-fine) > [data-acc="device"]  { grid-column: 4; grid-row: 2; }
+
             .scroller > [data-acc="presets"] { grid-column: 1; grid-row: 1; }
             .scroller > section[aria-label="Porteuse"] { grid-column: 1; grid-row: 2; }
             .scroller > [data-acc="env"]     { grid-column: 1; grid-row: 3; }
@@ -756,6 +767,10 @@
             .scroller > [data-acc="var"]     { grid-column: 3; grid-row: 1 / span 3; }
             .scroller > [data-acc="pan"]     { grid-column: 4; grid-row: 1 / span 2; }
             .scroller > [data-acc="device"]  { grid-column: 4; grid-row: 3; }
+            /* Réglages fins affichés : simple grille en flux, sans placement fixe */
+            .scroller.show-fine { grid-template-rows: none; grid-auto-flow: row dense; }
+            .scroller.show-fine > * { grid-column: auto !important; grid-row: auto !important; }
+            .scroller.show-fine > .simple-open-btn { grid-column: 1 / -1 !important; }
             /* tout est visible : pas d'accordéon */
             .acc.collapsed .acc-body { display: block; }
             .acc-chevron { display: none; }
@@ -918,10 +933,25 @@
 
     <main class="scroller">
         <button type="button" class="simple-open-btn" id="simpleOpen">✨ Mode simple · Va-et-vient</button>
-        <section class="card acc collapsed" data-acc="presets">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Préréglages</div>
+        <section class="card acc" data-acc="main" aria-label="Va-et-vient principal">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🌊 Va-et-vient</div>
             <div class="acc-body">
-                <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+                <canvas id="mainViz" class="var-viz" role="img" aria-label="Animation du va-et-vient : un anneau glisse le long d'une tige graduée en profondeur, et vague des dernières secondes"></canvas>
+                <div class="mp-now" id="mpNow" aria-live="off"></div>
+                <div class="grp-title">Base</div>
+                <div id="mpBase"></div>
+                <div class="grp-title">Sensation</div>
+                <div id="mpSens"></div>
+                <div class="grp-title">Moments</div>
+                <div id="mpEvents"></div>
+                <button type="button" class="fine-btn" id="fineToggle" aria-expanded="false">⚙️ Réglages fins</button>
+                <div class="curve-hint" id="fineHint">Tout le reste (forme du geste, dérive lente, son détaillé, auto-pan…) est rangé dans les Réglages fins. Il garde ses valeurs actuelles.</div>
+            </div>
+        </section>
+        <section class="card acc collapsed" data-acc="presets">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Mes réglages</div>
+            <div class="acc-body">
+                <div class="fine-only" style="display:flex;justify-content:flex-end;margin-bottom:10px;">
                     <button type="button" class="preset-btn" id="btnRandomize">🎲 Aléatoire</button>
                 </div>
                 <div class="preset-row" id="builtinPresets"></div>
@@ -932,7 +962,7 @@
                 </div>
             </div>
         </section>
-        <section class="card acc" aria-label="Porteuse" data-acc="carrier">
+        <section class="card acc fine" aria-label="Porteuse" data-acc="carrier">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎵 Son · porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
             <div class="acc-body">
             <div class="grp-title grp-first">Forme d'onde</div>
@@ -965,7 +995,7 @@
             </div>
         </section>
 
-        <section class="card acc collapsed" data-acc="env">
+        <section class="card acc collapsed fine" data-acc="env">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Pulsation · enveloppe</div>
             <div class="acc-body">
                 <div class="grp-title grp-first">Vitesse et profondeur</div>
@@ -995,9 +1025,9 @@
             </div>
         </section>
 
-        <section class="card acc collapsed" data-acc="vv">
+        <section class="card acc collapsed fine" data-acc="vv">
             <div class="sweep-header acc-toggle">
-                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🌊 Va-et-vient</span>
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🌊 Va-et-vient · détails</span>
                 <input type="checkbox" class="toggle-ios" id="vvOn" aria-label="Va-et-vient : le rythme change au hasard, la profondeur suit (plus lent = plus profond)">
             </div>
             <div class="acc-body">
@@ -1139,7 +1169,7 @@
 
 
 
-        <section class="card acc collapsed" data-acc="var">
+        <section class="card acc collapsed fine" data-acc="var">
             <div class="sweep-header acc-toggle">
                 <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> ✦ Variation lente</span>
                 <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
@@ -1284,8 +1314,8 @@
 
         <section class="card acc collapsed" id="autoPanPanel" data-acc="pan">
             <div class="sweep-header acc-toggle">
-                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🎚 Stéréo</span>
-                <input type="checkbox" class="toggle-ios" id="panToggle" aria-label="Activer l'auto-pan stéréo">
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🎚 Sortie mono / stéréo</span>
+                <input type="checkbox" class="toggle-ios fine-only" id="panToggle" aria-label="Activer l'auto-pan stéréo">
             </div>
             <div id="panBody" class="acc-body">
                 <label class="var-target-label" style="margin-bottom:10px">
@@ -1311,6 +1341,7 @@
                         <div class="curve-hint">Une électrode près du gland sur un canal, une à la base sur l'autre. Au moment fort, l'intensité est du côté du gland ; au relâchement, elle descend vers la base, d'autant plus loin que c'est profond. Remplace la Balance et l'Auto-pan pendant qu'il est actif.</div>
                     </div>
                 </div>
+                <div class="fine-only">
                 <div class="grp-title">Position fixe</div>
                 <div id="balanceWrap"></div>
                 <div class="grp-title">Auto-pan (mouvement libre)</div>
@@ -1369,6 +1400,7 @@
                     <input type="checkbox" class="toggle-ios" id="panLinkRatio" aria-label="Lier le ratio du pan à la partie active de la courbe">
                     <span>🔗 Lier au ratio d'amplitude</span>
                 </label>
+                </div>
             </div>
             </div>
         </section>
@@ -3744,6 +3776,11 @@ function tickVaEtVient(ts, dt) {
     if (!held && Math.abs(v.depth - (targets.depth ?? state.depth)) > 0.05) targets.depth = v.depth;
     if (ts - vv.shown > 300) {
         vv.shown = ts;
+        const mn = document.getElementById('mpNow');
+        if (mn && mn.offsetParent) {
+            const tg = vv.pause === 'decel' ? ' · ralentit' : vv.pause === 'hold' ? ' · arrêt' : vv.pause === 'accel' ? ' · repart' : vv.deep ? ' · coup profond' : '';
+            mn.textContent = `Maintenant : ${state.rythm.toFixed(2).replace('.', ',')} /s · profondeur ${Math.round(state.depth)} %${tg}` + (state.vvArcOn ? ` · séance ${Math.round(vv.arcT * 100)} %` : '');
+        }
         const el = document.getElementById('vvNow');
         if (el && el.offsetParent) {
             const tag = vv.pause === 'decel' ? ' · ralentit' : vv.pause === 'hold' ? ' · arrêt' : vv.pause === 'accel' ? ' · repart' : vv.deep ? ' · coup profond' : '';
@@ -4059,6 +4096,7 @@ function syncAllUI() {
     }
     updateVarLocks();
     syncStereoUI();
+    if (typeof syncMain === 'function' && document.getElementById('mpRythm')) syncMain();
 }
 
 // --- SWEEP ---
@@ -4255,12 +4293,122 @@ function bindAutoPan() {
     updatePanUI();
 }
 
+
+// --- PANNEAU PRINCIPAL (v1.66) ---
+// Les réglages qui comptent, en clair. Chacun pilote les mêmes valeurs que
+// les Réglages fins (et le mode simple) : rien n'est dupliqué dans l'état.
+//  Rythme      = rythme moyen du va-et-vient (milieu de la plage lent ↔ rapide,
+//                qui couvre ×4 : de la moitié au double) ; remet la Tendance à 0.
+//  Variation   = Imprévu : 0 = régulier, 100 = très variable.
+//  Profondeur  = profondeur au plus lent (au plus rapide : 30 % de celle-ci).
+const fmtPerS = v => `${(+v).toFixed(2).replace('.', ',')} /s`;
+function mpEnsureVv() {
+    if (state.vvOn && state.varActive) return;
+    const ps = BUILTIN_PRESETS.find(p => p.name === 'Va-et-vient');
+    if (ps) applyPreset(ps.state, ps.name);
+}
+function mpSetFreq(v) {
+    if (state.varActive && state.varFreqOn) state.varBase = Object.assign({}, state.varBase, { freq: v });
+    else { state.freq = v; targets.freq = v; }
+    if (audioInit) updateAudioParams();
+}
+const MAIN_CTLS = [
+    { box: 'mpBase', id: 'mpRythm', label: 'Rythme', min: 0.15, max: 1.2, step: 0.05,
+      get: () => Math.sqrt(state.vvSlow * state.vvFast),
+      set: v => { mpEnsureVv(); state.vvSlow = v / 2; state.vvFast = v * 2; state.vvTrend = 0; },
+      fmt: v => `≈ ${fmtPerS(v)} en moyenne`, hint: 'Plus à gauche = plus lent et plus profond.' },
+    { box: 'mpBase', id: 'mpVar', label: 'Variation du rythme', min: 0, max: 100, step: 10,
+      get: () => state.vvRandom, set: v => { mpEnsureVv(); state.vvRandom = v; },
+      fmt: v => v === 0 ? 'régulier' : v <= 30 ? `peu (${v} %)` : v <= 70 ? `moyenne (${v} %)` : `beaucoup (${v} %)` },
+    { box: 'mpBase', id: 'mpDepth', label: 'Profondeur', min: 5, max: 60, step: 1,
+      get: () => state.vvDepthSlow, set: v => { mpEnsureVv(); state.vvDepthSlow = v; state.vvDepthFast = Math.round(v * 0.3); },
+      fmt: v => `jusqu'à ${v} %`, hint: 'Combien l’intensité baisse quand l’anneau descend vers la base.' },
+    { box: 'mpBase', id: 'mpFreq', label: 'Fréquence', min: 300, max: 1000, step: 10,
+      get: () => Math.round(varBaseOf('freq')), set: v => mpSetFreq(v),
+      fmt: v => `${v} Hz`, hint: 'Plus grave = plus plein ; plus aigu = plus fin.' },
+    { box: 'mpBase', id: 'mpVol', label: 'Volume', min: 0, max: 100, step: 1,
+      get: () => Math.round(targets.volume ?? state.volume), set: v => { targets.volume = v; },
+      fmt: v => `${v} %` },
+    { box: 'mpSens', id: 'mpFreqPace', label: 'Fréquence selon l’allure', min: 0, max: 100, step: 5,
+      get: () => state.vvFreqPace, set: v => { state.vvFreqPace = v; },
+      fmt: v => v === 0 ? 'fixe' : `±${Math.round(v / 5)} %`, hint: 'Lent = un peu plus grave (plein), rapide = un peu plus aigu (fin).' },
+    { box: 'mpSens', id: 'mpBot', label: 'Présence au fond', min: 0, max: 100, step: 5,
+      get: () => state.vvBot, set: v => { state.vvBot = v; if (audioInit) updateAudioParams(); },
+      fmt: v => v === 0 ? 'aucune' : `${v} %`, hint: 'Garde de la sensation quand l’anneau est en bas.' },
+    { box: 'mpSens', id: 'mpEnds', label: 'Extrémités qui respirent', min: 0, max: 60, step: 5,
+      get: () => state.varEndOn ? state.varEndDepth : 0,
+      set: v => { mpEnsureVv(); state.varEndOn = v >= 5; if (v >= 5) state.varEndDepth = v; },
+      fmt: v => v === 0 ? 'non' : `≤ ${v} pts`, hint: 'Par moments, le haut du geste se relâche un peu.' },
+    { box: 'mpEvents', id: 'mpPause', label: 'Arrêts au moment fort', min: 0, max: 6, step: 0.5,
+      get: () => state.vvPauseOn ? state.vvPauseRate : 0,
+      set: v => { mpEnsureVv(); state.vvPauseOn = v > 0; if (v > 0) state.vvPauseRate = v; },
+      fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
+    { box: 'mpEvents', id: 'mpDeep', label: 'Coups profonds', min: 0, max: 6, step: 0.5,
+      get: () => state.vvDeepOn ? state.vvDeepRate : 0,
+      set: v => { mpEnsureVv(); state.vvDeepOn = v > 0; if (v > 0) state.vvDeepRate = v; },
+      fmt: v => v === 0 ? 'jamais' : `${fmtNum(v)} par minute` },
+    { box: 'mpEvents', id: 'mpArc', label: 'Montée sur la séance', min: 0, max: 30, step: 1,
+      get: () => state.vvArcOn ? state.vvArcMin : 0,
+      set: v => { mpEnsureVv(); const on = v >= 2; state.vvArcOn = on; if (on) state.vvArcMin = v; },
+      fmt: v => v < 2 ? 'non' : `${v} min`, hint: 'Calme → plus rapide → retour au calme, sur cette durée.' },
+];
+function mpSync(c, force) {
+    const r = document.getElementById(c.id);
+    if (!r || (!force && document.activeElement === r)) return;
+    const v = c.get();
+    r.value = v;
+    document.getElementById(c.id + 'Val').textContent = c.fmt(+r.value);
+    r.style.setProperty('--hs-fill', ((+r.value - +r.min) / (+r.max - +r.min) * 100) + '%');
+}
+function syncMain() { MAIN_CTLS.forEach(c => mpSync(c)); }
+function setFineOpen(open) {
+    const sc = document.querySelector('.scroller');
+    sc.classList.toggle('show-fine', open);
+    const b = document.getElementById('fineToggle');
+    b.setAttribute('aria-expanded', String(open));
+    b.textContent = open ? '⚙️ Masquer les réglages fins' : '⚙️ Réglages fins';
+    document.getElementById('fineHint').hidden = open;
+    try { localStorage.setItem('wg_fine', open ? '1' : '0'); } catch (e) {}
+    if (open) setTimeout(() => { resizeCurveCanvas(); drawCurveEditor(); updateSweepUI(); }, 60);
+}
+function initMainPanel() {
+    MAIN_CTLS.forEach(c => {
+        const row = document.createElement('div'); row.className = 'hs-row';
+        row.innerHTML = `<div class="hs-label-row"><label for="${c.id}">${c.label}</label><span class="hs-val" id="${c.id}Val"></span></div>
+            <div class="horiz-slider-wrap"><button type="button" class="hs-btn" aria-label="${c.label} : moins">−</button>
+            <input type="range" class="hs-range" id="${c.id}" min="${c.min}" max="${c.max}" step="${c.step}">
+            <button type="button" class="hs-btn" aria-label="${c.label} : plus">+</button></div>` + (c.hint ? `<div class="mp-hint">${c.hint}</div>` : '');
+        document.getElementById(c.box).appendChild(row);
+        const r = row.querySelector('input'), [bm, bp] = row.querySelectorAll('.hs-btn');
+        const apply = v => {
+            v = Math.max(c.min, Math.min(c.max, Math.round(v / c.step) * c.step));
+            v = +v.toFixed(2);
+            c.set(v); saveState(); mpSync(c, true);
+            if (simpleOpen) SIMPLE_CTLS.forEach(simpleSyncCtl);
+            syncVaEtVient();
+        };
+        r.addEventListener('input', () => apply(parseFloat(r.value)));
+        holdRepeat(bm, () => apply(c.get() - c.step));
+        holdRepeat(bp, () => apply(c.get() + c.step));
+    });
+    let fine = false; try { fine = localStorage.getItem('wg_fine') === '1'; } catch (e) {}
+    setFineOpen(fine);
+    document.getElementById('fineToggle').addEventListener('click', () => {
+        const sc = document.querySelector('.scroller');
+        setFineOpen(!sc.classList.contains('show-fine'));
+    });
+    syncMain();
+}
+
 // --- PRESETS ---
+const SHOWN_PRESETS = ['Va-et-vient'];
 function renderPresets() {
     const bi = document.getElementById('builtinPresets');
     bi.innerHTML = '';
-    BUILTIN_PRESETS.forEach(p => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'preset-btn'; b.textContent = p.name;
+    // v1.66 : seul le Va-et-vient reste proposé (les autres existent encore
+    // pour les réglages enregistrés qui s'en servent)
+    BUILTIN_PRESETS.filter(p => SHOWN_PRESETS.includes(p.name)).forEach(p => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'preset-btn'; b.textContent = p.name === 'Va-et-vient' ? '🌊 Va-et-vient (départ)' : p.name;
         b.dataset.presetName = p.name;
         b.addEventListener('click', () => applyPreset(p.state, p.name));
         bi.appendChild(b);
@@ -4891,7 +5039,7 @@ function animateFrame(skipDraw) {
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
     if ((animFrame & 3) === 1 && state.varMode === 'cyclic' && state.varActive && state.playing) drawVarSpeed();
-    if ((animFrame & 1) === 1) { if (simpleOpen) drawVarViz(document.getElementById('spViz')); else drawVarViz(); }
+    if ((animFrame & 1) === 1) { if (simpleOpen) drawVarViz(document.getElementById('spViz')); else { const mv = document.getElementById('mainViz'); if (mv && mv.offsetParent) drawVarViz(mv); else drawVarViz(); } }
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
 }
 
@@ -5101,7 +5249,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.65';
+const APP_VERSION = '1.66';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -5217,6 +5365,7 @@ window.addEventListener('load', () => {
     initVariation();
     initStereoFollow();
     initSimplePage();
+    initMainPanel();
 
     function waitForLayout(attempts) {
         initCanvas();
