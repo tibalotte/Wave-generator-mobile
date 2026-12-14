@@ -239,17 +239,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <div class="pbody">
         <div class="hint" id="moveOff" style="margin:0 0 12px">Ces réglages agissent seulement sur l'impulsion Pieuvre.</div>
         <div class="ctl">
-          <div class="row"><span class="name">Sens de l'onde</span></div>
-          <div class="seg" id="wave">
-            <button type="button" data-v="tete">Tête → pieds</button>
-            <button type="button" data-v="pieds">Pieds → tête</button>
-          </div>
-        </div>
-        <div class="ctl">
-          <div class="row"><span class="name">Origine de la poussée</span></div>
-          <div class="seg" id="push">
-            <button type="button" data-v="tete">De la tête</button>
-            <button type="button" data-v="pieds">Des pieds</button>
+          <div class="row"><span class="name">Poussée</span></div>
+          <div class="seg" id="pf">
+            <button type="button" data-v="debut">Forte au début</button>
+            <button type="button" data-v="fin">Forte à la fin</button>
           </div>
           <div class="hint" id="octoHint"></div>
         </div>
@@ -307,7 +300,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.14';
+const APP_VERSION = '2.15';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -322,6 +315,12 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.rman = num(S.rman, 0.3, 0.1, 1); S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.desc = num(S.desc, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
+// v2.15 : « Sens de l'onde » et « Origine de la poussée » donnaient seulement
+// deux formes (le corps retourné donne la même chose) : un seul choix,
+// « Poussée forte au début » (la partie qui pousse se serre en premier) ou
+// « forte à la fin » (elle se serre en dernier).
+if (S.pf !== 'debut' && S.pf !== 'fin') S.pf = S.wave && S.push && S.wave !== S.push ? 'fin' : 'debut';
+S.wave = 'tete'; S.push = S.pf === 'debut' ? 'tete' : 'pieds';
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
@@ -727,12 +726,12 @@ function sync() {
   $('descVal').textContent = S.shape === 'v161' ? 'sans effet sur 1.61' : S.desc ? '+' + S.desc + ' %' : 'comme la forme';
   $('mShape').textContent = 'Creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen') + ' · ' + (S.vc < 0 ? 'pointu' : S.vc > 60 ? 'en U' : 'équilibré');
   $('moveOff').hidden = S.shape === 'pieuvre';
-  for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
-  $('octoHint').textContent = S.wave === S.push
-    ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
-    : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
+  document.querySelectorAll('#pf button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.pf)));
+  $('octoHint').textContent = S.pf === 'debut'
+    ? 'L\'onde part de la partie qui pousse le plus : la poussée part fort, puis s\'étire.'
+    : 'L\'onde finit par la partie qui pousse le plus : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
-  $('mMove').textContent = S.shape !== 'pieuvre' ? 'Pieuvre seulement' : (S.wave === 'tete' ? 'Tête → pieds' : 'Pieds → tête') + (S.lag < 30 ? ' · Bloc' : ' · Onde');
+  $('mMove').textContent = S.shape !== 'pieuvre' ? 'Pieuvre seulement' : (S.pf === 'debut' ? 'Forte au début' : 'Forte à la fin') + (S.lag < 30 ? ' · Bloc' : ' · Onde');
   for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'desc', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
@@ -771,7 +770,7 @@ function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; if (S.shape === 'v161') Object.assign(S, PRESET161); sendTab(); changed(); }));
 document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
-for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
+document.querySelectorAll('#pf button').forEach(b => b.addEventListener('click', () => { S.pf = b.dataset.v; S.wave = 'tete'; S.push = S.pf === 'debut' ? 'tete' : 'pieds'; rebuild(); changed(); }));
 let lagT = null, softT = 0;
 for (const k of ['soft', 'vh', 'vc', 'desc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
