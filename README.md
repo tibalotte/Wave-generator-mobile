@@ -16,8 +16,9 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
 - **Naturel** (v2.2), all light and smooth:
   - *Hésitation avant l'impulsion*: the motion slows down gently around the rest point before each push, by a different amount each cycle (sometimes almost none).
-  - *Variations*: each new cycle draws small random changes (cycle length ± 7 %, depth ± 15 %, frequency span ± 10 % at 100 %), followed smoothly (1.2 s). Since v2.4 the rhythm (± 18 %), both frequencies (± 18 Hz) and the depth (± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.
+  - *Variations*: each new cycle draws small random changes: cycle length ± 7 %, and the effort of the stroke ± 15 % (applied together to depth and frequency span, since v2.5), followed smoothly (1.2 s). Since v2.4 the rhythm (± 18 %), both frequencies (± 18 Hz) and the effort (depth and frequency span, ± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.
   - *Montée et descente*: a slow session arc (1–20 min): the rhythm (×0.85 → ×1.15) rises (and the depth follows it down), hold at the top, go back down, hold at the bottom, and repeat. Intensity is not changed.
+  - *Baleine* (v2.5): a round, regular undulation with no plateau and no drop. Each half is a half cosine (zero speed at top and bottom). *Descente* sets the share of the cycle spent going down (50–80 %, default 62 %), so the descent is long and even.
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
 - **Rythme**: pulses per second (0.1–1.5).
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
