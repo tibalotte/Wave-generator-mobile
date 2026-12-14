@@ -45,7 +45,7 @@ final class AudioEngine implements Runnable {
 
     // réglages cibles (p) et lissés (s)
     private volatile Params p = null;
-    private double sVol = 0, sCf = 440, sA0 = 1, sA1 = 0, sSw = 0, sBal = 0, sPw = 0, sSp = 0, sSk = 0;
+    private double sVol = 0, sCf = 440, sA0 = 1, sA1 = 0, sSw = 0, sBal = 0, sPw = 0, sSp = 0, sSk = 0, sAs = 0, sPol = 1;
     private final double k;
     private final Fader env = new Fader(new float[4096]);
     private final Fader pan = new Fader(new float[4096]);
@@ -60,7 +60,7 @@ final class AudioEngine implements Runnable {
     private final AudioTimestamp stamp = new AudioTimestamp();
 
     static final class Params {
-        double vol, cf, a0, a1, sw, bal, pw, modRate, panRate, panMult, panOff, sp, sk;
+        double vol, cf, a0, a1, sw, bal, pw, modRate, panRate, panMult, panOff, sp, sk, as, pol = 1;
         boolean dbl;
     }
     private static final class TableMsg {
@@ -138,6 +138,7 @@ final class AudioEngine implements Runnable {
                 q.panMult = j.isNull("panMult") ? Double.NaN : j.getDouble("panMult");
                 q.panOff = j.getDouble("panOff");
                 q.sp = j.optDouble("sp", 0); q.sk = j.optDouble("sk", TARGET_RMS);
+                q.as = j.optDouble("as", 0); q.pol = j.optDouble("pol", 1) < 0 ? -1 : 1;
                 inbox.add(q);
             } else if (type.equals("env") || type.equals("pan")) {
                 byte[] b = Base64.decode(o.getString("b64"), Base64.DEFAULT);
@@ -155,7 +156,7 @@ final class AudioEngine implements Runnable {
         if (q == null) return;
         Params c = new Params();
         c.vol = 0; c.cf = q.cf; c.a0 = q.a0; c.a1 = q.a1; c.sw = q.sw; c.dbl = q.dbl; c.bal = q.bal; c.pw = q.pw;
-        c.modRate = q.modRate; c.panRate = q.panRate; c.panMult = q.panMult; c.panOff = q.panOff; c.sp = q.sp; c.sk = q.sk;
+        c.modRate = q.modRate; c.panRate = q.panRate; c.panMult = q.panMult; c.panOff = q.panOff; c.sp = q.sp; c.sk = q.sk; c.as = q.as; c.pol = q.pol;
         inbox.add(c);
     }
 
@@ -231,7 +232,7 @@ final class AudioEngine implements Runnable {
             if (m instanceof Params) {
                 Params q = (Params) m;
                 if (p == null) {   // premier réglage : tout sauf le volume pris tel quel
-                    sCf = q.cf; sA0 = q.a0; sA1 = q.a1; sSw = q.sw; sBal = q.bal; sPw = q.pw; sSp = q.sp; sSk = q.sk;
+                    sCf = q.cf; sA0 = q.a0; sA1 = q.a1; sSw = q.sw; sBal = q.bal; sPw = q.pw; sSp = q.sp; sSk = q.sk; sAs = q.as; sPol = q.pol;
                 }
                 p = q;
             } else {
@@ -252,6 +253,7 @@ final class AudioEngine implements Runnable {
             sA0 += (p.a0 - sA0) * k;   sA1 += (p.a1 - sA1) * k;
             sSw += (p.sw - sSw) * k;   sBal += (p.bal - sBal) * k; sPw += (p.pw - sPw) * k;
             sSp += (p.sp - sSp) * k;   sSk += (p.sk - sSk) * k;
+            sAs += (p.as - sAs) * k;   sPol += (p.pol - sPol) * k;
             // enveloppe ∈ [-1, 1]
             double m = env.read(mph);
             env.advance();
@@ -263,6 +265,9 @@ final class AudioEngine implements Runnable {
             double w = ti < last ? (f - 0.8 * tops[ti]) / (0.2 * tops[ti]) : 0;
             if (w < 0) w = 0; else if (w > 1) w = 1;
             double c = shape(cph, ti, w, sSp, sSk);
+            // onde asymétrique (même calcul que le moteur AudioWorklet)
+            if (sAs > 1e-4) c = (c - sAs * Math.cos(4 * Math.PI * cph)) / (1 + sAs);
+            c *= sPol;
             cph += f * isr; if (cph >= 1) cph -= Math.floor(cph);
             // pan à puissance constante
             if (synced) { double q = mph * p.panMult + p.panOff; pph = q - Math.floor(q); }

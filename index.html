@@ -695,6 +695,10 @@
         .lux .mp-row { padding: 12px 2px 6px; border-bottom: 1px solid rgba(255,214,226,0.06); }
         .lux .mp-row:last-child { border-bottom: 0; }
         .lux .mp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+        #mpPol .seg-btn[aria-pressed="true"], #spPol .seg-btn[aria-pressed="true"] {
+            background: linear-gradient(135deg, #c86f8c, #9b4a73); border-color: #e7a3b8; color: #fff;
+        }
+        .lux .mp-lbl { font-weight: 650; color: #fbeeee; font-size: 0.98rem; }
         .lux .mp-head label { font-weight: 650; color: #fbeeee; font-size: 0.98rem; }
         .lux .mp-head .hs-val { color: var(--rose); font-weight: 600; font-family: var(--serif); font-style: italic; font-size: 1.05rem; }
         .lux .mp-line { display: flex; align-items: center; gap: 10px; }
@@ -894,6 +898,19 @@
                 <div class="sp-ends"><span>Ça s'efface</span><span>Ça reste</span></div>
             </div>
             <div class="sp-ctl">
+                <div class="sp-row1"><span class="sp-name">Pousse ou aspire</span><span class="sp-val" id="spPolVal"></span></div>
+                <div class="seg-row seg-row-2" id="spPol" role="group" aria-label="Sens de l'onde asymétrique">
+                    <button type="button" class="seg-btn" data-pol="1">Pousse</button>
+                    <button type="button" class="seg-btn" data-pol="-1">Aspire</button>
+                </div>
+                <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spAsym">Onde</label><span class="sp-val" id="spAsymVal"></span></div>
+                <input type="range" class="hs-range" id="spAsym" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Symétrique</span><span>Très asymétrique</span></div>
+                <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spRise">Moment fort</label><span class="sp-val" id="spRiseVal"></span></div>
+                <input type="range" class="hs-range" id="spRise" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Tenu en haut</span><span>En remontant</span></div>
+            </div>
+            <div class="sp-ctl">
                 <div class="sp-row1"><label class="sp-name" for="spFreqPace">Fréquence selon l'allure</label><span class="sp-val" id="spFreqPaceVal"></span></div>
                 <input type="range" class="hs-range" id="spFreqPace" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Fixe</span><span>Lent = plein · rapide = fin</span></div>
@@ -980,6 +997,16 @@
                 <div class="grp-title">La texture</div>
                 <div class="grp-sub">Ce que l’on sent sous l’anneau : enveloppant ou piquant, présent jusqu’en bas.</div>
                 <div id="mpSens"></div>
+                <div class="grp-title">Pousser ou aspirer</div>
+                <div class="grp-sub">À essayer pendant que ça joue : l’onde asymétrique donne un sens au courant.</div>
+                <div class="mp-row">
+                    <div class="mp-head"><span class="mp-lbl">Sens</span><span class="hs-val" id="mpPolVal"></span></div>
+                    <div class="seg-row seg-row-2" id="mpPol" role="group" aria-label="Sens de l'onde asymétrique">
+                        <button type="button" class="seg-btn" data-pol="1">Pousse</button>
+                        <button type="button" class="seg-btn" data-pol="-1">Aspire</button>
+                    </div>
+                </div>
+                <div id="mpAsp"></div>
                 <div class="grp-title">Les moments</div>
                 <div class="grp-sub">Ce qui arrive de temps en temps, toujours en douceur.</div>
                 <div id="mpEvents"></div>
@@ -1692,7 +1719,7 @@ const defaultState = {
     vvPauseOn: false, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
-    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0, vvFreqPace: 0,
+    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0, vvFreqPace: 0, asym: 0, asymPol: 1, vvRise: 0,
     vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
     // Position stéréo liée au geste (v1.53)
     stFollow: false, stAmt: 80, stInvert: false,
@@ -1757,6 +1784,8 @@ function loadState() {
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
     state.vvBot        = Math.max(0, Math.min(100, state.vvBot ?? (state.vvOn ? 50 : 0)));
     state.vvFreqPace   = Math.max(0, Math.min(100, state.vvFreqPace ?? (state.vvOn ? 40 : 0)));
+    state.asym = Math.max(0, Math.min(100, state.asym ?? 0)); state.asymPol = state.asymPol === -1 ? -1 : 1;
+    state.vvRise = Math.max(0, Math.min(100, state.vvRise ?? 0));
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
     state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
@@ -1910,7 +1939,7 @@ function applyPreset(ps, name) {
     _applyingPreset = true;
     // un preset ne change jamais Lecture / Hold (un preset perso enregistré
     // pendant la lecture contient playing: true)
-    const keep = { playing: state.playing, hold: state.hold, mono: state.mono };
+    const keep = { playing: state.playing, hold: state.hold, mono: state.mono, asym: state.asym, asymPol: state.asymPol };
     Object.assign(state, ps, keep);
     if (ps.varBase && typeof ps.varBase === 'object') {
         state.varBase = Object.assign({}, ps.varBase);
@@ -2331,7 +2360,8 @@ function wgParams() {
         panRate: state.hold ? 0 : state.panRate,
         panMult: mult === null ? null : mult,
         panOff: state.stFollow ? 0 : state.panPhase / 360,
-        sp: Math.round(sp * 1e4) / 1e4, sk: Math.round(shapeGain(sp) * 1e5) / 1e5
+        sp: Math.round(sp * 1e4) / 1e4, sk: Math.round(shapeGain(sp) * 1e5) / 1e5,
+        as: Math.round(state.asym / 100 * 0.55 * 1e3) / 1e3, pol: state.asymPol === -1 ? -1 : 1
     };
     const key = JSON.stringify(p);
     if (key === wgLast) return;
@@ -2384,7 +2414,7 @@ function wavegenWorkletSource() {
             this.bases = null;   // [forme][tranche] tables d'un cycle, RMS 1
             this.tops = [1e9];
             this.p = null;
-            this.s = { vol: 0, cf: 440, a0: 1, a1: 0, sw: 0, bal: 0, pw: 0, sp: 0, sk: 0 };
+            this.s = { vol: 0, cf: 440, a0: 1, a1: 0, sw: 0, bal: 0, pw: 0, sp: 0, sk: 0, as: 0, pol: 1 };
             this.cph = 0; this.mph = 0; this.pph = 0;
             this.k = 1 - Math.exp(-1 / (0.05 * sampleRate)); // lissage, constante 50 ms
             this.since = 0; this.lastPos = NaN; this.gL = 0.7071; this.gR = 0.7071;
@@ -2424,6 +2454,7 @@ function wavegenWorkletSource() {
                 s.a0 += (p.a0 - s.a0) * k;   s.a1 += (p.a1 - s.a1) * k;
                 s.sw += (p.sw - s.sw) * k;   s.bal += (p.bal - s.bal) * k; s.pw += (p.pw - s.pw) * k;
                 s.sp += (p.sp - s.sp) * k;   s.sk += (p.sk - s.sk) * k;
+                s.as += ((p.as || 0) - s.as) * k; s.pol += ((p.pol === -1 ? -1 : 1) - s.pol) * k;
                 // enveloppe (LFO de modulation), ∈ [-1, 1]
                 let m = look(env.cur[0], this.mph);
                 if (env.old) m = look(env.old[0], this.mph) + (m - look(env.old[0], this.mph)) * env.x;
@@ -2435,7 +2466,12 @@ function wavegenWorkletSource() {
                 let ti = 0; while (ti < last && f > tops[ti]) ti++;
                 let w = ti < last ? (f - 0.8 * tops[ti]) / (0.2 * tops[ti]) : 0;
                 if (w < 0) w = 0; else if (w > 1) w = 1;
-                const c = this.shape(this.cph, ti, w, s.sp, s.sk);
+                let c = this.shape(this.cph, ti, w, s.sp, s.sk);
+                // onde asymétrique : 2e harmonique en cosinus, crête positive
+                // brève et haute, creux négatif long et doux (charge nulle) ;
+                // pol inverse le sens (quelle électrode reçoit la crête)
+                if (s.as > 1e-4) c = (c - s.as * Math.cos(4 * Math.PI * this.cph)) / (1 + s.as);
+                c *= s.pol;
                 this.cph += f * isr; if (this.cph >= 1) this.cph -= Math.floor(this.cph);
                 // pan (loi à puissance constante, comme la Balance)
                 if (synced) { const q = this.mph * p.panMult + p.panOff; this.pph = q - Math.floor(q); }
@@ -3042,7 +3078,21 @@ function swapWarp(c) {
     _swapCache = { c, W };
     return W;
 }
+// Moment fort « en remontant » (v1.68) : on garde toute la force pendant la
+// remontée vers le bout, puis on relâche un peu sur le plateau du haut. Le
+// moment le plus fort arrive alors pendant la remontée, comme une aspiration
+// qui tire vers l'extérieur, au lieu d'une pression tenue en haut.
 function sampleCustomCurve(t) {
+    const y = sampleCurveBase(t), r = (state.vvRise || 0) / 100;
+    if (!r) return y;
+    const e = 0.004, wrap = q => q - Math.floor(q);
+    const slope = (sampleCurveBase(wrap(t + e)) - sampleCurveBase(wrap(t - e))) / (2 * e);
+    // pleine force tant que ça monte ; plateau du haut et descente un peu
+    // plus doux (multiplicatif : rien ne bouge au fond, pas de saut)
+    const q = Math.max(0, Math.min(1, slope / 1.6)), rising = q * q * (3 - 2 * q);
+    return Math.max(0, Math.min(1, y * (1 - r * 0.3 * (1 - rising))));
+}
+function sampleCurveBase(t) {
     const c = liveCurve || state.customCurve;
     if (gestureNeutral()) return catmullRomY(c, t);
     let u = t + gesture.d * Math.sin(Math.PI * t) / Math.PI;
@@ -4618,6 +4668,12 @@ const MAIN_CTLS = [
       get: () => state.varEndOn ? state.varEndDepth : 0,
       set: v => { mpEnsureVv(); state.varEndOn = v >= 5; if (v >= 5) state.varEndDepth = v; },
       fmt: v => v === 0 ? 'non' : `≤ ${v} pts` },
+    { box: 'mpAsp', id: 'mpAsym', label: 'Onde', min: 0, max: 100, step: 5, ends: ['Symétrique (sans sens)', 'Très asymétrique'],
+      get: () => state.asym, set: v => { state.asym = v; if (audioInit) updateAudioParams(); },
+      fmt: v => v === 0 ? 'symétrique' : `asymétrique ${v} %` },
+    { box: 'mpAsp', id: 'mpRise', label: 'Moment fort', min: 0, max: 100, step: 5, ends: ['Tenu en haut', 'En remontant'],
+      get: () => state.vvRise, set: v => { state.vvRise = v; updateModBuffer(); if (audioInit) { updatePanBuffer(); updateAudioParams(); } },
+      fmt: v => v === 0 ? 'tenu en haut' : v < 50 ? 'un peu en remontant' : 'en remontant' },
     { box: 'mpEvents', id: 'mpPause', label: 'Arrêts au moment fort', min: 0, max: 6, step: 0.5, ends: ['Jamais', 'Souvent'],
       get: () => state.vvPauseOn ? state.vvPauseRate : 0,
       set: v => { mpEnsureVv(); state.vvPauseOn = v > 0; if (v > 0) state.vvPauseRate = v; },
@@ -4639,7 +4695,19 @@ function mpSync(c, force) {
     document.getElementById(c.id + 'Val').textContent = c.fmt(+r.value);
     r.style.setProperty('--hs-fill', ((+r.value - +r.min) / (+r.max - +r.min) * 100) + '%');
 }
-function syncMain() { MAIN_CTLS.forEach(c => mpSync(c)); }
+function syncMain() { MAIN_CTLS.forEach(c => mpSync(c)); syncAsymPol(); }
+function syncAsymPol() {
+    document.querySelectorAll('#mpPol .seg-btn, #spPol .seg-btn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pol === state.asymPol ? 'true' : 'false'));
+    const t = state.asym === 0 ? 'sans effet si l’onde est symétrique' : state.asymPol === 1 ? 'pousse' : 'aspire';
+    ['mpPolVal', 'spPolVal'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = t; });
+}
+function setAsymPol(v) {
+    state.asymPol = v === -1 ? -1 : 1;
+    if (state.asym === 0) state.asym = 50;          // sans asymétrie, le sens ne change rien
+    if (audioInit) updateAudioParams();
+    saveState(); syncMain();
+    if (simpleOpen) SIMPLE_CTLS.forEach(simpleSyncCtl);
+}
 function setFineOpen(open) {
     const sc = document.querySelector('.scroller');
     sc.classList.toggle('show-fine', open);
@@ -4679,6 +4747,10 @@ function initMainPanel() {
         setFineOpen(!sc.classList.contains('show-fine'));
     });
     syncMain();
+    document.getElementById('mpPol').addEventListener('click', e => {
+        const b = e.target.closest('.seg-btn'); if (!b) return;
+        setAsymPol(+b.dataset.pol);
+    });
     initSceneGuide(document.getElementById('mainViz'));
     initSceneGuide(document.getElementById('spViz'));
 }
@@ -4792,6 +4864,10 @@ const SIMPLE_CTLS = [
     // profondeur au plus lent ; au plus rapide = 30 % de celle-ci
     { id: 'spDepth', get: () => state.vvDepthSlow, set: v => { state.vvDepthSlow = v; state.vvDepthFast = Math.round(v * 0.3); },
       fmt: v => `jusqu'à ${v} %` },
+    { id: 'spAsym', get: () => state.asym, set: v => { state.asym = v; if (audioInit) updateAudioParams(); syncAsymPol(); },
+      fmt: v => v === 0 ? 'symétrique' : `${v} %` },
+    { id: 'spRise', get: () => state.vvRise, set: v => { state.vvRise = v; updateModBuffer(); if (audioInit) { updatePanBuffer(); updateAudioParams(); } },
+      fmt: v => v === 0 ? 'tenu' : v < 50 ? 'un peu en remontant' : 'en remontant' },
     { id: 'spFreqPace', get: () => state.vvFreqPace, set: v => { state.vvFreqPace = v; },
       fmt: v => v === 0 ? 'fixe' : `±${Math.round(v / 5)} %` },
     { id: 'spBot', get: () => state.vvBot, set: v => { state.vvBot = v; if (audioInit) updateAudioParams(); },
@@ -4926,6 +5002,7 @@ function initSimplePage() {
     // tout changement fait à la main remet à jour l'affichage du niveau
     document.getElementById('simplePage').addEventListener('input', () => syncSimpleLevel());
     document.getElementById('simplePage').addEventListener('click', e => { if (e.target.closest('.seg-btn') && !e.target.closest('#spLevel')) syncSimpleLevel(); });
+    document.getElementById('spPol').addEventListener('click', e => { const b = e.target.closest('.seg-btn'); if (b) setAsymPol(+b.dataset.pol); });
     document.querySelectorAll('#spSens .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleSens(b.dataset.sens)));
     document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.addEventListener('click', () => {
         const m = b.dataset.fmode;
@@ -5532,7 +5609,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.67';
+const APP_VERSION = '1.68';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
