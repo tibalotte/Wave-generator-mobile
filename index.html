@@ -991,6 +991,7 @@
                 <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
                 <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
+                <div class="sp-hint" id="spStOcto" hidden>Mouvement pieuvre : l'onde passe d'une électrode à l'autre.</div>
                 <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
             </div>
         </div>
@@ -3286,13 +3287,46 @@ function outBalWidth() {
     if (state.stFollow) return stBalWidth();
     return { bal: state.balance / 100, pw: state.panActive ? state.panDepth / 100 : 0 };
 }
+// v1.82 : en Mouvement pieuvre, la position stéréo suit l'onde elle-même :
+// elle est au centre de la partie du corps la plus serrée. Le manteau
+// (« fond ») est côté gland, les bras (« bout ») côté base : l'onde passe
+// d'une électrode à l'autre dans le sens choisi (Départ de l'onde).
+function octoActive() { return !!state.octoOn && currentSens() === 'octo'; }
+let octoPanCache = null;
+function octoPanTab(n) {
+    const key = octoModel().key + '|' + (state.envAlt ? 1 : 0) + '|' + n;
+    if (octoPanCache && octoPanCache.key === key) return octoPanCache.tab;
+    const tab = new Float32Array(n);
+    let mx = 0;
+    for (let i = 0; i < n; i++) {
+        const bph = octoBodyPhase(i / n);
+        let sw = 0, sx = 0;
+        for (let k = 0; k <= 10; k++) { const sp = k / 10, w = octoC(sp, bph) ** 3; sw += w; sx += w * sp; }
+        tab[i] = sw > 1e-4 ? 1 - 2 * sx / sw : 0;
+        mx = Math.max(mx, Math.abs(tab[i]));
+    }
+    // lissage circulaire (2 passes, 4 % du cycle) : le retour d'un bout à
+    // l'autre, quand une nouvelle onde repart, glisse au lieu de sauter
+    const h = Math.max(1, Math.round(n * 0.02));
+    for (let pass = 0; pass < 2; pass++) {
+        const src = tab.slice(); let acc = 0;
+        for (let j = -h; j <= h; j++) acc += src[(j + n) % n];
+        for (let i = 0; i < n; i++) { tab[i] = acc / (2 * h + 1); acc += src[(i + h + 1) % n] - src[(i - h + n) % n]; }
+    }
+    mx = 0; for (let i = 0; i < n; i++) mx = Math.max(mx, Math.abs(tab[i]));
+    if (mx > 0.05) for (let i = 0; i < n; i++) tab[i] /= mx;
+    octoPanCache = { key, tab };
+    return tab;
+}
 function stBalWidth() {
     const A = state.stAmt / 100;
+    if (octoActive()) return { bal: 0, pw: A };
     const m = Math.round(Math.min(1, state.depth / ST_DMAX) * 50) / 50;   // par pas de 2 % : pas de recalcul à chaque image
     return { bal: stSide() * A * (1 - m), pw: A * m };
 }
 function stPanTable(n) {
     const tab = new Float32Array(n), sd = stSide();
+    if (octoActive()) { const o = octoPanTab(n); for (let i = 0; i < n; i++) tab[i] = sd * o[i]; return tab; }
     for (let i = 0; i < n; i++) tab[i] = sd * (sampleEnv(i / n) * 2 - 1);
     return tab;
 }
@@ -4787,6 +4821,7 @@ function syncSimpleOcto() {
     pr('spOctoFrom', b => b.dataset.v === state.octoFrom);
     pr('spOctoRhy', b => +b.dataset.v === state.octoRhy);
     document.getElementById('spOctoBox').hidden = !on;
+    document.getElementById('spStOcto').hidden = !on;
     document.getElementById('spOctoVal').textContent = on ? { av: 'avance', rec: 'recule', ar: 'aller-retour' }[state.octoDir] : '';
     document.getElementById('spOctoFromHint').textContent = state.octoFrom === 'fond'
         ? "L'onde part du fond et se termine au bout : forte poussée, puis elle s'étire."
@@ -4997,7 +5032,9 @@ function drawVarViz(cv) {
     let stG = null;
     if (state.stFollow && !state.mono && state.playing) {
         const { bal, pw } = stBalWidth();
-        const pos = Math.max(-1, Math.min(1, bal + pw * stSide() * (env * 2 - 1)));
+        let pv = env * 2 - 1;
+        if (octoActive() && last && last.ph !== undefined) { const o = octoPanTab(256); pv = o[Math.floor((((last.ph % 1) + 1) % 1) * 256) % 256]; }
+        const pos = Math.max(-1, Math.min(1, bal + pw * stSide() * pv));
         const th = (pos + 1) * Math.PI / 4, gL = Math.cos(th), gR = Math.sin(th);
         const glans = stSide() > 0 ? gR : gL, base = stSide() > 0 ? gL : gR;
         const chG = stSide() > 0 ? 'D' : 'G', chB = stSide() > 0 ? 'G' : 'D';
@@ -5442,7 +5479,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.81';
+const APP_VERSION = '1.82';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
