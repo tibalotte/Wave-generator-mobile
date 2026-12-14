@@ -675,6 +675,13 @@
         .vv-box .var-target-label { font-weight: 700; }
         #vvBody[hidden] { display: none; }
         #vvBody { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+        .grp-title { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); margin: 16px 0 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+        .grp-title.grp-first { margin-top: 0; border-top: 0; padding-top: 0; }
+        .var-targets > .grp-title { margin: 4px 0 -6px; }
+        .vv-groups { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+        .vv-groups .grp-title { margin: 8px 0 0; }
+        .vv-groups .grp-title.grp-first { margin-top: 0; }
+        .vv-groups .vv-opt { font-weight: 700; }
         .vv-sub { font-size: 0.8rem; font-weight: 700; color: var(--ink-soft); margin-top: 2px; }
         .vv-line { display: grid; grid-template-columns: 78px 34px 1fr 34px 58px; align-items: center; gap: 6px; }
         .vv-line .hs-btn { width: 34px; height: 34px; min-width: 34px; font-size: 1.1rem; padding: 0; }
@@ -740,13 +747,14 @@
                 padding: 16px 24px 20px;
             }
             .scroller > section { margin: 0; }
-            /* colonne 1 : Porteuse (grandit avec le Freq Sweep) ; 2 : Variation ;
-               3 : Stéréo ; 4 : Préréglages, Enveloppe, Sortie audio */
-            .scroller > section[aria-label="Porteuse"] { grid-column: 1; grid-row: 1 / span 3; }
-            .scroller > [data-acc="var"]     { grid-column: 2; grid-row: 1 / span 3; }
-            .scroller > [data-acc="pan"]     { grid-column: 3; grid-row: 1 / span 3; }
-            .scroller > [data-acc="presets"] { grid-column: 4; grid-row: 1; }
-            .scroller > [data-acc="env"]     { grid-column: 4; grid-row: 2; }
+            /* colonne 1 : Préréglages, Son, Pulsation ; 2 : Va-et-vient ;
+               3 : Variation lente ; 4 : Stéréo, Sortie audio */
+            .scroller > [data-acc="presets"] { grid-column: 1; grid-row: 1; }
+            .scroller > section[aria-label="Porteuse"] { grid-column: 1; grid-row: 2; }
+            .scroller > [data-acc="env"]     { grid-column: 1; grid-row: 3; }
+            .scroller > [data-acc="vv"]      { grid-column: 2; grid-row: 1 / span 3; }
+            .scroller > [data-acc="var"]     { grid-column: 3; grid-row: 1 / span 3; }
+            .scroller > [data-acc="pan"]     { grid-column: 4; grid-row: 1 / span 2; }
             .scroller > [data-acc="device"]  { grid-column: 4; grid-row: 3; }
             /* tout est visible : pas d'accordéon */
             .acc.collapsed .acc-body { display: block; }
@@ -905,13 +913,29 @@
 
     <main class="scroller">
         <button type="button" class="simple-open-btn" id="simpleOpen">✨ Mode simple · Va-et-vient</button>
-        <section class="card acc" aria-label="Porteuse" data-acc="carrier">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎵 Porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
+        <section class="card acc collapsed" data-acc="presets">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Préréglages</div>
             <div class="acc-body">
+                <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
+                    <button type="button" class="preset-btn" id="btnRandomize">🎲 Aléatoire</button>
+                </div>
+                <div class="preset-row" id="builtinPresets"></div>
+                <div class="preset-row" id="userPresets"></div>
+                <div class="preset-save-row">
+                    <input type="text" class="preset-name-input" id="presetNameInput" placeholder="Nom du préréglage…" aria-label="Nom du préréglage">
+                    <button type="button" class="btn-save-preset" id="btnSavePreset">💾 Sauver</button>
+                </div>
+            </div>
+        </section>
+        <section class="card acc" aria-label="Porteuse" data-acc="carrier">
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎵 Son · porteuse<span class="app-version" id="appVersion" title="Version de l'application"></span></div>
+            <div class="acc-body">
+            <div class="grp-title grp-first">Forme d'onde</div>
             <div class="wave-select" id="waveSelect" role="group" aria-label="Forme d'onde"></div>
+            <div class="grp-title">Hauteur et volume</div>
             <div class="sliders-grid" id="knobsGridMain"></div>
             <div class="sweep-header porteuse-sweep">
-                <span class="section-title" style="margin:0">⟷ Freq Sweep</span>
+                <span class="section-title" style="margin:0">⟷ Balayage de fréquence</span>
                 <input type="checkbox" class="toggle-ios" id="sweepToggle" aria-label="Activer le balayage de fréquence">
             </div>
             <div id="sweepBody">
@@ -937,8 +961,12 @@
         </section>
 
         <section class="card acc collapsed" data-acc="env">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Enveloppe</div>
+            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 〜 Pulsation · enveloppe</div>
             <div class="acc-body">
+                <div class="grp-title grp-first">Vitesse et profondeur</div>
+                <div class="sliders-grid" id="knobsGridEnv"></div>
+                <div class="curve-hint">Rythme = pulsations par seconde. Profondeur = combien l'intensité baisse entre deux pulsations.</div>
+                <div class="grp-title">Forme de la pulsation</div>
                 <div class="curve-presets" id="curvePresets">
                     <button class="curve-preset-btn" data-preset="douce">Douce</button>
                     <button class="curve-preset-btn" data-preset="pulse">Pulsé</button>
@@ -962,49 +990,16 @@
             </div>
         </section>
 
-
-
-        <section class="card acc collapsed" data-acc="var">
+        <section class="card acc collapsed" data-acc="vv">
             <div class="sweep-header acc-toggle">
-                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> ✦ Variation</span>
-                <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> 🌊 Va-et-vient</span>
+                <input type="checkbox" class="toggle-ios" id="vvOn" aria-label="Va-et-vient : le rythme change au hasard, la profondeur suit (plus lent = plus profond)">
             </div>
-            <div id="varBody" class="acc-body">
+            <div class="acc-body">
                 <canvas id="varViz" class="var-viz" role="img" aria-label="Représentation animée de la variation en vue isométrique : un anneau glisse le long d'une tige graduée en profondeur, et vague des dernières secondes"></canvas>
-                <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
-                    <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
-                    <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique personnalisable : tous paramètres synchronisés, vitesse du cycle dessinée">Personnalisé</button>
-                </div>
-                <div class="hs-row">
-                    <div class="hs-label-row">
-                        <label for="varSpeedRange">Période</label>
-                        <span class="hs-val" id="varSpeedVal">40 s</span>
-                    </div>
-                    <div class="horiz-slider-wrap">
-                        <button type="button" class="hs-btn" id="varSpeedMinus" aria-label="Période plus longue">−</button>
-                        <input type="range" class="hs-range" id="varSpeedRange" min="0.005" max="0.2" step="0.005">
-                        <button type="button" class="hs-btn" id="varSpeedPlus" aria-label="Période plus courte">+</button>
-                    </div>
-                </div>
-                <div class="var-speedvar">
-                    <div id="varSpeedBox" hidden>
-                        <div class="curve-presets" id="varSpeedPresets">
-                            <button class="curve-preset-btn" data-spreset="constante">Constante</button>
-                            <button class="curve-preset-btn" data-spreset="accelere">Accélère</button>
-                            <button class="curve-preset-btn" data-spreset="ralentit">Ralentit</button>
-                            <button class="curve-preset-btn" data-spreset="vague">Vague</button>
-                            <button class="curve-preset-btn" data-spreset="creux">Creux</button>
-                        </div>
-                        <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
-                        <div class="curve-hint">Vitesse du cycle de variation · ligne jaune = 0 (vitesse normale, ligne plate = cycle régulier) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
-                    </div>
-                </div>
-                <div class="vv-box">
-                    <label class="var-target-label">
-                        <input type="checkbox" class="toggle-ios" id="vvOn" aria-label="Va-et-vient : le rythme change au hasard, la profondeur suit (plus lent = plus profond)">
-                        <span>Va-et-vient</span>
-                    </label>
-                    <div id="vvBody" hidden>
+                <div class="curve-hint" id="vvOffHint">Coupé. Active l'interrupteur pour que le rythme change en douceur et que la profondeur suive (plus lent = plus profond).</div>
+                    <div id="vvBody" class="vv-groups" hidden>
+                        <div class="grp-title grp-first">Allure et profondeur</div>
                         <div class="hs-row">
                             <div class="hs-label-row">
                                 <label for="vvTrend">Tendance</label>
@@ -1038,11 +1033,7 @@
                             <input type="range" class="hs-range" id="vvDepthFast" min="0" max="80" step="1">
                             <span class="hs-val" id="vvDepthFastVal"></span>
                         </div>
-                        <div class="vv-line">
-                            <label for="vvBot">Présence au fond</label>
-                            <input type="range" class="hs-range" id="vvBot" min="0" max="100" step="5">
-                            <span class="hs-val" id="vvBotVal"></span>
-                        </div>
+                        <div class="vv-sub">Hasard</div>
                         <div class="vv-line">
                             <label for="vvChange">Changement</label>
                             <input type="range" class="hs-range" id="vvChange" min="2" max="30" step="1">
@@ -1053,6 +1044,30 @@
                             <input type="range" class="hs-range" id="vvRandom" min="0" max="100" step="10">
                             <span class="hs-val" id="vvRandomVal"></span>
                         </div>
+                        <div class="grp-title">Sensation</div>
+                        <div class="vv-line">
+                            <label for="vvBot">Présence au fond</label>
+                            <input type="range" class="hs-range" id="vvBot" min="0" max="100" step="5">
+                            <span class="hs-val" id="vvBotVal"></span>
+                        </div>
+                        <label class="var-target-label vv-opt">
+                            <input type="checkbox" class="toggle-ios" id="vvSwapOn" aria-label="Pieuvre et Succion selon l'allure : la courbe dessinée quand c'est lent, son miroir quand c'est rapide">
+                            <span>Courbe selon l'allure ⇄</span>
+                        </label>
+                        <label class="var-target-label vv-opt">
+                            <input type="checkbox" class="toggle-ios" id="vvFlipOn" aria-label="Retournement : la courbe passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">
+                            <span>Retournement ↕</span>
+                        </label>
+                        <label class="var-target-label vv-opt" data-vv-for="vvFlipOn" style="margin-left:8px">
+                            <input type="checkbox" class="toggle-ios" id="vvFlipArc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">
+                            <span>Suit la montée de la séance</span>
+                        </label>
+                        <div class="vv-line" data-vv-for="vvFlipOn" id="vvFlipSecLine">
+                            <label for="vvFlipSec">Aller-retour</label>
+                            <input type="range" class="hs-range" id="vvFlipSec" min="30" max="300" step="10">
+                            <span class="hs-val" id="vvFlipSecVal"></span>
+                        </div>
+                        <div class="grp-title">Événements</div>
                         <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvPauseOn" aria-label="Arrêts au moment fort : de temps en temps, le mouvement ralentit doucement jusqu'à s'arrêter en haut du cycle, puis repart doucement">
                             <span>Arrêts au moment fort</span>
@@ -1073,37 +1088,6 @@
                             <span class="hs-val" id="vvPauseApproachVal"></span>
                         </div>
                         <label class="var-target-label vv-opt">
-                            <input type="checkbox" class="toggle-ios" id="vvArcOn" aria-label="Montée sur la séance : la tendance glisse toute seule, lent au début, de plus en plus rapide, puis retour au calme">
-                            <span>Montée sur la séance</span>
-                        </label>
-                        <div class="vv-line" data-vv-for="vvArcOn">
-                            <label for="vvArcMin">Durée</label>
-                            <input type="range" class="hs-range" id="vvArcMin" min="2" max="30" step="1">
-                            <span class="hs-val" id="vvArcMinVal"></span>
-                        </div>
-                        <div class="vv-line" data-vv-for="vvArcOn">
-                            <label for="vvArcAmt">Ampleur</label>
-                            <input type="range" class="hs-range" id="vvArcAmt" min="10" max="100" step="5">
-                            <span class="hs-val" id="vvArcAmtVal"></span>
-                        </div>
-                        <label class="var-target-label vv-opt">
-                            <input type="checkbox" class="toggle-ios" id="vvSwapOn" aria-label="Pieuvre et Succion selon l'allure : la courbe dessinée quand c'est lent, son miroir quand c'est rapide">
-                            <span>Courbe selon l'allure ⇄</span>
-                        </label>
-                        <label class="var-target-label vv-opt">
-                            <input type="checkbox" class="toggle-ios" id="vvFlipOn" aria-label="Retournement : la courbe passe peu à peu de la Pieuvre inversée à la Pieuvre, puis revient">
-                            <span>Retournement ↕</span>
-                        </label>
-                        <label class="var-target-label vv-opt" data-vv-for="vvFlipOn" style="margin-left:8px">
-                            <input type="checkbox" class="toggle-ios" id="vvFlipArc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">
-                            <span>Suit la montée de la séance</span>
-                        </label>
-                        <div class="vv-line" data-vv-for="vvFlipOn" id="vvFlipSecLine">
-                            <label for="vvFlipSec">Aller-retour</label>
-                            <input type="range" class="hs-range" id="vvFlipSec" min="30" max="300" step="10">
-                            <span class="hs-val" id="vvFlipSecVal"></span>
-                        </div>
-                        <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvDeepOn" aria-label="Coup profond : de temps en temps, on glisse doucement vers un cycle lent et plus profond, puis on revient">
                             <span>Coup profond</span>
                         </label>
@@ -1122,11 +1106,66 @@
                             <input type="range" class="hs-range" id="vvDeepLen" min="2" max="12" step="1">
                             <span class="hs-val" id="vvDeepLenVal"></span>
                         </div>
+                        <label class="var-target-label vv-opt">
+                            <input type="checkbox" class="toggle-ios" id="vvArcOn" aria-label="Montée sur la séance : la tendance glisse toute seule, lent au début, de plus en plus rapide, puis retour au calme">
+                            <span>Montée sur la séance</span>
+                        </label>
+                        <div class="vv-line" data-vv-for="vvArcOn">
+                            <label for="vvArcMin">Durée</label>
+                            <input type="range" class="hs-range" id="vvArcMin" min="2" max="30" step="1">
+                            <span class="hs-val" id="vvArcMinVal"></span>
+                        </div>
+                        <div class="vv-line" data-vv-for="vvArcOn">
+                            <label for="vvArcAmt">Ampleur</label>
+                            <input type="range" class="hs-range" id="vvArcAmt" min="10" max="100" step="5">
+                            <span class="hs-val" id="vvArcAmtVal"></span>
+                        </div>
                         <div class="vv-now" id="vvNow" aria-live="off"></div>
                         <div class="curve-hint">Le rythme accélère ou ralentit un peu au hasard ; la profondeur suit : plus c'est lent, plus c'est profond. − / + : penche vers plus lent ou plus rapide, sans arrêter le hasard. Remplace Variation › Rythme et Profondeur.<br>Tout se fait en douceur, sans à-coup. Imprévu : 0 = l'allure suit seulement la tendance, tout à fait prévisible. Arrêts : le mouvement ralentit jusqu'à s'arrêter en haut du cycle (moment fort), puis repart ; Fréquence = arrêts par minute, Douceur = temps pour ralentir et repartir. Montée : la tendance va seule de lent à rapide, puis revient au calme ; − / + s'y ajoute. Courbe selon l'allure : courbe dessinée quand c'est lent, son miroir quand c'est rapide (plutôt avec l'Alternance coupée). Coup profond : on glisse vers un cycle lent et plus profond, puis on revient ; Intensité = profondeur en plus. Présence au fond : en descendant, la fréquence devient plus grave pour qu'il reste de la sensation en bas, même quand l'intensité baisse.</div>
                     </div>
+            </div>
+        </section>
+
+
+
+
+        <section class="card acc collapsed" data-acc="var">
+            <div class="sweep-header acc-toggle">
+                <span class="section-title" style="margin:0"><span class="acc-chevron">▸</span> ✦ Variation lente</span>
+                <input type="checkbox" class="toggle-ios" id="varToggle" aria-label="Activer la variation automatique">
+            </div>
+            <div id="varBody" class="acc-body">
+                <div class="curve-hint" style="margin-top:0;margin-bottom:10px">Fait dériver lentement les réglages cochés ci-dessous autour de leur valeur. Le Va-et-vient en a besoin : il l'allume au besoin.</div>
+                <div class="seg-row seg-row-2" id="varModeSeg" role="group" aria-label="Type de variation">
+                    <button type="button" class="seg-btn" data-mode="random" aria-label="Variation aléatoire douce, indépendante par paramètre">Aléatoire</button>
+                    <button type="button" class="seg-btn" data-mode="cyclic" aria-label="Variation cyclique personnalisable : tous paramètres synchronisés, vitesse du cycle dessinée">Personnalisé</button>
+                </div>
+                <div class="hs-row">
+                    <div class="hs-label-row">
+                        <label for="varSpeedRange">Période</label>
+                        <span class="hs-val" id="varSpeedVal">40 s</span>
+                    </div>
+                    <div class="horiz-slider-wrap">
+                        <button type="button" class="hs-btn" id="varSpeedMinus" aria-label="Période plus longue">−</button>
+                        <input type="range" class="hs-range" id="varSpeedRange" min="0.005" max="0.2" step="0.005">
+                        <button type="button" class="hs-btn" id="varSpeedPlus" aria-label="Période plus courte">+</button>
+                    </div>
+                </div>
+                <div class="var-speedvar">
+                    <div id="varSpeedBox" hidden>
+                        <div class="curve-presets" id="varSpeedPresets">
+                            <button class="curve-preset-btn" data-spreset="constante">Constante</button>
+                            <button class="curve-preset-btn" data-spreset="accelere">Accélère</button>
+                            <button class="curve-preset-btn" data-spreset="ralentit">Ralentit</button>
+                            <button class="curve-preset-btn" data-spreset="vague">Vague</button>
+                            <button class="curve-preset-btn" data-spreset="creux">Creux</button>
+                        </div>
+                        <canvas id="varSpeedCanvas" class="curve-canvas var-curve-canvas"></canvas>
+                        <div class="curve-hint">Vitesse du cycle de variation · ligne jaune = 0 (vitesse normale, ligne plate = cycle régulier) · au-dessus : accélère (jusqu'à ×4) · en dessous : ralentit (jusqu'à ×¼)</div>
+                    </div>
                 </div>
                 <div class="var-targets">
+                    <div class="grp-title">Pulsation</div>
                     <div class="var-target-row">
                         <label class="var-target-label">
                             <input type="checkbox" class="toggle-ios" id="varRythmOn" aria-label="Varier le rythme">
@@ -1147,6 +1186,7 @@
                             <span class="hs-val" id="varDepthDepthVal">±40 pts</span>
                         </div>
                     </div>
+                    <div class="grp-title">Son</div>
                     <div class="var-target-row">
                         <label class="var-target-label">
                             <input type="checkbox" class="toggle-ios" id="varFreqOn" aria-label="Varier la fréquence">
@@ -1167,6 +1207,7 @@
                             <span class="hs-val" id="varShapeDepthVal">±50%</span>
                         </div>
                     </div>
+                    <div class="grp-title">Geste de la courbe</div>
                     <div class="var-target-row">
                         <label class="var-target-label">
                             <input type="checkbox" class="toggle-ios" id="varCurveOn" aria-label="Varier la forme de la courbe">
@@ -1260,8 +1301,9 @@
                         <div class="curve-hint">Une électrode près du gland sur un canal, une à la base sur l'autre. Au moment fort, l'intensité est du côté du gland ; au relâchement, elle descend vers la base, d'autant plus loin que c'est profond. Remplace la Balance et l'Auto-pan pendant qu'il est actif.</div>
                     </div>
                 </div>
+                <div class="grp-title">Position fixe</div>
                 <div id="balanceWrap"></div>
-                <div class="hs-label-row" style="margin-top:14px; padding-bottom:4px; border-top:1px solid var(--line); padding-top:12px"><label>Auto-Pan</label></div>
+                <div class="grp-title">Auto-pan (mouvement libre)</div>
                 <div class="hs-label-row"><label>Sync rythme</label></div>
                 <div class="seg-row" id="panSyncSeg" role="group" aria-label="Synchronisation du pan sur le rythme">
                     <button type="button" class="seg-btn" data-sync="free" aria-label="Pan libre">Libre</button>
@@ -1322,20 +1364,6 @@
         </section>
 
 
-        <section class="card acc collapsed" data-acc="presets">
-            <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🎛 Préréglages</div>
-            <div class="acc-body">
-                <div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
-                    <button type="button" class="preset-btn" id="btnRandomize">🎲 Aléatoire</button>
-                </div>
-                <div class="preset-row" id="builtinPresets"></div>
-                <div class="preset-row" id="userPresets"></div>
-                <div class="preset-save-row">
-                    <input type="text" class="preset-name-input" id="presetNameInput" placeholder="Nom du préréglage…" aria-label="Nom du préréglage">
-                    <button type="button" class="btn-save-preset" id="btnSavePreset">💾 Sauver</button>
-                </div>
-            </div>
-        </section>
 
         <section class="panel device-section acc collapsed" id="deviceSection" data-acc="device">
             <div class="section-title acc-toggle"><span class="acc-chevron">▸</span> 🔊 Sortie audio</div>
@@ -3231,8 +3259,8 @@ function initCurvePresets() {
 const knobsDef = [
     { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => Math.round(v)+' Hz',          group:'main' },
     { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',           group:'main' },
-    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'main' },
-    { id:'depth',   label:'Profond.',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'main' },
+    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'env' },
+    { id:'depth',   label:'Profondeur',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'env' },
 ];
 const knobRefs = {};
 
@@ -3878,6 +3906,7 @@ function syncVaEtVient() {
     if (!cb) return;
     cb.checked = !!state.vvOn;
     body.hidden = !state.vvOn;
+    const oh = document.getElementById('vvOffHint'); if (oh) oh.hidden = !!state.vvOn;
     VV_SLIDERS.forEach(syncVvSlider);
     VV_TOGGLES.forEach(k => {
         const t = document.getElementById(k);
@@ -4438,13 +4467,18 @@ function initSimplePage() {
 // arrêts (plateau en haut) et les coups profonds (creux lents et larges).
 const VIZ_SPAN = 10;                       // secondes affichées
 const vizHist = [];                        // { t, a, tag }
-let vizCanvas = null, vizLastT = 0;
+let vizCanvas = null, vizLastT = 0, vizShimmer = 0, vizShimmerT = 0;
 function vizSample(now) {
     if (!state.playing) return;
     const env = sampleEnv(currentPhaseIntegrator), d = state.depth / 100;
     const a = 1 - d * (1 - env);           // intensité réelle (0..1)
     const tag = vv.pause === 'hold' ? 'arrêt' : vv.pause !== 'idle' ? 'ralenti' : vv.deep ? 'profond' : '';
-    vizHist.push({ t: now / 1000, a, env, d, tag });
+    // fréquence instantanée de la porteuse et « présence » ressentie : à
+    // intensité égale, une porteuse plus grave se sent plus fort (≈ (f0/f)^0,5)
+    const cfs = carrierFS(), f = Math.max(30, cfs.cf + cfs.sw * (env * 2 - 1));
+    const fTop = Math.max(30, cfs.cf + Math.abs(cfs.sw));
+    const pr = Math.min(1.25, a * Math.sqrt(fTop / f));
+    vizHist.push({ t: now / 1000, a, env, d, tag, f, pr });
     while (vizHist.length && vizHist[0].t < now / 1000 - VIZ_SPAN - 0.5) vizHist.shift();
 }
 function drawVarViz(cv) {
@@ -4511,14 +4545,37 @@ function drawVarViz(cv) {
     cx.beginPath(); cx.arc(m1[0], m1[1], 2.5, 0, Math.PI * 2); cx.fill();
     cx.fillStyle = '#ff7aa2';
     cx.beginPath(); cx.moveTo(m0[0], m0[1] - 2); cx.lineTo(m0[0] - 5, m0[1] - 10); cx.lineTo(m0[0] + 5, m0[1] - 10); cx.closePath(); cx.fill();
+    // Présence sur la tige : là où l'anneau vient de passer, la tige garde une
+    // lueur qui s'éteint en ~1,5 s, d'autant plus vive que la sensation était
+    // forte (intensité et fréquence). On voit où ça serre plus que l'autre.
+    const tNowV = last ? last.t : 0, TRAIL = 1.5;
+    for (let i = vizHist.length - 1; i >= 0; i--) {
+        const h = vizHist[i], age = tNowV - h.t;
+        if (age > TRAIL) break;
+        if (i % 2) continue;
+        const pr = h.pr ?? h.a, al = Math.max(0, (pr - 0.45) / 0.8) * (1 - age / TRAIL) * 0.35;
+        if (al < 0.01) continue;
+        cx.strokeStyle = `rgba(255,${110 + 80 * (1 - pr) | 0},170,${al})`; cx.lineWidth = 3;
+        ring(posOf((1 - h.env) * h.d * 100), R * 1.04, -0.25 * Math.PI, 0.75 * Math.PI, 14); cx.stroke();
+    }
     // ombre de l'anneau au sol
     cx.fillStyle = `rgba(255,80,130,${0.1 + 0.15 * env})`;
     cx.beginPath();
     for (let i = 0; i <= 24; i++) { const th = 2 * Math.PI * i / 24, q = P(xr + R * 1.2 * Math.cos(th), R * 1.2 * Math.sin(th), floorZ); i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }
     cx.fill();
     // anneau (lèvres) : moitié arrière, tige, moitié avant
-    const ringR = R * (1.28 - 0.16 * env), ringW = 5 + 4 * env;
-    const ringCol = `rgba(${215 + 40 * env | 0},${70 + 30 * env | 0},${115 + 20 * env | 0},1)`;
+    // Présence : l'anneau serre et brille selon la sensation ressentie
+    // (intensité × effet de la fréquence). Il frémit au rythme de la porteuse
+    // (ralenti : f / 90 par seconde) : plus grave = frémissement plus lent et
+    // plus ample, comme une vibration plus profonde.
+    const pres = last ? Math.max(0, Math.min(1.25, last.pr ?? last.a)) : 0.8;
+    const fNow = last ? (last.f || state.freq) : state.freq;
+    const tv = performance.now() / 1000;
+    vizShimmer += (state.playing ? fNow / 90 : 0) * Math.min(0.1, Math.max(0, tv - vizShimmerT)); vizShimmerT = tv;
+    const wob = Math.sin(2 * Math.PI * vizShimmer), wAmp = state.playing ? 0.08 + 0.12 * Math.min(1, 400 / fNow - 0.3) : 0;
+    const pp = Math.max(0, Math.min(1, (pres - 0.5) / 0.6));
+    const ringR = R * (1.32 - 0.22 * pp) * (1 + 0.03 * wob * wAmp * 4), ringW = (4 + 7 * pp) * (1 + wAmp * wob);
+    const ringCol = `rgba(${215 + 40 * pp | 0},${70 + 40 * pp | 0},${115 + 30 * pp | 0},1)`;
     cx.lineCap = 'round';
     cx.strokeStyle = 'rgba(150,40,80,0.95)'; cx.lineWidth = ringW;
     ring(xr, ringR, 0.75 * Math.PI, 1.75 * Math.PI); cx.stroke();
@@ -4561,12 +4618,24 @@ function drawVarViz(cv) {
         pad(L - R * 1.6, base, chB);
     }
     // moitié avant de l'anneau, avec lueur au moment fort
-    cx.shadowColor = `rgba(255,90,140,${0.3 + 0.5 * env})`; cx.shadowBlur = 6 + 12 * env;
+    cx.shadowColor = `rgba(255,90,140,${0.25 + 0.6 * pp})`; cx.shadowBlur = (6 + 16 * pp) * (1 + 0.5 * wAmp * wob);
     cx.strokeStyle = ringCol; cx.lineWidth = ringW;
     ring(xr, ringR, -0.25 * Math.PI, 0.75 * Math.PI); cx.stroke();
     cx.shadowBlur = 0;
     cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1.5;
     ring(xr, ringR + ringW * 0.15, 0.05 * Math.PI, 0.45 * Math.PI, 8); cx.stroke();
+    // ondes qui partent de l'anneau : leur cadence suit la porteuse
+    if (state.playing) {
+        for (let k = 0; k < 3; k++) {
+            const u = (vizShimmer * 0.5 + k / 3) % 1;
+            cx.strokeStyle = `rgba(255,120,170,${(1 - u) * 0.35 * (0.3 + 0.7 * pp)})`; cx.lineWidth = 1.5;
+            ring(xr, ringR + ringW * 0.5 + u * R * (0.9 + 0.8 * (1 - Math.min(1, fNow / 700))), -0.25 * Math.PI, 0.75 * Math.PI, 18); cx.stroke();
+        }
+        const q = P(xr, -ringR - R * 0.4, ringR + 8);
+        cx.font = '700 9px system-ui, sans-serif'; cx.textAlign = 'center';
+        cx.fillStyle = 'rgba(255,170,200,0.85)';
+        cx.fillText(`${Math.round(fNow)} Hz`, q[0], q[1]);
+    }
     cx.lineCap = 'butt';
     // légende
     cx.textAlign = 'left'; cx.font = '600 10px system-ui, sans-serif';
@@ -4972,7 +5041,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.60';
+const APP_VERSION = '1.61';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
