@@ -300,7 +300,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.16';
+const APP_VERSION = '2.17';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -497,33 +497,34 @@ function dspSource() {
       this.rc = Math.min(1, this.rc);
     }
     run(L, R) {
-      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr));
+      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc };
       const q = this.q;
       for (let i = 0; i < L.length; i++) {
         let e = 0;
         if (this.tab) {
           e = this.look(this.tab, this.mph);
-          if (this.old && this.x < 1) { e = this.look(this.old, this.mph) * (1 - this.x) + e * this.x; this.x += 1 / (0.4 * sr); }
+          if (this.old && this.x < 1) { const xs = this.x * this.x * (3 - 2 * this.x); e = this.look(this.old, this.mph) * (1 - xs) + e * xs; this.x += 1 / (1.5 * sr); }
         }
         // suiveurs lents (pas d'à-coup d'un cycle à l'autre)
         this.s.rm += (this.c.rm - this.s.rm) * ks; this.s.dm += (this.c.dm - this.s.dm) * ks; this.s.fm += (this.c.fm - this.s.fm) * ks;
-        if ((i & 63) === 0) { this.t += 64 / sr; if (p.on) this.wander(64 / sr); this.fo = 18 * p.vari * this.drift(1); this.dD = 1 + 0.25 * p.vari * this.drift(2); }
+        if ((i & 63) === 0) { this.t += 64 / sr; if (p.on) this.wander(64 / sr); this.fo = 18 * q.vari * this.drift(1); this.dD = 1 + 0.25 * q.vari * this.drift(2); }
         // hésitation : la course ralentit en douceur autour du repos
         let dist = 1;
         for (const b of this.bots) { let d0 = Math.abs(this.mph - b); d0 = Math.min(d0, 1 - d0); if (d0 < dist) dist = d0; }
-        const w = 0.13 / p.cyc, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
+        const w = 0.13 / q.cyc, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
         // arrêt au moment fort : on ralentit en douceur jusqu'à s'immobiliser au sommet, on tient, puis on repart
-        if (this.stopNext && this.stopT <= 0 && this.mph > 1 - this.rc * 0.3 / p.cyc) { this.stopNext = false; this.stopT = 1.5 + 2.5 * Math.random(); }
+        if (this.stopNext && this.stopT <= 0 && this.mph > 1 - this.rc * 0.3 / q.cyc) { this.stopNext = false; this.stopT = 1.5 + 2.5 * Math.random(); }
         if (this.stopT > 0) this.stopT -= 1 / sr;
         this.sf += ((this.stopT > 0 ? 0 : 1) - this.sf) * kst;
-        const r = this.rc * this.s.rm * this.sf / (1 + this.c.hk * bump) / p.cyc;
+        const r = this.rc * this.s.rm * this.sf / (1 + this.c.hk * bump) / q.cyc;
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * kv;
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
+        q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 0.9) * this.s.dm * this.dD) - this.d) * k;
@@ -531,7 +532,7 @@ function dspSource() {
         // plus le rythme est rapide, plus le geste est court. Pleine ampleur
         // jusqu'à 0,25 Hz, puis × (0,25 / rythme)^k ; le moment fort reste en haut,
         // c'est le creux qui remonte.
-        this.A = Math.max(0.25, Math.min(1, Math.pow(0.25 / Math.max(0.05, base), 1.2 * p.amp)));
+        this.A = Math.max(0.25, Math.min(1, Math.pow(0.25 / Math.max(0.05, base), 1.2 * q.amp)));
         const span = (q.fhi - q.flo) * this.s.fm * this.dD;
         const ft = q.flo + this.fo + span - span * this.A * (1 - e);
         this.f += (ft - this.f) * k * 4;
@@ -544,7 +545,14 @@ function dspSource() {
     }
     msg(m) {
       if (m.tab) {
-        this.old = this.tab; this.tab = m.tab; this.x = this.old ? 0 : 1;
+        // fondu de 1,5 s depuis la forme réellement jouée (même en plein fondu)
+        let old = this.tab;
+        if (old && this.old && this.x < 1 && this.old.length === old.length) {
+          const xs = this.x * this.x * (3 - 2 * this.x), b = new Float32Array(old.length);
+          for (let i = 0; i < b.length; i++) b[i] = this.old[i] * (1 - xs) + old[i] * xs;
+          old = b;
+        }
+        this.old = old; this.tab = m.tab; this.x = old ? 0 : 1;
         // creux du geste (un par impulsion) : là où l'hésitation se place
         const t = m.tab, n = t.length; this.bots = [];
         for (let i = 0; i < n; i++) { const a = t[(i - 1 + n) % n], b = t[i], c = t[(i + 1) % n]; if (b < a && b <= c && b < 0.3) this.bots.push(i / n); }

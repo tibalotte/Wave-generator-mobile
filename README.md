@@ -45,6 +45,8 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 
 - **Sortie audio** (v2.10, computer browsers): picks the output device (e.g. the Stereostim box instead of the speakers). The choice is saved and applied even if made before Démarrer; if that device is unplugged, sound goes to the default output and comes back when it is plugged in again. Device names only appear after a one-time microphone permission (button *Afficher le nom des sorties*); the microphone is released immediately. Hidden where the browser can't route Web Audio (iPhone, Firefox).
 
+**Smooth changes** (v2.17): every change glides in. Frequencies, depth, *Variations* and *Ampleur selon le rythme* follow over about 2.5 s; intensity over 0.3 s; a manual pace change over 4.5 s. Any change of pulse shape or of a shape setting (width, height, sides, descent, octopus settings) crossfades over 1.5 s (smoothstep) starting from the curve actually being played, even if a previous crossfade is still running. Switching to or from 1.61 (two pulses per table) also glides the pulse length over 1.5 s.
+
 Both channels get the same signal. Since v2.8, frequency and depth changes made by hand glide in over about 2.5 s and intensity over 0.3 s; switching pulse shape crossfades over 0.4 s.
 
 ### Display
