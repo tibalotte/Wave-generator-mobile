@@ -294,6 +294,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
           <div class="hint" id="depthHint"></div>
         </div>
+        <div class="ctl"><label class="tog"><span>Garder la présence au repos</span><input type="checkbox" id="keepRest"></label></div>
+        <div class="ctl" id="restBox">
+          <div class="row"><label class="name" for="rest">Le repos ne descend pas sous</label><span class="val" id="restVal"></span></div>
+          <input type="range" id="rest" min="5" max="60" step="1">
+          <div class="ends"><span>5 %</span><span>60 % d'intensité</span></div>
+          <div class="hint" id="restHint"></div>
+        </div>
         <div class="ctl">
           <div class="row"><label class="name" for="amp">Plus rapide = geste plus court</label><span class="val" id="ampVal"></span></div>
           <input type="range" id="amp" min="0" max="100" step="5">
@@ -345,12 +352,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.29';
+const APP_VERSION = '2.30';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12, keepRest: false, rest: 15 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -363,7 +370,7 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); S.bite = num(S.bite, 0, 0, 100); if ('biteG' in S) { let raw = {}; try { raw = JSON.parse(localStorage.getItem('wg2') || '{}'); } catch (e) {} if (!raw.biteW) S.biteW = S.biteG === false ? 'all' : 'fort'; delete S.biteG; }
-for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 5, 40); S.so = num(S.so, 25, -50, 50);
+for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 5, 40); S.keepRest = !!S.keepRest; S.rest = num(S.rest, 15, 5, 60); S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -447,7 +454,7 @@ const HINT = {
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
 // fréquences, sa profondeur et son rythme). L'intensité et la sortie audio
 // ne bougent pas. Tout arrive en douceur (le moteur fait glisser chaque valeur).
-const KEEP = ['vol', 'sink', 'mineName', 'st'];
+const KEEP = ['vol', 'sink', 'mineName', 'st', 'keepRest', 'rest'];
 const ZW = { all: [1, 0, 0, 0], fort: [0, 1, 0, 0], bas: [0, 0, 1, 0], mvt: [0, 0, 0, 1] };
 const fullModel = m => Object.assign({}, DEF, MODELS[m], m === 'v161' ? PRESET161 : {}, { shape: m });
 const isModel = () => { const f = fullModel(S.shape); return Object.keys(f).every(k => KEEP.includes(k) || S[k] === f[k]); };
@@ -460,7 +467,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0 };
       this.gph = 0;
       this.wph = 0; this.wlen = 1; this.W = 1; this.wv = 0;
       this.f2 = 550; this.cph2 = 0;
@@ -529,7 +536,7 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr, rfl: p.rfl };
       const q = this.q;
       // où s'applique une texture : partout, au moment fort, au point bas ou en mouvement
       // (milieu de la descente et de la montée) ; suit la courbe jouée
@@ -579,10 +586,12 @@ function dspSource() {
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         q.st += (p.st - q.st) * kp; q.so += (p.so - q.so) * kp; q.waves += (p.waves - q.waves) * kp;
-        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp;
+        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp; q.rfl += (p.rfl - q.rfl) * kp;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
-        this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 1.5 * q.amp) * this.s.dm * this.dD * this.W) - this.d) * k;
+        // présence au repos : le creux ne fait jamais descendre le repos sous le seuil choisi
+        const dMax = q.rfl > 0 ? Math.max(0, 1 - q.rfl / Math.max(1e-6, this.v)) : 1;
+        this.d += (Math.min(0.6, dMax, q.depth * Math.pow(0.5 / base, 1.5 * q.amp) * this.s.dm * this.dD * this.W) - this.d) * k;
         // ampleur selon le rythme (comme un poisson ou une pieuvre qui nage) :
         // plus le rythme est rapide, plus le geste est court. Pleine ampleur
         // jusqu'à 0,25 Hz, puis × (0,25 / rythme)^k ; le moment fort reste en haut,
@@ -658,7 +667,7 @@ const rLo = () => S.rlo, rHi = () => S.rhi;
 const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
-  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr });
+  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, rfl: S.keepRest ? (S.rest / 100) ** 2 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
@@ -790,7 +799,7 @@ function sync() {
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
   for (const k of ['dA', 'dB', 'rA', 'rB']) $(k + 'Val').textContent = S[k] < 15 ? 'doux' : S[k] > 65 ? 'fort' : S[k] > 35 ? 'moyen' : 'plutôt doux';
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
-  $('alt').checked = S.alt; $('st').checked = S.st; $('biteW').value = S.biteW; $('grainW').value = S.grainW; $('biteWBox').hidden = !S.bite; $('gfrBox').hidden = $('grainWBox').hidden = !S.grain; $('soBox').hidden = !S.st;
+  $('alt').checked = S.alt; $('st').checked = S.st; $('keepRest').checked = S.keepRest; $('restBox').hidden = !S.keepRest; $('biteW').value = S.biteW; $('grainW').value = S.grainW; $('biteWBox').hidden = !S.bite; $('gfrBox').hidden = $('grainWBox').hidden = !S.grain; $('soBox').hidden = !S.st;
   $('soVal').textContent = S.so === 0 ? 'ensemble' : Math.abs(S.so) + ' % du cycle · ' + (S.so > 0 ? 'gauche d\'abord' : 'droite d\'abord');
   $('soHint').textContent = S.so === 0
     ? 'Les deux canaux font le même geste en même temps : comme en mono.'
@@ -799,7 +808,7 @@ function sync() {
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -835,6 +844,12 @@ function sync() {
   $('depthHint').textContent = S.depth
     ? `Réglée pour 0,50 Hz (${S.depth} %). ` + (S.amp ? `Avec « Plus rapide = geste plus court », elle diminue quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. ` : 'Elle reste la même quel que soit le rythme. ') + `Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
     : 'Seule la fréquence varie.';
+  $('restVal').textContent = S.rest + ' %';
+  const dCap = S.vol > S.rest ? 100 * (1 - (S.rest / S.vol) ** 2) : 0;
+  $('restHint').textContent = (S.vol <= S.rest
+    ? `Intensité (${S.vol} %) au seuil ou dessous : pas de creux, seule la fréquence bouge.`
+    : dCap < Math.min(60, dAt(rLo())) ? `À ${S.vol} % d'intensité, le creux est limité à ${Math.round(dCap)} %. Plus tu montes l'intensité, plus il retrouve sa profondeur réglée.`
+    : `À ${S.vol} % d'intensité, le creux n'est pas limité.`) + ` Règle le seuil au niveau où tu sens à peine le signal. Gardé quand tu changes de modèle.`;
 }
 function changed() { save(); sync(); send({ p: params() }); syncMine(); }
 // ---------- Mes réglages ----------
@@ -884,9 +899,10 @@ let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
 for (const k of ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('st').addEventListener('change', e => { S.st = e.target.checked; changed(); });
+$('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; changed(); });
 for (const k of ['biteW', 'grainW']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
