@@ -92,6 +92,20 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 </div>
 
 <div class="ctl">
+  <div class="row"><span class="name" style="color:var(--ink)">Naturel</span></div>
+  <div class="row"><label class="name" for="hes">Hésitation avant l'impulsion</label><span class="val" id="hesVal"></span></div>
+  <input type="range" id="hes" min="0" max="100" step="5">
+  <div class="ends"><span>Aucune</span><span>Longue</span></div>
+  <div class="row" style="margin-top:10px"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
+  <input type="range" id="vari" min="0" max="100" step="5">
+  <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
+  <div class="row" style="margin-top:10px"><label class="name" for="arcMin">Montée et descente</label><span class="val" id="arcMinVal"></span></div>
+  <input type="range" id="arcMin" min="0" max="20" step="1">
+  <div class="ends"><span>Non</span><span>Lente (20 min)</span></div>
+  <div class="hint" id="arcHint"></div>
+</div>
+
+<div class="ctl">
   <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
   <input type="range" id="depth" min="0" max="50" step="1">
   <div class="ends"><span>Fréquence seule</span><span>L'intensité suit aussi</span></div>
@@ -101,11 +115,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <script>
 {
-const APP_VERSION = '2.1';
+const APP_VERSION = '2.2';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35 };
+const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, arcMin: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -182,32 +196,68 @@ const HINT = {
 // cycle, la fréquence va du repos au moment fort selon l'impulsion, et
 // l'intensité baisse de « Profondeur » au repos.
 function dspSource() {
+  const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
-    constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1;
-      this.p = { vol: 0, rate: 0.5, flo: 550, fhi: 600, depth: 0.2, on: 0 }; this.g = 0; this.f = 550; this.d = 0.2; this.v = 0; }
+    constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
+      this.p = { vol: 0, rate: 0.5, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, arcMin: 0 };
+      this.f = 550; this.d = 0.2; this.v = 0;
+      // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
+      this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.s = { rm: 1, dm: 1, fm: 1 };
+      this.arcT = 0; this.arc = 0.5; this.r = 0.5; }
     look(t, ph) { const n = t.length, x = ph * n, i = x | 0, f = x - i; return t[i % n] + (t[(i + 1) % n] - t[i % n]) * f; }
+    newCycle() {
+      const p = this.p, rnd = () => Math.random() * 2 - 1;
+      this.c.rm = 1 + p.vari * 0.07 * rnd();       // durée du cycle : ± 7 %
+      this.c.dm = 1 + p.vari * 0.15 * rnd();       // creux : ± 15 % de la profondeur
+      this.c.fm = 1 + p.vari * 0.10 * rnd();       // écart de fréquence : ± 10 %
+      // hésitation au repos avant la poussée : plus ou moins longue, parfois presque rien
+      this.c.hk = p.hes * (Math.random() < 0.15 ? 0.3 : 1) * (1.5 + 6.5 * Math.random());
+    }
+    // Séance : monte doucement, tient, redescend, tient en bas, et recommence.
+    arcLevel(q) {
+      if (q < 0.42) return sm(q / 0.42);
+      if (q < 0.55) return 1;
+      if (q < 0.9) return 1 - sm((q - 0.55) / 0.35);
+      return 0;
+    }
     run(L, R) {
-      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr));     // lissage 50 ms
+      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr));
+      const P = p.arcMin * 60;
       for (let i = 0; i < L.length; i++) {
         let e = 0;
         if (this.tab) {
           e = this.look(this.tab, this.mph);
           if (this.old && this.x < 1) { e = this.look(this.old, this.mph) * (1 - this.x) + e * this.x; this.x += 1 / (0.4 * sr); }
         }
-        this.mph += p.rate / sr; if (this.mph >= 1) this.mph -= 1;
+        // suiveurs lents (pas d'à-coup d'un cycle à l'autre)
+        this.s.rm += (this.c.rm - this.s.rm) * ks; this.s.dm += (this.c.dm - this.s.dm) * ks; this.s.fm += (this.c.fm - this.s.fm) * ks;
+        if (P > 0 && p.on) { this.arcT += 1 / sr; if (this.arcT >= P) this.arcT -= P; }
+        const lvl = P > 0 ? this.arcLevel(this.arcT / P) : 0.5;
+        this.arc = lvl;
+        const arcRate = P > 0 ? 0.85 + 0.3 * lvl : 1, arcDepth = P > 0 ? 0.75 + 0.5 * lvl : 1;
+        // hésitation : la course ralentit en douceur autour du repos
+        let dist = Math.abs(this.mph - this.bot); dist = Math.min(dist, 1 - dist);
+        const w = 0.13, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
+        const r = p.rate * this.s.rm * arcRate / (1 + this.c.hk * bump);
+        this.r = r;
+        this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * k;
-        this.d += (p.depth - this.d) * k;
-        const ft = p.flo + (p.fhi - p.flo) * e;
+        this.d += (Math.min(0.8, p.depth * this.s.dm * arcDepth) - this.d) * k;
+        const ft = p.flo + (p.fhi - p.flo) * this.s.fm * e;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
         L[i] = s; if (R) R[i] = s;
       }
-      return this.mph;
+      return { ph: this.mph, r: this.r, arc: this.arc, arcT: this.arcT };
     }
     msg(m) {
-      if (m.tab) { this.old = this.tab; this.tab = m.tab; this.x = this.old ? 0 : 1; }
+      if (m.tab) {
+        this.old = this.tab; this.tab = m.tab; this.x = this.old ? 0 : 1;
+        let mn = Infinity; for (let i = 0; i < m.tab.length; i++) if (m.tab[i] < mn) { mn = m.tab[i]; this.bot = i / m.tab.length; }
+      }
       if (m.p) Object.assign(this.p, m.p);
+      if (m.reset) { this.arcT = 0; }
     }
   }
   return Gen;
@@ -216,13 +266,14 @@ const workletCode = `const Gen = (${dspSource.toString()})();
 registerProcessor('wg2', class extends AudioWorkletProcessor {
   constructor() { super(); this.g = new Gen(sampleRate); this.n = 0;
     this.port.onmessage = e => this.g.msg(e.data); }
-  process(_, out) { const o = out[0]; const ph = this.g.run(o[0], o[1]);
-    if ((this.n += o[0].length) >= 2048) { this.n = 0; this.port.postMessage({ ph, t: currentTime }); }
+  process(_, out) { const o = out[0]; const st = this.g.run(o[0], o[1]);
+    if ((this.n += o[0].length) >= 1024) { this.n = 0; st.t = currentTime; this.port.postMessage(st); }
     return true; }
 });`;
 
-let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0 };
-const params = () => ({ vol: (S.vol / 100) ** 2, rate: S.rate, flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0 });
+let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0, r: 0.5, arc: 0.5, arcT: 0 };
+const params = () => ({ vol: (S.vol / 100) ** 2, rate: S.rate, flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
+  hes: S.hes / 100, vari: S.vari / 100, arcMin: S.arcMin });
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 function sendTab() { send({ tab: TABS[S.shape].slice() }); }
 TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab();
@@ -235,13 +286,13 @@ async function initAudio() {
     const url = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
     await ctx.audioWorklet.addModule(url);
     node = new AudioWorkletNode(ctx, 'wg2', { numberOfInputs: 0, outputChannelCount: [2] });
-    node.port.onmessage = e => { clock = { ph: e.data.ph, t: e.data.t }; };
+    node.port.onmessage = e => { clock = e.data; };
     node.connect(ctx.destination);
   } catch (err) {
     // ancien navigateur : même calcul dans un ScriptProcessor
     const Gen = dspSource(); gen = new Gen(ctx.sampleRate);
     const sp = ctx.createScriptProcessor(2048, 0, 2);
-    sp.onaudioprocess = ev => { const ph = gen.run(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)); clock = { ph, t: ctx.currentTime }; };
+    sp.onaudioprocess = ev => { const st = gen.run(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)); st.t = ctx.currentTime; clock = st; };
     sp.connect(ctx.destination); node = null; window._wgsp = sp;
   }
   sendTab();
@@ -262,7 +313,7 @@ async function start() {
   unlockIOS();
   await initAudio();
   if (ctx.state !== 'running') await ctx.resume();
-  playing = true; send({ p: params() }); syncPlay();
+  playing = true; send({ p: params(), reset: true }); syncPlay();
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 function stop() {
@@ -286,11 +337,14 @@ function sync() {
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux';
-  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth', 'lag']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'arcMin']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   $('rateVal').textContent = S.rate.toFixed(2).replace('.', ',') + ' /s';
   $('floVal').textContent = S.flo + ' Hz';
   $('fhiVal').textContent = S.fhi + ' Hz';
+  $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
+  $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
+  $('arcMinVal').textContent = S.arcMin ? S.arcMin + ' min' : 'non';
   $('depthVal').textContent = S.depth ? S.depth + ' %' : 'aucune';
 }
 function changed() { save(); sync(); send({ p: params() }); }
@@ -299,7 +353,7 @@ function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape =
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
 let lagT = null;
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
-for (const k of ['rate', 'flo', 'fhi', 'depth']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['rate', 'flo', 'fhi', 'depth', 'hes', 'vari', 'arcMin']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 // Intensité : pas de saut brusque. Un toucher loin du bouton est refusé ;
 // − / + avancent de 1 %, et plus vite si on garde le doigt dessus.
 $('vol').addEventListener('input', e => {
@@ -326,7 +380,7 @@ function frame() {
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
   const tab = TABS[S.shape];
   let ph = clock.ph;
-  if (playing && ctx) { ph = clock.ph + (ctx.currentTime - clock.t - (ctx.outputLatency || 0)) * S.rate; ph -= Math.floor(ph); }
+  if (playing && ctx) { ph = clock.ph + (ctx.currentTime - clock.t - (ctx.outputLatency || 0)) * (clock.r || S.rate); ph -= Math.floor(ph); }
   const look = p => { const x = p * N, i = x | 0, f = x - i; return tab[i % N] + (tab[(i + 1) % N] - tab[i % N]) * f; };
   const e = look(ph), f = S.flo + (S.fhi - S.flo) * e;
   // Serrement : plus l'impulsion change vite (la fréquence monte ou descend
@@ -388,6 +442,12 @@ function frame() {
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
   g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
   g.textAlign = 'center'; g.fillText('un cycle', gx + gw / 2, H - 6);
+  // séance : où on en est
+  const ah = $('arcHint');
+  if (!S.arcMin) ah.textContent = 'Le rythme et la profondeur montent doucement, tiennent, puis redescendent.';
+  else if (playing) { const q = (clock.arcT || 0) / (S.arcMin * 60), st = q < 0.42 ? 'ça monte' : q < 0.55 ? 'ça tient en haut' : q < 0.9 ? 'ça redescend' : 'ça tient en bas';
+    ah.textContent = st + ' · ' + Math.round((clock.arc || 0) * 100) + ' %'; }
+  else ah.textContent = 'Monte, tient, redescend, tient en bas, et recommence.';
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
