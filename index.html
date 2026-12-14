@@ -7,155 +7,315 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Wave Generator</title>
 <style>
-:root{color-scheme:dark;--bg:#0f1115;--sf:#181c23;--sf2:#222833;--line:#2c3442;--ink:#eef1f6;--soft:#8b95a7;--acc:#4f8cff;--stop:#e5484d}
+:root{color-scheme:dark;--bg:#0e1116;--sf:#161b22;--sf2:#212834;--line:#2c3545;--ink:#eef2f7;--soft:#8b96a8;--acc:#4f8cff;--acc2:#38bdf8;--stop:#e5484d;--hold:#f5a623;--r:12px;--barh:76px}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,sans-serif}
-main{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px 120px}
-header{display:flex;justify-content:space-between;align-items:baseline;margin:4px 0 12px}
-h1{font-size:22px;margin:0;font-weight:650}
-#ver{color:var(--soft);font-size:13px}
-canvas{display:block;width:100%;height:190px;border-radius:16px;background:#12151b;border:1px solid var(--line)}
-.ctl{margin-top:22px}
-.row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
-.name{font-size:13px;font-weight:650;letter-spacing:.06em;color:var(--soft);text-transform:uppercase}
-.val{font-weight:600}
-.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:4px}
-.seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--soft);font:inherit;font-weight:500}
-.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:650}
-.hint{color:var(--soft);font-size:14px;margin-top:6px}
-.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-top:2px}
-.line{display:flex;gap:10px;align-items:center}
-.step{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-size:24px}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent}
-input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc) var(--p,50%),var(--sf2) var(--p,50%))}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid var(--acc);margin-top:-11px}
-input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--sf2)}
-input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
-input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9c4ff;outline-offset:2px}
-.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));background:rgba(15,17,21,.94);border-top:1px solid var(--line)}
-#play{display:block;width:100%;max-width:528px;margin:0 auto;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-size:19px;font-weight:650}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+body{padding-bottom:calc(var(--barh) + 20px + env(safe-area-inset-bottom))}
+.app{max-width:520px;margin:0 auto;padding:max(8px,env(safe-area-inset-top)) 14px 0}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line);margin-bottom:16px}
+.brand{display:flex;align-items:baseline;gap:8px}
+h1{margin:0;font-size:1.05rem;font-weight:600}
+#ver{font-size:.75rem;color:var(--soft)}
+.keys{display:none;font-size:.76rem;color:var(--soft);gap:12px}
+.keys kbd{background:var(--sf2);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:inherit;font-size:.72rem;color:var(--ink)}
+.layout{display:flex;flex-direction:column;gap:14px}
+.pilot{display:flex;flex-direction:column;gap:16px}
+.settings,.cards{display:flex;flex-direction:column;gap:10px}
+.ctl{margin-bottom:14px}.ctl:last-child{margin-bottom:0}.pilot .ctl{margin-bottom:0}
+[hidden]{display:none!important}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;gap:8px}
+.name{font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--soft)}
+.val{font-size:.88rem;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+canvas{display:block;width:100%}
+#viz{height:170px;border-radius:var(--r);background:var(--sf);border:1px solid var(--line)}
+#oct{height:130px;margin-top:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;color:var(--soft);font:inherit;font-size:.84rem;font-weight:500;padding:9px 6px;min-height:40px;border-radius:7px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:.84rem}
+.tog input{width:18px;height:18px;accent-color:var(--acc);cursor:pointer}
+.hint{color:var(--soft);font-size:.78rem;margin-top:4px;line-height:1.4}
+.hint.warn{color:var(--hold)}
+.ends{display:flex;justify-content:space-between;color:var(--soft);font-size:.74rem}
+.line{display:flex;gap:8px;align-items:center}
+.step{flex:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-size:1.3rem;display:grid;place-items:center;user-select:none;cursor:pointer}
+.step:active{background:var(--sf2)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:99px;background:linear-gradient(90deg,var(--acc) var(--p,50%),var(--sf2) var(--p,50%))}
+input[type=range]::-moz-range-track{height:5px;border-radius:99px;background:var(--sf2)}
+input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:var(--acc)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);border:2px solid var(--acc);margin-top:-8.5px;box-shadow:0 2px 5px rgba(0,0,0,.45)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:2px solid var(--acc)}
+#vol{pointer-events:none;touch-action:none}
+#vol::-webkit-slider-thumb{pointer-events:auto;width:28px;height:28px;margin-top:-11.5px;background:var(--acc);border-color:#fff}
+#vol::-moz-range-thumb{pointer-events:auto;width:26px;height:26px;background:var(--acc);border-color:#fff}
+.rbar{position:relative;height:12px;background:var(--sf);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:6px 0}
+.rbar .rng{position:absolute;top:0;bottom:0;background:rgba(79,140,255,.25)}
+.rbar .win{position:absolute;top:0;bottom:0;background:rgba(56,189,248,.22)}
+.rbar .mk{position:absolute;top:0;bottom:0;width:4px;background:var(--acc2);border-radius:2px;transform:translateX(-50%)}
+.sess{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.sbar{position:relative;height:4px;background:var(--sf2);border-radius:99px;margin-bottom:6px}
+.sdot{position:absolute;top:50%;left:0;width:11px;height:11px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%)}
+details.panel{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+details.panel summary{list-style:none;padding:13px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;user-select:none}
+details.panel summary::-webkit-details-marker{display:none}
+.ptitle{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.meta{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--soft)}
+.chev{transition:transform .2s}
+details.panel[open] .chev{transform:rotate(90deg)}
+.pbody{padding:12px 14px 14px;border-top:1px solid var(--line)}
+.agrid{display:grid;grid-template-columns:1fr;gap:14px;margin-top:14px}
+.sub{font-size:.8rem;font-weight:600;margin:4px 0 8px}
+select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:.86rem}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:rgba(14,17,22,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:30}
+.bar-in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+.act{height:50px;border:0;border-radius:10px;font:inherit;font-size:.95rem;font-weight:600;cursor:pointer}
+#play{background:var(--acc);color:#fff}
 #play.on{background:var(--stop)}
-select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit}
-.small{margin-top:8px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:14px}
+#hold{background:var(--sf2);color:var(--ink);border:1px solid var(--line)}
+#hold.on{background:var(--hold);color:#111;border-color:var(--hold)}
+#hold:disabled{opacity:.38;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #a9c4ff;outline-offset:2px}
+@media (min-width:900px){
+  body{padding-bottom:24px}
+  .app{max-width:1240px;padding:0 24px}
+  .keys{display:flex}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
+  .pilot{position:sticky;top:16px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  .pilot .seg,.pilot #viz,.pilot .sess,.pilot .step,.pilot .rbar{background:var(--bg)}
+  .bar{position:static;padding:14px 0 0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid var(--line)}
+  details.panel summary{cursor:default;pointer-events:none;padding:12px 16px}
+  .chev{display:none}
+  .pbody{padding:14px 16px 16px}
+  .agrid{grid-template-columns:repeat(3,1fr);gap:18px}
+  .cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;align-items:start}
+}
 </style>
 </head>
 <body>
-<main>
-<header><h1>Wave Generator</h1><span id="ver"></span></header>
-<canvas id="viz" aria-label="Anneau qui glisse sur la tige au rythme de l'impulsion, et forme du cycle"></canvas>
+<div class="app">
+<header>
+  <div class="brand"><h1>Wave Generator</h1><span id="ver"></span></div>
+  <div class="keys"><span><kbd>Espace</kbd> Démarrer / Stop</span><span><kbd>F</kbd> Figer</span><span><kbd>↑</kbd><kbd>↓</kbd> Intensité</span></div>
+</header>
+<div class="layout">
 
-<div class="ctl">
-  <div class="row"><span class="name">Impulsion</span><span class="val" id="shapeVal"></span></div>
-  <div class="seg" id="shape">
-    <button type="button" data-v="pieuvre">Pieuvre</button>
-    <button type="button" data-v="succion">Succion</button>
-    <button type="button" data-v="baleine">Baleine</button>
-    <button type="button" data-v="v161">1.61</button>
-  </div>
-  <div class="hint" id="shapeHint"></div>
-  <div class="row" style="margin-top:14px"><span class="name" style="color:var(--ink)">Le creux</span></div>
-  <div class="row"><label class="name" for="soft">Largeur</label><span class="val" id="softVal"></span></div>
-  <input type="range" id="soft" min="0" max="100" step="5">
-  <div class="ends"><span>Étroit</span><span>Large</span></div>
-  <div class="row" style="margin-top:10px"><label class="name" for="vh">Hauteur</label><span class="val" id="vhVal"></span></div>
-  <input type="range" id="vh" min="20" max="100" step="5">
-  <div class="ends"><span>Petit creux</span><span>Jusqu'au repos</span></div>
-  <div class="row" style="margin-top:10px"><label class="name" for="vc">Forme des côtés</label><span class="val" id="vcVal"></span></div>
-  <input type="range" id="vc" min="-50" max="100" step="10">
-  <div class="ends"><span>Pointu (côtés hauts)</span><span>En U (côtés bas)</span></div>
-  <div id="bal">
-    <div class="row" style="margin-top:16px"><label class="name" for="down">Descente</label><span class="val" id="downVal"></span></div>
-    <input type="range" id="down" min="50" max="80" step="2">
-    <div class="ends"><span>Égale à la remontée</span><span>Très longue</span></div>
-  </div>
-  <div id="octo">
-    <div class="row" style="margin-top:16px"><span class="name">Onde</span></div>
-    <div class="seg" id="wave">
-      <button type="button" data-v="tete">Tête → pieds</button>
-      <button type="button" data-v="pieds">Pieds → tête</button>
+<aside class="pilot">
+  <div class="ctl">
+    <div class="row"><span class="name">Impulsion</span><span class="val" id="shapeVal"></span></div>
+    <div class="seg" id="shape">
+      <button type="button" data-v="pieuvre">Pieuvre</button>
+      <button type="button" data-v="succion">Succion</button>
+      <button type="button" data-v="baleine">Baleine</button>
+      <button type="button" data-v="v161">1.61</button>
     </div>
-    <div class="row" style="margin-top:16px"><span class="name">Poussée</span></div>
-    <div class="seg" id="push">
-      <button type="button" data-v="tete">De la tête</button>
-      <button type="button" data-v="pieds">Des pieds</button>
+    <div class="hint" id="shapeHint"></div>
+  </div>
+
+  <canvas id="viz" aria-label="Anneau qui glisse sur la tige au rythme de l'impulsion, et forme du cycle"></canvas>
+
+  <div class="ctl">
+    <div class="row"><label class="name" for="vol">Intensité</label><span class="val" id="volVal"></span></div>
+    <div class="line">
+      <button type="button" class="step" id="volMinus" aria-label="Baisser l'intensité">−</button>
+      <input type="range" id="vol" min="0" max="100" step="1">
+      <button type="button" class="step" id="volPlus" aria-label="Augmenter l'intensité">+</button>
     </div>
-    <div class="hint" id="octoHint"></div>
-    <div class="row" style="margin-top:16px"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
-    <input type="range" id="lag" min="10" max="90" step="5">
-    <div class="ends"><span>D'un bloc (pieuvre)</span><span>Onde le long du corps (serpent)</span></div>
-    <canvas id="oct" style="height:130px;margin-top:10px" aria-label="Serrage de la tête et des pieds pendant un cycle"></canvas>
-    <div class="hint">En haut : serré, l'eau est chassée. En bas : gonflé, le corps se remplit. L'écart entre les deux courbes est le décalage de l'onde.</div>
+    <div class="hint" id="volHint">Glisser le bouton ou utiliser − / +</div>
   </div>
-</div>
 
-<div class="ctl">
-  <div class="row"><label class="name" for="vol">Intensité</label><span class="val" id="volVal"></span></div>
-  <div class="line">
-    <button type="button" class="step" id="volMinus" aria-label="Intensité : moins">−</button>
-    <input type="range" id="vol" min="0" max="100" step="1">
-    <button type="button" class="step" id="volPlus" aria-label="Intensité : plus">+</button>
+  <div class="ctl">
+    <div class="row"><label class="name" for="rman">Rythme</label><span class="val" id="rateVal"></span></div>
+    <div id="rateMan">
+      <input type="range" id="rman" min="0.1" max="1" step="0.05">
+      <div class="ends"><span>Lent</span><span>Rapide</span></div>
+    </div>
+    <div id="rateAuto">
+      <div class="rbar"><div class="rng" id="rRng"></div><div class="win" id="rWin"></div><div class="mk" id="rMk"></div></div>
+      <div class="ends"><span id="rMinL"></span><span id="rStat">Auto</span><span id="rMaxL"></span></div>
+    </div>
+    <div class="hint" id="rateHint"></div>
   </div>
-  <div class="hint" id="volHint">Glisser le bouton ou utiliser − / +</div>
-</div>
 
-<div class="ctl">
-  <div class="row"><span class="name">Rythme</span><span class="val" id="rateVal"></span></div>
-  <div class="row"><label class="name" for="rlo" style="text-transform:none;letter-spacing:0">Le plus lent</label><span class="val" id="rloVal"></span></div>
-  <input type="range" id="rlo" min="0.1" max="1" step="0.05">
-  <div class="row" style="margin-top:6px"><label class="name" for="rhi" style="text-transform:none;letter-spacing:0">Le plus rapide</label><span class="val" id="rhiVal"></span></div>
-  <input type="range" id="rhi" min="0.1" max="1" step="0.05">
-  <div class="hint" id="rateHint"></div>
-</div>
+  <div class="sess" id="sess">
+    <div class="sbar"><div class="sdot" id="sDot"></div></div>
+    <div class="ends"><span>Calme</span><span>Sommet</span><span>Retour</span></div>
+  </div>
 
-<div class="ctl">
-  <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
-  <input type="range" id="flo" min="300" max="1000" step="5">
-  <div class="row" style="margin-top:10px"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
-  <input type="range" id="fhi" min="300" max="1000" step="5">
-</div>
+  <div class="bar"><div class="bar-in">
+    <button type="button" class="act" id="play">▶ Démarrer</button>
+    <button type="button" class="act" id="hold" disabled>🔒 Figer</button>
+  </div></div>
+</aside>
 
-<div class="ctl">
-  <div class="row"><span class="name" style="color:var(--ink)">Naturel</span></div>
-  <div class="row"><label class="name" for="hes">Hésitation avant l'impulsion</label><span class="val" id="hesVal"></span></div>
-  <input type="range" id="hes" min="0" max="100" step="5">
-  <div class="ends"><span>Aucune</span><span>Longue</span></div>
-  <div class="row" style="margin-top:10px"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
-  <input type="range" id="vari" min="0" max="100" step="5">
-  <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
-  <div class="hint" id="variHint"></div>
-</div>
+<main class="settings">
+  <details class="panel" id="pAuto">
+    <summary><span class="ptitle">Pilotage automatique</span><span class="meta"><span id="mAuto"></span><span class="chev">▸</span></span></summary>
+    <div class="pbody">
+      <div class="seg" id="mode">
+        <button type="button" data-v="manual">Manuel</button>
+        <button type="button" data-v="auto">Automatique</button>
+      </div>
+      <div class="agrid">
+        <div id="autoCol1">
+          <div class="ctl">
+            <div class="row"><label class="name" for="rlo">Le plus lent</label><span class="val" id="rloVal"></span></div>
+            <input type="range" id="rlo" min="0.1" max="1" step="0.05">
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="rhi">Le plus rapide</label><span class="val" id="rhiVal"></span></div>
+            <input type="range" id="rhi" min="0.1" max="1" step="0.05">
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="trend">Tendance</label><span class="val" id="trendVal"></span></div>
+            <input type="range" id="trend" min="-50" max="50" step="5">
+            <div class="ends"><span>Vers lent</span><span>Neutre</span><span>Vers rapide</span></div>
+          </div>
+        </div>
+        <div id="autoCol2">
+          <div class="ctl"><label class="tog"><span>Montée sur la séance</span><input type="checkbox" id="ramp"></label></div>
+          <div class="ctl" id="rampDurBox">
+            <div class="row"><label class="name" for="rampDur">Durée de la séance</label><span class="val" id="rampDurVal"></span></div>
+            <input type="range" id="rampDur" min="5" max="45" step="5">
+            <div class="ends"><span>Courte</span><span>Longue</span></div>
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="stops">Arrêts au moment fort</label><span class="val" id="stopsVal"></span></div>
+            <input type="range" id="stops" min="0" max="100" step="5">
+            <div class="ends"><span>Jamais</span><span>Souvent</span></div>
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="deep">Coups profonds</label><span class="val" id="deepVal"></span></div>
+            <input type="range" id="deep" min="0" max="100" step="5">
+            <div class="ends"><span>Jamais</span><span>Souvent</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="hes">Hésitation avant l'impulsion</label><span class="val" id="hesVal"></span></div>
+            <input type="range" id="hes" min="0" max="100" step="5">
+            <div class="ends"><span>Aucune</span><span>Longue</span></div>
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
+            <input type="range" id="vari" min="0" max="100" step="5">
+            <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
+            <div class="hint" id="variHint"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </details>
 
-<div class="ctl">
-  <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
-  <input type="range" id="depth" min="0" max="60" step="2">
-  <div class="hint" id="depthHint"></div>
-  <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
-</div>
+  <div class="cards">
+    <details class="panel" id="pShape">
+      <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
+      <div class="pbody">
+        <div class="ctl">
+          <div class="row"><label class="name" for="soft">Largeur du creux</label><span class="val" id="softVal"></span></div>
+          <input type="range" id="soft" min="0" max="100" step="5">
+          <div class="ends"><span>Étroit</span><span>Large</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="vh">Hauteur du creux</label><span class="val" id="vhVal"></span></div>
+          <input type="range" id="vh" min="20" max="100" step="5">
+          <div class="ends"><span>Petit creux</span><span>Jusqu'au repos</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="vc">Forme des côtés</label><span class="val" id="vcVal"></span></div>
+          <input type="range" id="vc" min="-50" max="100" step="10">
+          <div class="ends"><span>Pointu (côtés hauts)</span><span>En U (côtés bas)</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="desc">Descente</label><span class="val" id="descVal"></span></div>
+          <input type="range" id="desc" min="0" max="100" step="5">
+          <div class="ends"><span>Comme la forme</span><span>Très longue</span></div>
+        </div>
+      </div>
+    </details>
 
-<div class="ctl" id="sinkBox" hidden>
-  <div class="row"><label class="name" for="sink">Sortie audio</label></div>
-  <select id="sink"><option value="">Sortie par défaut du système</option></select>
-  <button type="button" id="sinkNames" class="small" hidden>Afficher le nom des sorties</button>
-  <div class="hint" id="sinkHint"></div>
-</div>
+    <details class="panel" id="pMove">
+      <summary><span class="ptitle">Mouvement de la pieuvre</span><span class="meta"><span id="mMove"></span><span class="chev">▸</span></span></summary>
+      <div class="pbody">
+        <div class="hint" id="moveOff" style="margin:0 0 12px">Ces réglages agissent seulement sur l'impulsion Pieuvre.</div>
+        <div class="ctl">
+          <div class="row"><span class="name">Sens de l'onde</span></div>
+          <div class="seg" id="wave">
+            <button type="button" data-v="tete">Tête → pieds</button>
+            <button type="button" data-v="pieds">Pieds → tête</button>
+          </div>
+        </div>
+        <div class="ctl">
+          <div class="row"><span class="name">Origine de la poussée</span></div>
+          <div class="seg" id="push">
+            <button type="button" data-v="tete">De la tête</button>
+            <button type="button" data-v="pieds">Des pieds</button>
+          </div>
+          <div class="hint" id="octoHint"></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
+          <input type="range" id="lag" min="10" max="90" step="5">
+          <div class="ends"><span>D'un bloc (pieuvre)</span><span>Le long du corps (serpent)</span></div>
+          <canvas id="oct" aria-label="Serrage de la tête et des pieds pendant un cycle"></canvas>
+          <div class="hint">En haut : serré, la poussée culmine. En bas : relâché. L'écart entre les deux courbes est le décalage de l'onde.</div>
+        </div>
+      </div>
+    </details>
+
+    <details class="panel" id="pFreq">
+      <summary><span class="ptitle">Fréquences et profondeur</span><span class="meta"><span id="mFreq"></span><span class="chev">▸</span></span></summary>
+      <div class="pbody">
+        <div class="ctl">
+          <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
+          <input type="range" id="depth" min="0" max="60" step="2">
+          <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
+          <div class="hint" id="depthHint"></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
+          <input type="range" id="flo" min="300" max="1000" step="5">
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
+          <input type="range" id="fhi" min="300" max="1000" step="5">
+        </div>
+      </div>
+    </details>
+
+    <details class="panel" id="pOut">
+      <summary><span class="ptitle">Sortie audio</span><span class="meta"><span id="mOut">Système</span><span class="chev">▸</span></span></summary>
+      <div class="pbody">
+        <div class="ctl">
+          <div class="row"><label class="name" for="sink">Périphérique</label></div>
+          <select id="sink"><option value="">Sortie par défaut du système</option></select>
+        </div>
+        <div class="ctl" id="sinkNamesBox"><label class="tog"><span>Afficher le nom des sorties</span><input type="checkbox" id="sinkNames"></label></div>
+        <div class="hint" id="sinkHint"></div>
+      </div>
+    </details>
+  </div>
 </main>
-<div class="bar"><button type="button" id="play">▶ Démarrer</button></div>
+</div>
+</div>
 
 <script>
 {
-const APP_VERSION = '2.12';
+const APP_VERSION = '2.13';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, down: 62, soft: 40, vh: 100, vc: 50 };
+const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, soft: 40, vh: 100, vc: 50,
+  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, desc: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
 const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
 S.soft = num(S.soft, 40, 0, 100); S.vh = num(S.vh, 100, 20, 100); S.vc = num(S.vc, 50, -50, 100);
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
-delete S.rate; delete S.arcMin;
+delete S.rate; delete S.arcMin; delete S.down;
+S.rman = num(S.rman, 0.3, 0.1, 1); S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
+S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.desc = num(S.desc, 0, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
@@ -245,13 +405,13 @@ function v161Tab() {
   for (let i = 0; i < N; i++) { const u = i / N; t[i] = u < 0.5 ? crY(CURVE161, u * 2) : crY(CURVE161, 2 - u * 2); }
   return roundTab(t, 0.03);   // arrondit la pointe là où le geste se retourne
 }
-const PRESET161 = { flo: 520, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6 };
+const PRESET161 = { flo: 520, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6, rman: 0.5 };
 // Baleine : une ondulation ronde et régulière, sans plateau ni chute. La
 // descente est longue et égale (part « Descente » du cycle), la remontée plus
 // courte ; chaque moitié est une demi-onde (cosinus) : vitesse nulle en haut
 // et en bas, puis elle augmente et diminue en douceur.
 function baleineTab() {
-  const t = new Float32Array(N), dn = S.down / 100;
+  const t = new Float32Array(N), dn = 0.62;
   for (let i = 0; i < N; i++) {
     const u = i / N, w = u < dn ? 0.5 * u / dn : 0.5 + 0.5 * (u - dn) / (1 - dn);
     t[i] = 0.5 + 0.5 * Math.cos(2 * Math.PI * w);
@@ -261,7 +421,7 @@ function baleineTab() {
 const HINT = {
   pieuvre: 'Serrage rapide qui pousse vers le bout, puis retour lent et souple.',
   succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
-  v161: 'La forme de la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. La choisir remet ses réglages : 520 → 650 Hz, profondeur 16 %, rythme de 0,40 à 0,60 /s.',
+  v161: 'La forme de la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. La choisir remet ses réglages : 520 → 650 Hz, profondeur 16 %, rythme de 0,40 à 0,60 Hz.',
   baleine: 'Ondulation ronde et régulière : longue descente égale, remontée plus courte, jamais de chute.'
 };
 
@@ -273,7 +433,8 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0 };
+      this.ts = 0; this.sp = 0; this.wlo = 0.2; this.whi = 0.4; this.stopNext = false; this.stopT = 0; this.sf = 1; this.deepNow = false;
       this.rc = 0.2; this.mode = 'hold'; this.mt = 0; this.md = 10; this.r0 = 0.2; this.r1 = 0.2; this.bots = [0.5];
       this.f = 550; this.d = 0.2; this.v = 0;
       // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
@@ -289,21 +450,40 @@ function dspSource() {
       // effort du mouvement (sa puissance) : ± 15 %, le même pour le creux et
       // l'écart de fréquence ; le rythme, lui, varie à part
       this.c.dm = this.c.fm = 1 + p.vari * 0.15 * rnd();
+      // coup profond : de temps en temps, un geste plus ample (creux et écart de fréquence)
+      this.deepNow = Math.random() < p.deep * 0.25;
+      if (this.deepNow) { this.c.dm *= 1.4; this.c.fm *= 1.3; }
+      // arrêt au moment fort : décidé ici, joué en arrivant au sommet suivant
+      this.stopNext = Math.random() < p.stops * 0.3;
       // hésitation au repos avant la poussée : plus ou moins longue, parfois presque rien
       this.c.hk = p.hes * (Math.random() < 0.15 ? 0.3 : 1) * (1.5 + 6.5 * Math.random());
     }
     // Rythme : des paliers constants, puis une glissade lente et douce vers un
     // autre rythme de la plage, et ainsi de suite. Jamais au-delà de 1 /s.
     wander(dt) {
-      const p = this.p, lo = Math.min(p.rlo, p.rhi), hi = Math.max(p.rlo, p.rhi), band = hi - lo, ss = u => u * u * u * (u * (u * 6 - 15) + 10);
+      const p = this.p, ss = u => u * u * u * (u * (u * 6 - 15) + 10);
+      let lo = Math.min(p.rlo, p.rhi), hi = Math.max(p.rlo, p.rhi);
+      // montée sur la séance : la fenêtre de rythme part du lent (calme), monte
+      // vers le rapide (sommet, aux 70 % de la séance) puis redescend un peu (retour)
+      if (p.ramp && hi > lo) {
+        const sp = this.sp = Math.min(1, this.ts / p.rampDur), sm5 = u => ss(Math.max(0, Math.min(1, u)));
+        const a = sp < 0.7 ? sm5(sp / 0.7) : 1 - 0.6 * sm5((sp - 0.7) / 0.3), b0 = hi - lo;
+        lo = lo + b0 * 0.6 * a; hi = lo + b0 * 0.4;
+      }
+      this.wlo = lo; this.whi = hi;
+      const band = hi - lo;
+      if (p.hold) return;            // figé : le rythme reste où il est
+      this.ts += dt;
       this.mt += dt;
       if (this.mode === 'glide') {
         const q = Math.min(1, this.mt / this.md);
         this.rc = this.r0 + (this.r1 - this.r0) * ss(q);
         if (q >= 1) { this.mode = 'hold'; this.mt = 0; this.md = 15 + 35 * Math.random(); }
       } else if (this.mt >= this.md || this.rc < lo - 1e-3 || this.rc > hi + 1e-3) {
-        let r1 = lo + band * Math.random();
-        for (let k = 0; k < 6 && Math.abs(r1 - this.rc) < 0.35 * band; k++) r1 = lo + band * Math.random();
+        // tendance : les nouveaux paliers penchent vers le lent ou le rapide
+        const ex = Math.pow(2, -p.trend / 25), pick = () => lo + band * Math.pow(Math.random(), ex);
+        let r1 = pick();
+        for (let k = 0; k < 6 && Math.abs(r1 - this.rc) < 0.35 * band; k++) r1 = pick();
         if (Math.abs(r1 - this.rc) < 0.35 * band) r1 = this.rc - lo > hi - this.rc ? lo : hi;
         this.r0 = this.rc; this.r1 = Math.max(lo, Math.min(hi, r1));
         this.mode = 'glide'; this.mt = 0; this.md = 15 + 20 * Math.random() + 60 * Math.abs(this.r1 - this.r0);
@@ -311,7 +491,7 @@ function dspSource() {
       this.rc = Math.min(1, this.rc);
     }
     run(L, R) {
-      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr));
+      const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
       if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth };
@@ -329,7 +509,11 @@ function dspSource() {
         let dist = 1;
         for (const b of this.bots) { let d0 = Math.abs(this.mph - b); d0 = Math.min(d0, 1 - d0); if (d0 < dist) dist = d0; }
         const w = 0.13 / p.cyc, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
-        const r = this.rc * this.s.rm / (1 + this.c.hk * bump) / p.cyc;
+        // arrêt au moment fort : on ralentit en douceur jusqu'à s'immobiliser au sommet, on tient, puis on repart
+        if (this.stopNext && this.stopT <= 0 && this.mph > 1 - this.rc * 0.3 / p.cyc) { this.stopNext = false; this.stopT = 1.5 + 2.5 * Math.random(); }
+        if (this.stopT > 0) this.stopT -= 1 / sr;
+        this.sf += ((this.stopT > 0 ? 0 : 1) - this.sf) * kst;
+        const r = this.rc * this.s.rm * this.sf / (1 + this.c.hk * bump) / p.cyc;
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * kv;
@@ -344,7 +528,7 @@ function dspSource() {
         L[i] = s; if (R) R[i] = s;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1 };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
     }
     msg(m) {
       if (m.tab) {
@@ -355,7 +539,7 @@ function dspSource() {
         if (!this.bots.length) this.bots = [0.5];
       }
       if (m.p) Object.assign(this.p, m.p);
-      if (m.reset) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; }
+      if (m.reset) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.stopT = 0; this.sf = 1; this.stopNext = false; }
     }
   }
   return Gen;
@@ -371,18 +555,37 @@ registerProcessor('wg2', class extends AudioWorkletProcessor {
 
 const reports = [];
 let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0, r: 0.3 };
-const params = () => ({ vol: (S.vol / 100) ** 2, rlo: S.rlo, rhi: S.rhi, flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
-  hes: S.hes / 100, vari: S.vari / 100 });
-const rMid = () => (S.rlo + S.rhi) / 2;
+let holding = false;
+const man = () => S.mode === 'manual';
+const rLo = () => man() ? S.rman : S.rlo, rHi = () => man() ? S.rman : S.rhi;
+const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
+  hes: S.hes / 100, vari: S.vari / 100, trend: man() ? 0 : S.trend, ramp: !man() && S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
+  stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0 });
+const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // « Adoucir le creux » : la forme est lissée puis remise à pleine hauteur.
 // Les côtés du creux descendent, le fond s'élargit : un U au lieu d'un V,
 // une descente et une remontée plus lentes (puissance pour baisser les côtés). Même effet sur toutes les formes.
 const playCache = {};
+// Descente : on étire le temps de la descente (du sommet au fond du creux)
+// et on raccourcit d'autant la remontée. Aux deux retournements la pente est
+// nulle, donc la courbe reste lisse.
+function descWarp(src, k) {
+  let im = 0, iv = 0;
+  for (let i = 0; i < N; i++) { if (src[i] > src[im]) im = i; if (src[i] < src[iv]) iv = i; }
+  const s0 = ((iv - im + N) % N) / N, s1 = s0 + (0.85 - s0) * k, t = new Float32Array(N);
+  if (s0 <= 0 || s0 >= 0.85) return src.slice();
+  for (let i = 0; i < N; i++) {
+    const u = i / N, w = u < s1 ? u * s0 / s1 : s0 + (u - s1) * (1 - s0) / (1 - s1);
+    const x = (w * N + im) % N, j = x | 0, f = x - j;
+    t[(i + im) % N] = src[j] + (src[(j + 1) % N] - src[j]) * f;
+  }
+  return t;
+}
 function playTab() {
-  const key = [S.shape, S.soft, S.vh, S.vc].join(':'), src = TABS[S.shape];
+  const key = [S.shape, S.soft, S.vh, S.vc, S.desc].join(':'), src = TABS[S.shape];
   if (playCache.src !== src || playCache.key !== key) {
-    const t = src.slice();
+    const t = S.desc > 0 && CYC[S.shape] === 1 ? descWarp(src, S.desc / 100) : src.slice();
     if (S.soft > 0) roundTab(t, 0.3 * S.soft / 100 / CYC[S.shape]);   // largeur
     const g = Math.pow(2, S.vc / 100), h = S.vh / 100;
     // forme des côtés (g > 1 : côtés abaissés, fond en U ; g < 1 : V pointu),
@@ -440,7 +643,10 @@ function fillSinks() {
     sel.value = has ? S.sink : '';
     if (S.sink && !has) document.getElementById('sinkHint').textContent = 'La sortie choisie est débranchée : son sur la sortie par défaut.';
     else document.getElementById('sinkHint').textContent = '';
-    document.getElementById('sinkNames').hidden = list.some(d => d.kind === 'audiooutput' && d.label);
+    const named = list.some(d => d.kind === 'audiooutput' && d.label), cb = document.getElementById('sinkNames');
+    cb.checked = named; cb.disabled = named;
+    const o = sel.options[sel.selectedIndex];
+    document.getElementById('mOut').textContent = !sel.value ? 'Système' : o.text.length > 18 ? o.text.slice(0, 17) + '…' : o.text;
     applySinkOrDefault(has);
   });
 }
@@ -450,15 +656,15 @@ function applySinkOrDefault(has) {
   if ((ctx.sinkId || '') !== id) ctx.setSinkId(id).catch(() => {});
 }
 if (canSink) {
-  document.getElementById('sinkBox').hidden = false;
   fillSinks().catch(() => {});
-  document.getElementById('sink').addEventListener('change', e => { S.sink = e.target.value; save(); applySink(); });
-  document.getElementById('sinkNames').addEventListener('click', () => {
+  document.getElementById('sink').addEventListener('change', e => { S.sink = e.target.value; save(); applySink(); fillSinks().catch(() => {}); });
+  document.getElementById('sinkNames').addEventListener('change', e => {
+    if (!e.target.checked) return;
     md.getUserMedia({ audio: true }).then(st => { st.getTracks().forEach(t => t.stop()); return fillSinks(); })
-      .catch(() => { document.getElementById('sinkHint').textContent = 'Autorisation refusée : les sorties restent numérotées.'; });
+      .catch(() => { e.target.checked = false; document.getElementById('sinkHint').textContent = 'Autorisation refusée : les sorties restent numérotées.'; });
   });
   if (md.addEventListener) md.addEventListener('devicechange', () => fillSinks().catch(() => {}));
-}
+} else document.getElementById('pOut').hidden = true;
 
 // iPhone : lecture même avec le bouton silencieux, écran gardé allumé
 let keep = null, wake = null;
@@ -484,70 +690,114 @@ function stop() {
 }
 const playBtn = document.getElementById('play');
 playBtn.addEventListener('click', () => playing ? stop() : start());
-function syncPlay() { playBtn.textContent = playing ? '■ Stop' : '▶ Démarrer'; playBtn.classList.toggle('on', playing); }
+const holdBtn = document.getElementById('hold');
+function setHold(h) { holding = h && playing; send({ p: params() }); syncPlay(); }
+holdBtn.addEventListener('click', () => setHold(!holding));
+function syncPlay() {
+  if (!playing) holding = false;
+  playBtn.textContent = playing ? '■ Stop' : '▶ Démarrer'; playBtn.classList.toggle('on', playing);
+  holdBtn.disabled = !playing; holdBtn.classList.toggle('on', holding); holdBtn.textContent = holding ? '🔒 Figé' : '🔒 Figer';
+}
 
 // ---------- Interface ----------
 const $ = id => document.getElementById(id);
 function fill(r) { const p = (r.value - r.min) / (r.max - r.min) * 100; r.style.setProperty('--p', p + '%'); }
+const fr = x => x.toFixed(2).replace('.', ',');
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.mode)));
   $('shapeVal').textContent = S.shape === 'v161' ? 'comme 1.61' : S.shape;
-  $('bal').hidden = S.shape !== 'baleine';
-  $('downVal').textContent = S.down + ' % du cycle';
   $('shapeHint').textContent = HINT[S.shape];
   $('softVal').textContent = S.soft + ' %';
   $('vhVal').textContent = S.vh + ' %';
   $('vcVal').textContent = S.vc === 0 ? 'naturelle' : S.vc < 0 ? 'pointue' : 'en U';
-  $('octo').hidden = S.shape !== 'pieuvre';
+  $('descVal').textContent = S.shape === 'v161' ? 'sans effet sur 1.61' : S.desc ? '+' + S.desc + ' %' : 'comme la forme';
+  $('mShape').textContent = 'Creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen') + ' · ' + (S.vc < 0 ? 'pointu' : S.vc > 60 ? 'en U' : 'équilibré');
+  $('moveOff').hidden = S.shape === 'pieuvre';
   for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
   $('octoHint').textContent = S.wave === S.push
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
-  for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down', 'soft', 'vh', 'vc']) { $(k).value = S[k]; fill($(k)); }
+  $('mMove').textContent = S.shape !== 'pieuvre' ? 'Pieuvre seulement' : (S.wave === 'tete' ? 'Tête → pieds' : 'Pieds → tête') + (S.lag < 30 ? ' · Bloc' : ' · Onde');
+  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'desc']) { $(k).value = S[k]; fill($(k)); }
+  $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
-  const fr = x => x.toFixed(2).replace('.', ',');
-  $('rateVal').textContent = S.rlo === S.rhi ? fr(S.rlo) + ' /s, constant' : 'de ' + fr(S.rlo) + ' à ' + fr(S.rhi) + ' /s';
-  $('rloVal').textContent = fr(S.rlo) + ' /s'; $('rhiVal').textContent = fr(S.rhi) + ' /s';
+  // rythme : manuel (une valeur) ou automatique (une plage)
+  $('rateMan').hidden = !man(); $('rateAuto').hidden = man();
+  $('autoCol1').hidden = man(); $('autoCol2').hidden = man();
+  $('rampDurBox').hidden = !S.ramp;
+  $('sess').hidden = man() || !S.ramp;
+  $('rloVal').textContent = fr(S.rlo) + ' Hz'; $('rhiVal').textContent = fr(S.rhi) + ' Hz';
+  $('rMinL').textContent = fr(S.rlo) + ' Hz'; $('rMaxL').textContent = fr(S.rhi) + ' Hz';
+  const pc = r => ((r - 0.1) / 0.9 * 100) + '%';
+  $('rRng').style.left = pc(S.rlo); $('rRng').style.width = `max(2%, ${(S.rhi - S.rlo) / 0.9 * 100}%)`;
+  $('trendVal').textContent = S.trend === 0 ? 'Neutre' : S.trend < 0 ? 'Vers lent (' + S.trend + ')' : 'Vers rapide (+' + S.trend + ')';
+  $('rampDurVal').textContent = S.rampDur + ' min';
+  $('stopsVal').textContent = S.stops ? S.stops + ' %' : 'jamais';
+  $('deepVal').textContent = S.deep ? S.deep + ' %' : 'jamais';
+  $('mAuto').textContent = man() ? 'Manuel' : S.ramp ? 'Auto · Montée ' + S.rampDur + ' min' : 'Automatique';
   $('floVal').textContent = S.flo + ' Hz';
   $('fhiVal').textContent = S.fhi + ' Hz';
+  $('mFreq').textContent = S.flo + '–' + S.fhi + ' Hz · ' + S.depth + ' %';
   $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
   $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
   const dAt = r => Math.min(60, S.depth * Math.pow(0.5 / r, 0.9));
   const dNow = dAt(rMid());
-  $('depthVal').textContent = S.depth ? (S.rlo === S.rhi ? Math.round(dNow) + ' %' : Math.round(dAt(S.rhi)) + ' à ' + Math.round(dAt(S.rlo)) + ' %') : 'aucune';
+  $('depthVal').textContent = S.depth ? (rLo() === rHi() ? Math.round(dNow) + ' %' : Math.round(dAt(rHi())) + ' à ' + Math.round(dAt(rLo())) + ' %') : 'aucune';
   $('depthHint').textContent = S.depth
-    ? `Réglée pour 0,50 /s (${S.depth} %). Elle diminue toute seule quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
+    ? `Réglée pour 0,50 Hz (${S.depth} %). Elle diminue toute seule quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
     : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; if (S.shape === 'v161') Object.assign(S, PRESET161); sendTab(); changed(); }));
+document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
-let lagT = null, downT = null;
-let softT = 0;
-for (const k of ['soft', 'vh', 'vc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
-$('down').addEventListener('input', e => { S.down = +e.target.value; changed(); clearTimeout(downT); downT = setTimeout(() => { TABS.baleine = baleineTab(); frame.mx = null; if (S.shape === 'baleine') sendTab(); }, 100); });
+let lagT = null, softT = 0;
+for (const k of ['soft', 'vh', 'vc', 'desc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+$('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
-// Intensité : pas de saut brusque. Un toucher loin du bouton est refusé ;
+// Intensité : pas de saut brusque. Seul le bouton du curseur se glisse
+// (un toucher ailleurs ne fait rien), un saut de plus de 12 % est refusé ;
 // − / + avancent de 1 %, et plus vite si on garde le doigt dessus.
+let volT = 0;
+function volMsg(t, warn) { $('volHint').textContent = t; $('volHint').classList.toggle('warn', !!warn); }
 $('vol').addEventListener('input', e => {
   const v = +e.target.value;
-  if (Math.abs(v - S.vol) > 12) { e.target.value = S.vol; fill(e.target); $('volHint').textContent = 'Saut bloqué : glisser le bouton ou utiliser − / +'; return; }
-  $('volHint').textContent = 'Glisser le bouton ou utiliser − / +';
+  if (Math.abs(v - S.vol) > 12) {
+    e.target.value = S.vol; fill(e.target); volMsg('Saut bloqué : glisser le bouton ou utiliser − / +', true);
+    clearTimeout(volT); volT = setTimeout(() => volMsg('Glisser le bouton ou utiliser − / +'), 2000); return;
+  }
   S.vol = v; changed();
 });
+const setVol = v => { S.vol = Math.max(0, Math.min(100, v)); changed(); };
 function stepper(id, d) {
   let t = null, n = 0;
-  const go = () => { S.vol = Math.max(0, Math.min(100, S.vol + d * (n > 8 ? 5 : 1))); n++; changed(); t = setTimeout(go, n < 3 ? 350 : 120); };
+  const go = () => { setVol(S.vol + d * (n > 8 ? 5 : 1)); n++; t = setTimeout(go, n < 3 ? 350 : 120); };
   const end = () => { clearTimeout(t); t = null; n = 0; };
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); end(); go(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $(id).addEventListener(ev, end));
 }
 stepper('volMinus', -1); stepper('volPlus', 1);
+// Raccourcis (ordinateur) : Espace = Démarrer / Stop, F = Figer, ↑ ↓ = intensité ± 2 %
+window.addEventListener('keydown', e => {
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space' && tag !== 'BUTTON' && tag !== 'SUMMARY') { e.preventDefault(); playing ? stop() : start(); }
+  else if (e.key === 'f' || e.key === 'F') setHold(!holding);
+  else if (e.key === 'ArrowUp' && tag !== 'INPUT') { e.preventDefault(); setVol(S.vol + 2); }
+  else if (e.key === 'ArrowDown' && tag !== 'INPUT') { e.preventDefault(); setVol(S.vol - 2); }
+});
+// Panneaux : tous ouverts sur ordinateur ; sur téléphone, un seul à la fois
+const panels = [...document.querySelectorAll('details.panel')], wide = matchMedia('(min-width: 900px)');
+const layoutPanels = () => panels.forEach(p => { p.open = wide.matches; });
+panels.forEach(p => p.addEventListener('toggle', () => { if (!wide.matches && p.open) panels.forEach(o => { if (o !== p) o.open = false; }); }));
+if (wide.addEventListener) wide.addEventListener('change', layoutPanels);
+layoutPanels();
 sync();
 
 // ---------- Dessin ----------
@@ -661,7 +911,7 @@ function frame() {
   else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' %';
   else vh.textContent = 'Petits écarts à chaque cycle ; la fréquence et l\'effort dérivent lentement.';
   // pieuvre : serrage de la tête (orange) et des pieds (bleu) sur un cycle
-  if (S.shape === 'pieuvre') {
+  if (S.shape === 'pieuvre' && $('oct').clientWidth > 0) {
     const oc = $('oct'), og = oc.getContext('2d'), OW = oc.clientWidth, OH = oc.clientHeight;
     if (oc.width !== Math.round(OW * d)) { oc.width = Math.round(OW * d); oc.height = Math.round(OH * d); }
     og.setTransform(d, 0, 0, d, 0, 0); og.clearRect(0, 0, OW, OH);
@@ -680,12 +930,22 @@ function frame() {
     og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('serré', pl + 4, pt + 13);
     og.fillText('gonflé', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText('un cycle →', pl + w, OH - 4);
   }
-  // rythme : palier ou glissade en cours
-  const rh = $('rateHint'), f2 = x => x.toFixed(2).replace('.', ',');
-  if (S.rlo === S.rhi) rh.textContent = 'Rythme constant.';
-  else if (playing && clock.mode) rh.textContent = clock.mode === 'hold'
-    ? 'Palier à ' + f2(clock.base) + ' /s · encore ' + Math.max(0, Math.round(clock.left)) + ' s'
-    : 'Glisse doucement vers ' + f2(clock.r1) + ' /s · maintenant ' + f2(clock.base) + ' /s';
+  // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
+  const rh = $('rateHint'), live = playing && clock.mode;
+  const pc = r => Math.max(0, Math.min(100, (r - 0.1) / 0.9 * 100));
+  $('rMk').style.left = pc(live ? clock.base : rMid()) + '%';
+  const showWin = live && S.ramp && !man();
+  $('rWin').hidden = !showWin;
+  if (showWin) { $('rWin').style.left = pc(clock.wlo) + '%'; $('rWin').style.width = Math.max(1, pc(clock.whi) - pc(clock.wlo)) + '%'; }
+  $('rStat').textContent = holding ? 'Figé' : 'Auto';
+  $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
+  $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : man() ? fr(S.rman) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
+  if (live && clock.stop) rh.textContent = 'Arrêt au moment fort…';
+  else if (live && holding) rh.textContent = 'Figé à ' + fr(clock.base) + ' Hz : le rythme ne change plus (F ou Figer pour reprendre).';
+  else if (rLo() === rHi()) rh.textContent = live && Math.abs(clock.base - rLo()) > 0.01 ? 'Glisse doucement vers ' + fr(rLo()) + ' Hz' : 'Rythme constant.';
+  else if (live) rh.textContent = (clock.deep ? 'Coup profond · ' : '') + (clock.mode === 'hold'
+    ? 'Palier à ' + fr(clock.base) + ' Hz · encore ' + Math.max(0, Math.round(clock.left)) + ' s'
+    : 'Glisse doucement vers ' + fr(clock.r1) + ' Hz');
   else rh.textContent = 'Des paliers constants, puis une glissade lente vers un autre rythme de la plage. Plus lent = plus profond.';
   requestAnimationFrame(frame);
 }

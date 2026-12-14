@@ -6,6 +6,19 @@ A minimal web app (one `index.html`, no dependencies) that plays a single sine c
 
 Version 2.0 starts over from a clean base. Everything from 1.x (variations, levels, events, stereo modes, curve editor) was removed. Features will be added back one at a time.
 
+### Layout (v2.13)
+
+The page follows the layout mock-up: a **pilot column** (Impulsion, the shaft-and-ring drawing, Intensité, Rythme, session bar, Démarrer / Figer) and **panels**: Pilotage automatique, Forme de l'impulsion, Mouvement de la pieuvre, Fréquences et profondeur, Sortie audio. On a computer (≥ 900 px) the pilot column stays in view and all panels are open (2 × 2 grid); on a phone the panels are accordions, one open at a time, and Démarrer / Figer sit in a fixed bottom bar. Shortcuts: Space = start / stop, F = Figer, ↑ ↓ = intensity ± 2 %. The intensity slider only moves by dragging its knob.
+
+New in v2.13 (all off by default except Automatique, so the sound is unchanged until you touch them):
+- **Manuel / Automatique**: Manuel = one fixed pace (glided to slowly); Automatique = the plateau-and-glide range (bar with the current pace).
+- **Figer**: freezes the automatic pace (and the session clock) where it is.
+- **Tendance** (−50 … +50): new plateaus lean toward the slow or the fast end of the range.
+- **Montée sur la séance** (5–45 min): the pace window moves from the slow end (Calme) to the fast end (Sommet, at 70 % of the session) then partly back (Retour); a dot shows the progress.
+- **Arrêts au moment fort**: now and then (up to 30 % of cycles) the motion slows smoothly to a stop at the top of the stroke, holds 1.5–4 s, then resumes.
+- **Coups profonds**: now and then (up to 25 % of cycles) a fuller stroke: deeper dip (× 1.4) and wider frequency span (× 1.3), depth still capped at 60 %.
+- **Descente** (replaces the Baleine-only slider, which is now fixed at 62 %): stretches the time from the top to the bottom of the dip, up to 85 % of the cycle, and shortens the climb accordingly. No effect on 1.61 (two pulses per table).
+
 ### Controls
 
 - **Impulsion**: the pulse shape over one cycle.
@@ -25,7 +38,7 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
   - *Baleine* (v2.5): a round, regular undulation with no plateau and no drop. Each half is a half cosine (zero speed at top and bottom). *Descente* sets the share of the cycle spent going down (50–80 %, default 62 %), so the descent is long and even.
   - *1.61* (v2.6): the Va-et-vient curve of version 1.61 (Catmull-Rom spline), in alternation: the stroke, then the same stroke played backwards (the table holds two pulses). The turnaround point is slightly rounded. Choosing it also sets its values: 520 → 650 Hz, depth 16 %, rhythm 0.5 /s.
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
-- **Rythme** (v2.8): a range, *Le plus lent* to *Le plus rapide* (0.1–1 pulse/s, default 0.2–0.4). The pace holds steady plateaus (15–50 s), then glides slowly and smoothly (smootherstep, 15 s and more) to another pace in the range, and so on; it never exceeds 1 /s. A live line shows the plateau or the glide. Equal values = constant pace.
+- **Rythme** (v2.8, shown in Hz since v2.13): a range, *Le plus lent* to *Le plus rapide* (0.1–1 pulse/s, default 0.2–0.4). The pace holds steady plateaus (15–50 s), then glides slowly and smoothly (smootherstep, 15 s and more) to another pace in the range, and so on; it never exceeds 1 /s. A live line shows the plateau or the glide. Equal values = constant pace.
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
 - **Profondeur** (v2.4): how much the amplitude dips at rest, set for 0.5 pulse/s (0–60 %). It adjusts itself to the pace: depth × (0.5 / rhythm)^0.9, never above 60 %, so faster means shallower and the sensation never drops out. The ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
 
