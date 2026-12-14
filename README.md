@@ -14,7 +14,10 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
     - *Poussée* (v2.1): the part that pushes hardest is the head or the feet. What changes the feel is whether that part squeezes first (strong push that then stretches) or last (soft start, strong finish).
     - *Décalage de l'onde* (v2.1, renamed in v2.9): the delay between head and feet, 10–90 % of a cycle, from almost all at once (octopus jet) to a wave running along the whole body (snake), which gives a longer, rounder push. Since v2.9 a small graph shows the squeeze of the head (orange) and of the feet (blue) over one cycle (top = squeezed, water pushed out; bottom = filled), with a line following the heard sound; the gap between the two curves is the wave delay.
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
-- **Adoucir le creux** (v2.11, 0–100 %, default 40 %): applies to every shape. The pulse is smoothed then brought back to full height, and its sides are lowered (power 1 + amount), so the narrow V becomes a wider, round-bottomed U with a slower descent and climb.
+- **Le creux** (v2.12; v2.11 had a single *Adoucir le creux*), three settings applied to every shape, shown on the graph:
+  - *Largeur* (0–100 %, default 40 %): the pulse is smoothed then brought back to full height, so the dip gets wider, with a slower descent and climb.
+  - *Hauteur* (20–100 %, default 100 %): how far the dip goes down toward the rest values (frequency and amplitude).
+  - *Forme des côtés* (−50 to +100, default +50): the curve of the sides (power 2^(x/100)). Negative = sides held high, pointier dip (still rounded at the bottom); positive = sides lowered, round U bottom.
 - **Naturel** (v2.2), all light and smooth:
   - *Hésitation avant l'impulsion*: the motion slows down gently around the rest point before each push, by a different amount each cycle (sometimes almost none).
   - *Variations*: each new cycle draws small random changes: cycle length ± 3 % (± 7 % before v2.8), and the effort of the stroke ± 15 % (applied together to depth and frequency span, since v2.5), followed smoothly (1.2 s). Since v2.4 both frequencies (± 18 Hz) and the effort (depth and frequency span, ± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.

@@ -54,9 +54,16 @@ select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px s
     <button type="button" data-v="v161">1.61</button>
   </div>
   <div class="hint" id="shapeHint"></div>
-  <div class="row" style="margin-top:12px"><label class="name" for="soft">Adoucir le creux</label><span class="val" id="softVal"></span></div>
+  <div class="row" style="margin-top:14px"><span class="name" style="color:var(--ink)">Le creux</span></div>
+  <div class="row"><label class="name" for="soft">Largeur</label><span class="val" id="softVal"></span></div>
   <input type="range" id="soft" min="0" max="100" step="5">
-  <div class="ends"><span>Creux serré (en V)</span><span>Creux large et doux</span></div>
+  <div class="ends"><span>Étroit</span><span>Large</span></div>
+  <div class="row" style="margin-top:10px"><label class="name" for="vh">Hauteur</label><span class="val" id="vhVal"></span></div>
+  <input type="range" id="vh" min="20" max="100" step="5">
+  <div class="ends"><span>Petit creux</span><span>Jusqu'au repos</span></div>
+  <div class="row" style="margin-top:10px"><label class="name" for="vc">Forme des côtés</label><span class="val" id="vcVal"></span></div>
+  <input type="range" id="vc" min="-50" max="100" step="10">
+  <div class="ends"><span>Pointu (côtés hauts)</span><span>En U (côtés bas)</span></div>
   <div id="bal">
     <div class="row" style="margin-top:16px"><label class="name" for="down">Descente</label><span class="val" id="downVal"></span></div>
     <input type="range" id="down" min="50" max="80" step="2">
@@ -137,15 +144,16 @@ select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px s
 
 <script>
 {
-const APP_VERSION = '2.11';
+const APP_VERSION = '2.12';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, down: 62, soft: 40 };
+const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, down: 62, soft: 40, vh: 100, vc: 50 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
-S.soft = Math.max(0, Math.min(100, Number.isFinite(+S.soft) ? +S.soft : 40));
+const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
+S.soft = num(S.soft, 40, 0, 100); S.vh = num(S.vh, 100, 20, 100); S.vc = num(S.vc, 50, -50, 100);
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -372,14 +380,14 @@ function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m);
 // une descente et une remontée plus lentes (puissance pour baisser les côtés). Même effet sur toutes les formes.
 const playCache = {};
 function playTab() {
-  const key = S.shape + ':' + S.soft, src = TABS[S.shape];
+  const key = [S.shape, S.soft, S.vh, S.vc].join(':'), src = TABS[S.shape];
   if (playCache.src !== src || playCache.key !== key) {
     const t = src.slice();
-    if (S.soft > 0) {
-      const k = S.soft / 100, g = 1 + k;
-      roundTab(t, 0.3 * k / CYC[S.shape]);
-      for (let i = 0; i < N; i++) t[i] = Math.pow(t[i], g);   // abaisse les côtés : fond en U
-    }
+    if (S.soft > 0) roundTab(t, 0.3 * S.soft / 100 / CYC[S.shape]);   // largeur
+    const g = Math.pow(2, S.vc / 100), h = S.vh / 100;
+    // forme des côtés (g > 1 : côtés abaissés, fond en U ; g < 1 : V pointu),
+    // puis hauteur : le creux ne descend que jusqu'à h
+    for (let i = 0; i < N; i++) t[i] = 1 - h * (1 - Math.pow(t[i], g));
     Object.assign(playCache, { src, key, t });
   }
   return playCache.t;
@@ -487,14 +495,16 @@ function sync() {
   $('bal').hidden = S.shape !== 'baleine';
   $('downVal').textContent = S.down + ' % du cycle';
   $('shapeHint').textContent = HINT[S.shape];
-  $('softVal').textContent = S.soft ? S.soft + ' %' : 'aucun';
+  $('softVal').textContent = S.soft + ' %';
+  $('vhVal').textContent = S.vh + ' %';
+  $('vcVal').textContent = S.vc === 0 ? 'naturelle' : S.vc < 0 ? 'pointue' : 'en U';
   $('octo').hidden = S.shape !== 'pieuvre';
   for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
   $('octoHint').textContent = S.wave === S.push
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
-  for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down', 'soft']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down', 'soft', 'vh', 'vc']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   const fr = x => x.toFixed(2).replace('.', ',');
   $('rateVal').textContent = S.rlo === S.rhi ? fr(S.rlo) + ' /s, constant' : 'de ' + fr(S.rlo) + ' à ' + fr(S.rhi) + ' /s';
@@ -516,7 +526,7 @@ function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape =
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
 let lagT = null, downT = null;
 let softT = 0;
-$('soft').addEventListener('input', e => { S.soft = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
+for (const k of ['soft', 'vh', 'vc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
 $('down').addEventListener('input', e => { S.down = +e.target.value; changed(); clearTimeout(downT); downT = setTimeout(() => { TABS.baleine = baleineTab(); frame.mx = null; if (S.shape === 'baleine') sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
