@@ -4201,7 +4201,8 @@ function bindAutoPan() {
 function renderPresets() {
     const bi = document.getElementById('builtinPresets');
     bi.innerHTML = '';
-    BUILTIN_PRESETS.forEach(p => {
+    // seul le préréglage Va-et-vient est proposé (les autres restent définis, non affichés)
+    BUILTIN_PRESETS.filter(p => p.name === 'Va-et-vient').forEach(p => {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'preset-btn'; b.textContent = p.name;
         b.dataset.presetName = p.name;
         b.addEventListener('click', () => applyPreset(p.state, p.name));
@@ -5041,7 +5042,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.72';
+const APP_VERSION = '1.73';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
