@@ -219,7 +219,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <details class="panel" id="pShape">
       <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
-        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) place ces curseurs ; ensuite tu ajustes librement.</div>
+        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) remet tous les réglages à ses valeurs (sauf l'intensité et la sortie audio) ; ensuite tu ajustes librement.</div>
         <div class="octWrap"><canvas id="oct" aria-label="Courbe jouée, et mouvement de la tête et des pieds pendant un cycle"></canvas>
 </div>
         <div class="hint" id="octHint"></div>
@@ -328,7 +328,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.21';
+const APP_VERSION = '2.22';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -422,7 +422,13 @@ const HINT = {
   baleine: 'Baleine : ondulation ronde et régulière, longue descente, remontée plus courte, sans tenue.',
   v161: 'Comme la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. Ce modèle remet aussi 520 → 650 Hz, profondeur 16 %, rythme 0,40 à 0,60 Hz.'
 };
-const isModel = () => MKEYS.every(k => S[k] === MODELS[S.shape][k]);
+// Un modèle est un réglage complet : tous les paramètres reviennent à leur
+// valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
+// fréquences, sa profondeur et son rythme). L'intensité et la sortie audio
+// ne bougent pas. Tout arrive en douceur (le moteur fait glisser chaque valeur).
+const KEEP = ['vol', 'sink'];
+const fullModel = m => Object.assign({}, DEF, MODELS[m], m === 'v161' ? PRESET161 : {}, { shape: m });
+const isModel = () => { const f = fullModel(S.shape); return Object.keys(f).every(k => KEEP.includes(k) || S[k] === f[k]); };
 
 // ---------- Moteur audio ----------
 // Une seule porteuse sinus, la même sur les deux canaux. Pendant chaque
@@ -767,7 +773,7 @@ function sync() {
     : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
-document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; Object.assign(S, MODELS[S.shape]); if (S.shape === 'v161') Object.assign(S, PRESET161); frame.mx = null; sendTab(); changed(); }));
+document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(b.dataset.v), keep); frame.mx = null; sendTab(); changed(); }));
 document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
