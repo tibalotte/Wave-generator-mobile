@@ -5,6 +5,7 @@ plugins { id 'com.android.application' }
 def webAssets = layout.buildDirectory.dir('webassets')
 tasks.register('copyWebApp', Copy) {
     from(rootProject.file('../index.html'))
+    from(rootProject.file('../versions')) { into('versions') }
     into(webAssets)
 }
 preBuild.dependsOn 'copyWebApp'
