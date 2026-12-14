@@ -300,7 +300,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.15';
+const APP_VERSION = '2.16';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -478,13 +478,13 @@ function dspSource() {
       }
       this.wlo = lo; this.whi = hi;
       const band = hi - lo;
-      if (p.hold) return;            // figé : le rythme reste où il est
+      if (p.hold && !this.ug) return;   // figé : le rythme reste où il est (sauf un changement fait à la main)
       this.ts += dt;
       this.mt += dt;
       if (this.mode === 'glide') {
         const q = Math.min(1, this.mt / this.md);
         this.rc = this.r0 + (this.r1 - this.r0) * ss(q);
-        if (q >= 1) { this.mode = 'hold'; this.mt = 0; this.md = 15 + 35 * Math.random(); }
+        if (q >= 1) { this.mode = 'hold'; this.mt = 0; this.md = 15 + 35 * Math.random(); this.ug = false; }
       } else if (this.mt >= this.md || this.rc < lo - 1e-3 || this.rc > hi + 1e-3) {
         // tendance : les nouveaux paliers penchent vers le lent ou le rapide
         const ex = Math.pow(2, -p.trend / 25), pick = () => lo + band * Math.pow(Math.random(), ex);
@@ -550,7 +550,18 @@ function dspSource() {
         for (let i = 0; i < n; i++) { const a = t[(i - 1 + n) % n], b = t[i], c = t[(i + 1) % n]; if (b < a && b <= c && b < 0.3) this.bots.push(i / n); }
         if (!this.bots.length) this.bots = [0.5];
       }
-      if (m.p) Object.assign(this.p, m.p);
+      if (m.p) {
+        const lo0 = Math.min(this.p.rlo, this.p.rhi), hi0 = Math.max(this.p.rlo, this.p.rhi);
+        Object.assign(this.p, m.p);
+        // rythme changé à la main : on y va en 4,5 s (glissade douce), pas en une minute
+        const lo = Math.min(this.p.rlo, this.p.rhi), hi = Math.max(this.p.rlo, this.p.rhi);
+        if (!m.reset && (lo !== lo0 || hi !== hi0) && !this.p.ramp) {
+          const t = Math.max(lo, Math.min(hi, this.mode === 'glide' ? this.r1 : this.rc));
+          if (Math.abs(t - this.rc) > 1e-3 || (this.mode === 'glide' && t !== this.r1)) {
+            this.r0 = this.rc; this.r1 = t; this.mode = 'glide'; this.mt = 0; this.md = 4.5; this.ug = true;
+          }
+        }
+      }
       if (m.reset) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.stopT = 0; this.sf = 1; this.stopNext = false; }
     }
   }
