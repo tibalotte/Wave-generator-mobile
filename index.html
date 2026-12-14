@@ -948,6 +948,35 @@
             <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
         </div>
         <div class="sp-ctl">
+            <div class="sp-row1"><span class="sp-name">Mouvement</span><span class="sp-val" id="spOctoVal"></span></div>
+            <div class="seg-row seg-row-2" id="spOcto" role="group" aria-label="Mouvement classique ou pieuvre">
+                <button type="button" class="seg-btn" data-octo="0">Classique</button>
+                <button type="button" class="seg-btn" data-octo="1">Pieuvre</button>
+            </div>
+            <div id="spOctoBox" class="sp-indent" hidden>
+                <div class="sp-row1"><span class="sp-name">Sens</span></div>
+                <div class="seg-row seg-row-3" id="spOctoDir" role="group" aria-label="Sens du mouvement pieuvre">
+                    <button type="button" class="seg-btn" data-v="av">Avance</button>
+                    <button type="button" class="seg-btn" data-v="rec">Recule</button>
+                    <button type="button" class="seg-btn" data-v="ar">Aller-retour</button>
+                </div>
+                <div class="sp-row1" style="margin-top:12px"><span class="sp-name">Départ de l'onde</span></div>
+                <div class="seg-row seg-row-2" id="spOctoFrom" role="group" aria-label="Départ de l'onde de contraction">
+                    <button type="button" class="seg-btn" data-v="fond">Du fond</button>
+                    <button type="button" class="seg-btn" data-v="bout">Du bout</button>
+                </div>
+                <div class="sp-hint" id="spOctoFromHint"></div>
+                <div class="sp-row1" style="margin-top:12px"><span class="sp-name">Serrage</span></div>
+                <div class="seg-row seg-row-2" id="spOctoRhy" role="group" aria-label="Durée du serrage">
+                    <button type="button" class="seg-btn" data-v="30">Serre vite</button>
+                    <button type="button" class="seg-btn" data-v="70">Serre lentement</button>
+                </div>
+                <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spOctoLag">Décalage de l'onde</label><span class="sp-val" id="spOctoLagVal"></span></div>
+                <input type="range" class="hs-range" id="spOctoLag" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Tout d'un bloc</span><span>Onde lente</span></div>
+            </div>
+        </div>
+        <div class="sp-ctl">
             <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
             <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
             <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
@@ -1734,6 +1763,7 @@ const defaultState = {
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
     vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0, vvSponge: 0,
+    octoOn: false, octoDir: 'av', octoFrom: 'fond', octoRhy: 30, octoLag: 35,
     vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
     // Position stéréo liée au geste (v1.53)
     stFollow: false, stAmt: 80, stInvert: false,
@@ -1798,6 +1828,12 @@ function loadState() {
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
     state.vvBot        = Math.max(0, Math.min(100, state.vvBot ?? (state.vvOn ? 50 : 0)));
     state.vvSponge     = Math.max(0, Math.min(100, state.vvSponge ?? 0));
+    state.octoOn = !!state.octoOn;
+    if (!['av', 'rec', 'ar'].includes(state.octoDir)) state.octoDir = 'av';
+    if (!['fond', 'bout'].includes(state.octoFrom)) state.octoFrom = 'fond';
+    state.octoRhy = Math.max(20, Math.min(80, state.octoRhy ?? 30));
+    state.octoLag = Math.max(0, Math.min(100, state.octoLag ?? 35));
+    if (state.octoOn) { state.customCurve = octoCurvePts(); state.envAlt = state.octoDir === 'ar'; }
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
     state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
@@ -1997,6 +2033,7 @@ function applyPreset(ps, name) {
     ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn', 'vvFlipArc'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
     if (ps.vvBot === undefined) state.vvBot = 0;
     if (ps.vvSponge === undefined) state.vvSponge = 0;
+    if (ps.octoOn === undefined) state.octoOn = false;
     if (ps.varEndOn === undefined) state.varEndOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -3157,6 +3194,66 @@ function buildSpongeTab() {
         out[i] = raw[i] + (out[i] - raw[i]) * m * (1 - top);
     }
     return out;
+}
+// v1.81 : Mouvement pieuvre. Le geste vient de la nage d'une pieuvre : le
+// corps (manteau = « fond », bras = « bout ») se contracte par une onde qui
+// part d'un bout et finit à l'autre, avec un décalage. Chaque contraction
+// chasse l'eau et pousse l'anneau vers le bout de la tige ; pendant que le
+// corps se remplit, il glisse doucement en arrière. La courbe d'enveloppe est
+// la position obtenue (haut = vers le bout, moment fort).
+//   Avance : la poussée monte vers le bout.  Recule : le même cycle joué à
+//   l'envers.  Aller-retour : avance puis recule (Alternance miroir).
+//   Serrage : part du cycle passée à serrer (vite 30 % … lent 70 %).
+function octoC(s, ph, o) {
+    o = o || state;
+    const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
+    const a = o.octoRhy / 100, d = o.octoFrom === 'bout' ? 1 - s : s;
+    let u = ph - (o.octoLag / 100) * d; u -= Math.floor(u);
+    return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a));
+}
+let octoCache = null;
+function octoModel() {
+    const key = [state.octoDir, state.octoFrom, state.octoRhy, state.octoLag].join('|');
+    if (octoCache && octoCache.key === key) return octoCache;
+    const N = 480, S = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1];
+    const w = s => s < 0.45 ? 1 : 0.45;             // le manteau pousse plus que les bras
+    const W = S.reduce((q, s) => q + w(s), 0);
+    const cb = ph => S.reduce((q, s) => q + w(s) * octoC(s, ph), 0) / W;
+    const T = [], G = [];
+    for (let i = 0; i < N; i++) {
+        const ph = i / N;
+        T.push(Math.max(0, (cb(ph + 0.5 / N) - cb(ph - 0.5 / N)) * N));   // poussée : le corps se serre
+        G.push((1 - cb(ph)) ** 2 + 0.05);                                  // glisse en arrière en se remplissant
+    }
+    const k = T.reduce((a, b) => a + b) / G.reduce((a, b) => a + b);
+    const P = []; let x = 0;
+    for (let i = 0; i < N; i++) { P.push(x); x += (T[i] - k * G[i]) / N; }
+    let mn = Infinity, mx = -Infinity, im = 0;
+    P.forEach((v, i) => { if (v < mn) mn = v; if (v > mx) { mx = v; im = i; } });
+    const y = P.map(v => (v - mn) / (mx - mn || 1));
+    const rec = state.octoDir === 'rec';
+    // t de la courbe → (position, phase du corps). Le cycle commence au moment fort.
+    const at = t => { const tt = rec ? 1 - t : t, j = Math.round(tt * N + im) % N; return { y: y[(j + N) % N], ph: (((tt + im / N) % 1) + 1) % 1 }; };
+    const pts = [];
+    for (let i = 0; i <= 48; i++) pts.push({ x: i / 48, y: Math.round(at(i / 48).y * 1000) / 1000 });
+    pts[48].y = pts[0].y;
+    octoCache = { key, pts, at };
+    return octoCache;
+}
+function octoCurvePts() { return octoModel().pts.map(q => ({ x: q.x, y: q.y })); }
+// Phase du corps de la pieuvre pour une phase de la table d'enveloppe.
+function octoBodyPhase(ph) {
+    ph = ((ph % 1) + 1) % 1;
+    let t = ph;
+    if (state.envAlt) t = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+    return octoModel().at(Math.min(0.9999, t)).ph;
+}
+function applyOcto() {
+    if (state.octoOn) { state.customCurve = octoCurvePts(); state.envAlt = state.octoDir === 'ar'; }
+    updateModBuffer();
+    if (audioInit) { updatePanBuffer(); updateAudioParams(); }
+    saveState();
+    if (typeof syncSimpleOcto === 'function') { syncSimpleOcto(); syncSimpleSens(); syncSimpleLevel(); }
 }
 function sampleEnv(ph) {
     const s = spongeAmt();
@@ -4596,11 +4693,12 @@ function setSimpleOpen(open) {
 // comme courbe ; ils changent seulement l'Alternance et la courbe selon
 // l'allure. Les curseurs ne bougent pas.
 const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'la courbe puis son miroir',
-                     allure: 'selon la vitesse', autre: 'courbe personnalisée' };
+                     allure: 'selon la vitesse', octo: 'mouvement pieuvre', autre: 'courbe personnalisée' };
 function sameCurve(a, b) {
     return a.length === b.length && a.every((q, i) => Math.abs(q.x - b[i].x) < 1e-3 && Math.abs(q.y - b[i].y) < 1e-3);
 }
 function currentSens() {
+    if (state.octoOn && sameCurve(state.customCurve, octoCurvePts())) return 'octo';
     if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 'autre';
     if (state.envAlt) return 'alt';
     return state.vvSwapOn ? 'allure' : 'pieuvre';
@@ -4626,12 +4724,13 @@ const SP_ARC = { id: 'spArc', get: () => state.vvArcMin, set: v => { state.vvArc
 const SP_FLIP = { id: 'spFlip', get: () => 330 - state.vvFlipSec, set: v => { state.vvFlipSec = 330 - v; },
     fmt: v => { const sec = 330 - v; return `aller-retour en ${sec >= 60 ? fmtNum(sec / 60) + ' min' : sec + ' s'}`; } };
 function setSimpleSens(k) {
+    state.octoOn = false;
     state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
     state.envAlt = k === 'alt';
     state.vvSwapOn = k === 'allure';
     updateModBuffer();
     if (audioInit) { updatePanBuffer(); updateAudioParams(); }
-    saveState(); syncSimpleSens();
+    saveState(); syncSimpleSens(); syncSimpleOcto();
 }
 // --- NIVEAUX DU MODE SIMPLE ---
 // Chaque niveau ajoute des choses au précédent ; Intensité, Allure,
@@ -4650,8 +4749,8 @@ const LEVELS = {
 };
 // Niveau reconnu d'après les interrupteurs (les curseurs fins comptent pas)
 function currentLevel() {
-    if (!sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) return 0;
-    const keys = ['envAlt', 'vvSwapOn', 'vvFlipOn', 'vvPauseOn', 'vvDeepOn', 'vvArcOn', 'varEndOn'];
+    if (!sameCurve(state.customCurve, state.octoOn ? octoCurvePts() : CURVE_PIEUVRE_INV)) return 0;
+    const keys = [...(state.octoOn ? [] : ['envAlt']), 'vvSwapOn', 'vvFlipOn', 'vvPauseOn', 'vvDeepOn', 'vvArcOn', 'varEndOn'];
     for (const n of [1, 2, 3]) if (keys.every(k => !!state[k] === !!LEVELS[n].set[k])) return n;
     return 0;
 }
@@ -4667,6 +4766,7 @@ function setSimpleLevel(n) {
     const wasArc = state.vvArcOn, wasFlip = state.vvFlipOn;
     Object.assign(state, L.set);
     state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
+    if (state.octoOn) { state.customCurve = octoCurvePts(); state.envAlt = state.octoDir === 'ar'; }
     state.vvOn = true;
     if (!state.varActive) { state.varActive = true; captureAllVarBases(); varPhase = 0; varPrevTime = null; resetVarNoise(); }
     if (state.vvArcOn && !wasArc) vv.arcT = 0;
@@ -4677,9 +4777,41 @@ function setSimpleLevel(n) {
     if (audioInit) { updatePanBuffer(); updateAudioParams(); }
     saveState();
     SIMPLE_CTLS.forEach(simpleSyncCtl);
-    syncSimpleSens(); syncSimpleLevel(); syncVaEtVient();
+    syncSimpleSens(); syncSimpleLevel(); syncVaEtVient(); syncSimpleOcto();
+}
+function syncSimpleOcto() {
+    const on = !!state.octoOn && currentSens() === 'octo';
+    const pr = (id, f) => document.querySelectorAll('#' + id + ' .seg-btn').forEach(b => b.setAttribute('aria-pressed', f(b) ? 'true' : 'false'));
+    pr('spOcto', b => (b.dataset.octo === '1') === on);
+    pr('spOctoDir', b => b.dataset.v === state.octoDir);
+    pr('spOctoFrom', b => b.dataset.v === state.octoFrom);
+    pr('spOctoRhy', b => +b.dataset.v === state.octoRhy);
+    document.getElementById('spOctoBox').hidden = !on;
+    document.getElementById('spOctoVal').textContent = on ? { av: 'avance', rec: 'recule', ar: 'aller-retour' }[state.octoDir] : '';
+    document.getElementById('spOctoFromHint').textContent = state.octoFrom === 'fond'
+        ? "L'onde part du fond et se termine au bout : forte poussée, puis elle s'étire."
+        : "L'onde part du bout et se termine au fond : ça commence doucement et finit fort.";
+    const r = document.getElementById('spOctoLag'); r.value = state.octoLag;
+    document.getElementById('spOctoLagVal').textContent = state.octoLag + ' % du cycle';
+}
+function initSimpleOcto() {
+    document.querySelectorAll('#spOcto .seg-btn').forEach(b => b.addEventListener('click', () => {
+        if (b.dataset.octo === '1') { state.octoOn = true; applyOcto(); }
+        else setSimpleSens('pieuvre');
+    }));
+    const bind = (id, key, num) => document.querySelectorAll('#' + id + ' .seg-btn').forEach(b => b.addEventListener('click', () => {
+        state[key] = num ? +b.dataset.v : b.dataset.v; state.octoOn = true; applyOcto();
+    }));
+    bind('spOctoDir', 'octoDir'); bind('spOctoFrom', 'octoFrom'); bind('spOctoRhy', 'octoRhy', true);
+    document.getElementById('spOctoLag').addEventListener('input', e => {
+        state.octoLag = parseInt(e.target.value); state.octoOn = true;
+        document.getElementById('spOctoLagVal').textContent = state.octoLag + ' % du cycle';
+        clearTimeout(initSimpleOcto.t); initSimpleOcto.t = setTimeout(applyOcto, 120);
+    });
+    syncSimpleOcto();
 }
 function initSimplePage() {
+    initSimpleOcto();
     document.querySelectorAll('#spLevel .seg-btn').forEach(b => b.addEventListener('click', () => setSimpleLevel(+b.dataset.level)));
     // tout changement fait à la main remet à jour l'affichage du niveau
     document.getElementById('simplePage').addEventListener('input', () => syncSimpleLevel());
@@ -4729,7 +4861,7 @@ function vizSample(now) {
     const cfs = carrierFS(), f = Math.max(30, cfs.cf + cfs.sw * (env * 2 - 1));
     const fTop = Math.max(30, cfs.cf + Math.abs(cfs.sw));
     const pr = Math.min(1.25, a * Math.sqrt(fTop / f));
-    vizHist.push({ t: now / 1000, a, env, d, tag, f, pr });
+    vizHist.push({ t: now / 1000, a, env, d, tag, f, pr, ph: currentPhaseIntegrator });
     while (vizHist.length && vizHist[0].t < now / 1000 - VIZ_SPAN - 0.5) vizHist.shift();
 }
 function drawVarViz(cv) {
@@ -4827,9 +4959,25 @@ function drawVarViz(cv) {
     const pp = Math.max(0, Math.min(1, (pres - 0.5) / 0.6));
     const ringR = R * (1.32 - 0.22 * pp) * (1 + 0.03 * wob * wAmp * 4), ringW = (4 + 7 * pp) * (1 + wAmp * wob);
     const ringCol = `rgba(${79 + 90 * pp | 0},${140 + 60 * pp | 0},255,1)`;
+    // Mouvement pieuvre : l'anneau devient un corps (manteau vers le bout de
+    // la tige, bras vers la base) que l'onde de contraction parcourt.
+    const octo = state.octoOn && currentSens() === 'octo' && last && last.ph !== undefined;
+    const bph = octo ? octoBodyPhase(last.ph) : 0, SL = R * 3.4;
+    const sleeve = (from, to, front) => {
+        if (!octo) return;
+        for (let k = 4; k >= 1; k--) {
+            const sp = k / 4, c = octoC(sp, bph), x = xr + sp * SL;
+            if (x > L - R) continue;
+            cx.strokeStyle = front ? `rgba(${79 + 90 * c | 0},${140 + 60 * c | 0},255,${0.35 + 0.55 * c})` : `rgba(30,60,130,${0.5 + 0.4 * c})`;
+            cx.lineWidth = (2 + 6 * c) * (1 - 0.12 * k);
+            ring(x, R * (1.12 + 0.55 * (1 - c) * (0.6 + 0.4 * sp)), from, to); cx.stroke();
+        }
+    };
     cx.lineCap = 'round';
-    cx.strokeStyle = 'rgba(30,60,130,0.95)'; cx.lineWidth = ringW;
-    ring(xr, ringR, 0.75 * Math.PI, 1.75 * Math.PI); cx.stroke();
+    const oc0 = octo ? octoC(0, bph) : 0, ringRo = octo ? R * (1.12 + 0.4 * (1 - oc0)) : ringR, ringWo = octo ? ringW * (0.6 + 0.6 * oc0) : ringW;
+    sleeve(0.75 * Math.PI, 1.75 * Math.PI, false);
+    cx.strokeStyle = 'rgba(30,60,130,0.95)'; cx.lineWidth = ringWo;
+    ring(xr, ringRo, 0.75 * Math.PI, 1.75 * Math.PI); cx.stroke();
     // tige : bandes entre les silhouettes (θ = 135° et −45°)
     const sA = P(0, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI)), sB = P(L, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI));
     const sC = P(L, R * Math.cos(-0.25 * Math.PI), R * Math.sin(-0.25 * Math.PI)), sD = P(0, R * Math.cos(-0.25 * Math.PI), R * Math.sin(-0.25 * Math.PI));
@@ -4870,11 +5018,12 @@ function drawVarViz(cv) {
     }
     // moitié avant de l'anneau, avec lueur au moment fort
     cx.shadowColor = `rgba(79,140,255,${0.25 + 0.6 * pp})`; cx.shadowBlur = (6 + 16 * pp) * (1 + 0.5 * wAmp * wob);
-    cx.strokeStyle = ringCol; cx.lineWidth = ringW;
-    ring(xr, ringR, -0.25 * Math.PI, 0.75 * Math.PI); cx.stroke();
+    cx.strokeStyle = ringCol; cx.lineWidth = ringWo;
+    ring(xr, ringRo, -0.25 * Math.PI, 0.75 * Math.PI); cx.stroke();
     cx.shadowBlur = 0;
+    sleeve(-0.25 * Math.PI, 0.75 * Math.PI, true);
     cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1.5;
-    ring(xr, ringR + ringW * 0.15, 0.05 * Math.PI, 0.45 * Math.PI, 8); cx.stroke();
+    ring(xr, ringRo + ringWo * 0.15, 0.05 * Math.PI, 0.45 * Math.PI, 8); cx.stroke();
     // ondes qui partent de l'anneau : leur cadence suit la porteuse
     if (state.playing) {
         for (let k = 0; k < 3; k++) {
@@ -5293,7 +5442,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.80';
+const APP_VERSION = '1.81';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
