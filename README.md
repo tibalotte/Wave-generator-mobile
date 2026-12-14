@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.33: frequency round trip
+
+- **Fréquence en aller-retour** (Fréquences et profondeur panel, 0–100 %, default 0, reset by the models). At 100 % the frequency no longer follows the gesture from the strong moment to rest. It starts at *Fréquence au moment fort*, reaches *Fréquence au repos* halfway down the descent, comes back to the strong-moment frequency at rest, then does the same round trip on the way up. Swap the two frequencies to get the opposite.
+- "Halfway" is measured on the played curve, so it follows the shape (descent %, holds, slopes). The turn is rounded (cosine), never a V. In-between values blend the two behaviours, and every change glides over about 2.5 s.
+- The gesture itself (intensity, ring position) is unchanged; the ring diameter and the cycle graph show the round-trip frequency.
+
 ## Version 2.32: no sound, no motion
 
 - When nothing is heard (stopped and the fade-out finished, or intensity at 0), the drawing stays still: the ring, the cycle dot and the curves freeze where they are. It moves again as soon as sound comes back (including during the fade-in and fade-out). Settings changes are still redrawn.
