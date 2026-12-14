@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.25: fades and personal settings
+
+- **Fades**: Démarrer fades the sound in over 4 s and Stop fades it out over 4 s (smoothstep). Pressing Démarrer again during a fade-out resumes from where it is, without a jump. The line under Intensité shows the fade progress.
+- **Mes réglages** (pilot column, under Modèle): *Enregistrer* saves every setting (model, movement, frequencies, rhythm, pilot) under a name; picking it from the list brings it back smoothly; *Supprimer* deletes it. Intensity and audio output are never saved or changed. « modifié » shows when the current settings differ from the chosen one. Stored in the browser (localStorage, key `wg2mine`).
+
 ## Version 2.23: duplicates removed
 
 - *Le creux* (Largeur, Hauteur, Forme des côtés, v2.11–2.22) is removed: Hauteur did the same as Fréquence au repos + Profondeur, Forme des côtés and Largeur the same as the hold and start/end sliders. A light fixed rounding (2 % of the cycle) still keeps every turnaround round. The models were refitted to sound as in v2.22 (RMS difference 1–2 %): Pieuvre 25 / 54 / 5–40 / 11 / 0–10, Succion 5 / 41 / 15–0 / 19 / 0–0, Baleine 0 / 59 / 10–0 / 11 / 0–5, 1.61 7 / 24 / 30–65 / 16 / 90–0 + Alternance (Tenue en haut / Descente / descent start–end / Tenue au fond / climb start–end).

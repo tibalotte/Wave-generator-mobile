@@ -36,6 +36,9 @@ canvas{display:block;width:100%}
 .tog input{width:18px;height:18px;accent-color:var(--acc);cursor:pointer}
 .hint{color:var(--soft);font-size:.78rem;margin-top:4px;line-height:1.4}
 .hint.warn{color:var(--hold)}
+.mine{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
+.small{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;cursor:pointer}
+.small:disabled{opacity:.4;cursor:default}
 .ends{display:flex;justify-content:space-between;color:var(--soft);font-size:.74rem}
 .line{display:flex;gap:8px;align-items:center}
 .step{flex:none;width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font-size:1.3rem;display:grid;place-items:center;user-select:none;cursor:pointer}
@@ -118,6 +121,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <button type="button" data-v="v161">1.61</button>
     </div>
     <div class="hint" id="shapeHint"></div>
+    <div class="row" style="margin-top:12px"><label class="name" for="mine">Mes réglages</label><span class="val" id="mineVal"></span></div>
+    <div class="mine">
+      <select id="mine"><option value="">— choisir —</option></select>
+      <button type="button" class="small" id="mineSave">Enregistrer</button>
+      <button type="button" class="small" id="mineDel" aria-label="Supprimer ce réglage">Supprimer</button>
+    </div>
+    <div class="hint" id="mineHint"></div>
   </div>
 
   <canvas id="viz" aria-label="Anneau qui glisse sur la tige au rythme de l'impulsion, et forme du cycle"></canvas>
@@ -298,7 +308,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.24';
+const APP_VERSION = '2.25';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -399,7 +409,7 @@ const HINT = {
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
 // fréquences, sa profondeur et son rythme). L'intensité et la sortie audio
 // ne bougent pas. Tout arrive en douceur (le moteur fait glisser chaque valeur).
-const KEEP = ['vol', 'sink'];
+const KEEP = ['vol', 'sink', 'mineName'];
 const fullModel = m => Object.assign({}, DEF, MODELS[m], m === 'v161' ? PRESET161 : {}, { shape: m });
 const isModel = () => { const f = fullModel(S.shape); return Object.keys(f).every(k => KEEP.includes(k) || S[k] === f[k]); };
 
@@ -415,7 +425,7 @@ function dspSource() {
       this.A = 1;
       this.ts = 0; this.sp = 0; this.wlo = 0.2; this.whi = 0.4; this.stopNext = false; this.stopT = 0; this.sf = 1; this.deepNow = false;
       this.rc = 0.2; this.mode = 'hold'; this.mt = 0; this.md = 10; this.r0 = 0.2; this.r1 = 0.2; this.bots = [0.5];
-      this.f = 550; this.d = 0.2; this.v = 0;
+      this.f = 550; this.d = 0.2; this.v = 0; this.g = 0;   // g : fondu d'entrée / de sortie (0 … 1)
       // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
       this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.dR = 1; this.dD = 1; this.s = { rm: 1, dm: 1, fm: 1 };
       this.arcT = 0; this.arc = 0.5; this.r = 0.5; this.t = 0; this.fo = 0;
@@ -487,7 +497,7 @@ function dspSource() {
         }
         // suiveurs lents (pas d'à-coup d'un cycle à l'autre)
         this.s.rm += (this.c.rm - this.s.rm) * ks; this.s.dm += (this.c.dm - this.s.dm) * ks; this.s.fm += (this.c.fm - this.s.fm) * ks;
-        if ((i & 63) === 0) { this.t += 64 / sr; if (p.on) this.wander(64 / sr); this.fo = 18 * q.vari * this.drift(1); this.dD = 1 + 0.25 * q.vari * this.drift(2); }
+        if ((i & 63) === 0) { this.t += 64 / sr; if (p.on || this.g > 0) this.wander(64 / sr); this.fo = 18 * q.vari * this.drift(1); this.dD = 1 + 0.25 * q.vari * this.drift(2); }
         // hésitation : la course ralentit en douceur autour du repos
         let dist = 1;
         for (const b of this.bots) { let d0 = Math.abs(this.mph - b); d0 = Math.min(d0, 1 - d0); if (d0 < dist) dist = d0; }
@@ -499,7 +509,10 @@ function dspSource() {
         const r = this.rc * this.s.rm * this.sf / (1 + this.c.hk * bump) / q.cyc;
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
-        this.v += ((p.on ? p.vol : 0) - this.v) * kv;
+        this.v += (p.vol - this.v) * kv;
+        // fondu : 4 s pour monter à Démarrer, 4 s pour s'éteindre à Stop (courbe douce)
+        this.g = p.on ? Math.min(1, this.g + 1 / (4 * sr)) : Math.max(0, this.g - 1 / (4 * sr));
+        const gf = this.g * this.g * (3 - 2 * this.g);
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
@@ -514,11 +527,11 @@ function dspSource() {
         const ft = q.flo + this.fo + span - span * this.A * (1 - e);
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
-        const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
+        const s = Math.sin(2 * Math.PI * this.cph) * this.v * gf * (1 - this.d * (1 - e));
         L[i] = s; if (R) R[i] = s;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
     }
     msg(m) {
       if (m.tab) {
@@ -547,7 +560,8 @@ function dspSource() {
           }
         }
       }
-      if (m.reset) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.stopT = 0; this.sf = 1; this.stopNext = false; }
+      // redémarré pendant le fondu de sortie : on reprend où on en est, sans saut
+      if (m.reset && this.g < 0.02) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.stopT = 0; this.sf = 1; this.stopNext = false; }
     }
   }
   return Gen;
@@ -737,8 +751,50 @@ function sync() {
     ? `Réglée pour 0,50 Hz (${S.depth} %). ` + (S.amp ? `Avec « Plus rapide = geste plus court », elle diminue quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. ` : 'Elle reste la même quel que soit le rythme. ') + `Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
     : 'Seule la fréquence varie.';
 }
-function changed() { save(); sync(); send({ p: params() }); }
-document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(b.dataset.v), keep); frame.mx = null; sendTab(); changed(); }));
+function changed() { save(); sync(); send({ p: params() }); syncMine(); }
+// ---------- Mes réglages ----------
+// Un réglage personnel garde tout (modèle, mouvement, fréquences, rythme,
+// pilotage), sauf l'intensité et la sortie audio, qui ne bougent pas quand on
+// le rappelle. Le passage se fait en douceur, comme tout changement.
+const MINE_KEY = 'wg2mine';
+let mine = {};
+try { mine = JSON.parse(localStorage.getItem(MINE_KEY) || '{}') || {}; } catch (e) { mine = {}; }
+const saveMine = () => { try { localStorage.setItem(MINE_KEY, JSON.stringify(mine)); } catch (e) {} };
+const snap = () => { const o = {}; for (const k of Object.keys(S)) if (!KEEP.includes(k) && k !== 'mineName') o[k] = S[k]; return o; };
+const sameAs = o => o && Object.keys(o).every(k => S[k] === o[k]);
+function syncMine() {
+  const sel = $('mine'), names = Object.keys(mine).sort((a, b) => a.localeCompare(b, 'fr'));
+  if (sel.options.length - 1 !== names.length || names.some((n, i) => sel.options[i + 1].value !== n)) {
+    while (sel.options.length > 1) sel.remove(1);
+    names.forEach(n => { const o = document.createElement('option'); o.value = o.text = n; sel.appendChild(o); });
+  }
+  const cur = S.mineName && mine[S.mineName] ? S.mineName : '';
+  sel.value = cur;
+  $('mineDel').disabled = !cur;
+  $('mineVal').textContent = cur ? (sameAs(mine[cur]) ? '' : 'modifié') : names.length ? '' : 'aucun';
+  $('mineHint').textContent = cur && !sameAs(mine[cur])
+    ? 'Tu as changé des réglages depuis « ' + cur + ' ». Enregistrer pour les garder, ou rechoisir le réglage pour y revenir.'
+    : names.length ? '' : 'Règle tout comme tu aimes, puis Enregistrer pour le retrouver en un clic.';
+}
+$('mine').addEventListener('change', e => {
+  const n = e.target.value, o = mine[n];
+  if (!o) { S.mineName = ''; changed(); return; }
+  Object.assign(S, o); S.mineName = n;
+  if (!MODELS[S.shape]) S.shape = 'pieuvre';
+  frame.mx = null; sendTab(); changed();
+});
+$('mineSave').addEventListener('click', () => {
+  const n = (prompt('Nom de ce réglage :', S.mineName || '') || '').trim().slice(0, 40);
+  if (!n) return;
+  if (mine[n] && n !== S.mineName && !confirm('« ' + n + ' » existe déjà. Le remplacer ?')) return;
+  mine[n] = snap(); S.mineName = n; saveMine(); changed();
+});
+$('mineDel').addEventListener('click', () => {
+  const n = S.mineName;
+  if (!n || !mine[n] || !confirm('Supprimer « ' + n + ' » ?')) return;
+  delete mine[n]; S.mineName = ''; saveMine(); changed();
+});
+document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(b.dataset.v), keep); S.mineName = ''; frame.mx = null; sendTab(); changed(); }));
 let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
 for (const k of ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
@@ -784,7 +840,7 @@ const layoutPanels = () => panels.forEach(p => { p.open = wide.matches; });
 panels.forEach(p => p.addEventListener('toggle', () => { if (!wide.matches && p.open) panels.forEach(o => { if (o !== p) o.open = false; }); }));
 if (wide.addEventListener) wide.addEventListener('change', layoutPanels);
 layoutPanels();
-sync();
+sync(); syncMine();
 
 // ---------- Dessin ----------
 const cv = $('viz'), g = cv.getContext('2d');
@@ -932,6 +988,11 @@ function frame() {
   const showWin = live && S.ramp && S.rlo !== S.rhi;
   $('rWin').hidden = !showWin;
   if (showWin) { $('rWin').style.left = pc(clock.wlo) + '%'; $('rWin').style.width = Math.max(1, pc(clock.whi) - pc(clock.wlo)) + '%'; }
+  // fondu en cours (entrée ou sortie)
+  if (!$('volHint').classList.contains('warn')) {
+    const gg = clock.g == null ? (playing ? 1 : 0) : clock.g;
+    $('volHint').textContent = gg > 0.005 && gg < 0.995 ? (playing ? 'Fondu d\'entrée… ' : 'Fondu de sortie… ') + Math.round(gg * 100) + ' %' : 'Glisser le bouton ou utiliser − / +';
+  }
   $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : 'paliers';
   $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
   $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : S.rlo === S.rhi ? fr(S.rlo) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
