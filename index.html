@@ -219,6 +219,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ends"><span>Courte, remontée longue</span><span>Longue, remontée courte</span></div>
         </div>
         <div class="ctl">
+          <div class="row"><label class="name" for="ed">Élan de la descente</label><span class="val" id="edVal"></span></div>
+          <input type="range" id="ed" min="-100" max="100" step="5">
+          <div class="ends"><span>Fort au départ</span><span>Fort à l'arrivée</span></div>
+        </div>
+        <div class="ctl">
           <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
           <input type="range" id="ht" min="0" max="50" step="1">
           <div class="ends"><span>Aucune</span><span>Longue</span></div>
@@ -304,7 +309,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.18';
+const APP_VERSION = '2.19';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -322,15 +327,15 @@ S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
-  pieuvre: { dsc: 62, ht: 35, hb: 7, el: -30, lag: 0, alt: false },
-  succion: { dsc: 42, ht: 12, hb: 15, el: 10, lag: 0, alt: false },
-  baleine: { dsc: 62, ht: 0, hb: 0, el: 0, lag: 0, alt: false },
-  v161: { dsc: 26, ht: 19, hb: 4, el: -90, lag: 0, alt: true }
+  pieuvre: { ed: 0, dsc: 62, ht: 35, hb: 7, el: -30, lag: 0, alt: false },
+  succion: { ed: 0, dsc: 42, ht: 12, hb: 15, el: 10, lag: 0, alt: false },
+  baleine: { ed: 0, dsc: 62, ht: 0, hb: 0, el: 0, lag: 0, alt: false },
+  v161: { ed: 0, dsc: 26, ht: 19, hb: 4, el: -90, lag: 0, alt: true }
 };
-const MKEYS = ['dsc', 'ht', 'hb', 'el', 'lag', 'alt'];
+const MKEYS = ['ed', 'dsc', 'ht', 'hb', 'el', 'lag', 'alt'];
 if (!MODELS[S.shape]) S.shape = 'pieuvre';
 if (S.dsc === undefined) Object.assign(S, MODELS[S.shape]);   // ancienne version : on part du modèle choisi
-S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); S.el = num(S.el, 0, -100, 100);
+S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); S.el = num(S.el, 0, -100, 100); S.ed = num(S.ed, 0, -100, 100);
 S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt;
 delete S.wave; delete S.push; delete S.pf; delete S.desc;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -339,15 +344,15 @@ const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } cat
 const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
 const N = 1024;
 // La forme : un seul geste réglable, phase 0 = milieu de la tenue en haut.
-// tenue en haut → descente (douce) → tenue au fond → remontée (avec son
-// élan : fort au départ ou fort à l'arrivée) → tenue en haut. Chaque passage
+// tenue en haut → descente → tenue au fond → remontée ; chaque mouvement a
+// son élan (fort au départ, régulier ou fort à l'arrivée) → tenue en haut. Chaque passage
 // part et arrive avec une pente nulle : jamais de V ni d'angle.
 const ss3 = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
 function gesture(u) {
-  const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M, R = M - D, p = Math.pow(2, S.el / 100);
+  const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M, R = M - D, p = Math.pow(2, S.el / 100), pd = Math.pow(2, S.ed / 100);
   u -= Math.floor(u);
   if (u < ht / 2) return 1; u -= ht / 2;
-  if (u < D) return 1 - ss3(u / D); u -= D;
+  if (u < D) return 1 - ss3(Math.pow(u / D, pd)); u -= D;
   if (u < hb) return 0; u -= hb;
   if (u < R) return ss3(Math.pow(u / R, p));
   return 1;
@@ -565,7 +570,7 @@ function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m);
 // côtés, hauteur). Même pipeline pour tous les modèles.
 const playCache = {};
 function playTab() {
-  const key = [S.dsc, S.ht, S.hb, S.el, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
+  const key = [S.dsc, S.ed, S.ht, S.hb, S.el, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
   if (playCache.key !== key) {
     const b = bodyTab(), c = cyc();
     const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < 0.5 ? 2 * u : 2 - 2 * u) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
@@ -697,14 +702,15 @@ function sync() {
   $('dscVal').textContent = S.dsc + ' % du mouvement';
   $('htVal').textContent = S.ht ? S.ht + ' % du cycle' : 'aucune';
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
-  $('elVal').textContent = Math.abs(S.el) < 10 ? 'régulier' : S.el < 0 ? 'fort au départ' : 'fort à l\'arrivée';
+  const elT = v => Math.abs(v) < 10 ? 'régulier' : v < 0 ? 'fort au départ' : 'fort à l\'arrivée';
+  $('elVal').textContent = elT(S.el); $('edVal').textContent = elT(S.ed);
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
   $('alt').checked = S.alt;
   $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté') + ' · creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen');
   $('octHint').textContent = S.lag
     ? 'Orange : la tête ; bleu : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Tout le corps bouge d\'un bloc : la tête et les pieds sont confondus. Monte le décalage pour qu\'une onde parcoure le corps.';
-  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'el', 'amp']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ed', 'ht', 'hb', 'el', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -743,7 +749,7 @@ document.querySelectorAll('#shape button').forEach(b => b.addEventListener('clic
 document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
-for (const k of ['soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'el', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
+for (const k of ['soft', 'vh', 'vc', 'dsc', 'ed', 'ht', 'hb', 'el', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });

@@ -36,6 +36,7 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
   - *Descente*: share of the moving time spent going down (20–85 %); the climb gets the rest.
   - *Tenue en haut* (0–50 % of the cycle) and *Tenue au fond* (0–30 %).
   - *Élan de la remontée* (−100 … +100): strong at the start of the climb, even, or strong at the arrival (power 2^(x/100) on the climb's time).
+  - *Élan de la descente* (v2.19, same scale): the same for the descent. 0 in every model, so the models sound as before.
   - *Décalage de l'onde* (0–90 %, now for every model): the body (head … feet) makes the same gesture, each part a bit later, head weighted most; what is played is the sum, from all at once (0) to a wave running along the body (snake). A graph shows the head (orange) and feet (blue) gestures and the playing position. It replaces the v2.1–2.17 octopus-only settings (*Onde*, *Poussée*, *Décalage*).
   - *Alternance*: the gesture, then the same played backwards (two pulses per table), as in 1.61.
   - The v2.13 *Descente* stretch and the Baleine-only descent are replaced by *Descente* above.
