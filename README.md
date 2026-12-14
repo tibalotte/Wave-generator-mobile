@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Older version kept online
+
+- **v1.61** (presence at the bottom: the carrier gets lower as the stroke goes down) is served unchanged at https://tibalotte.github.io/Wave-generator-mobile/v161/. It keeps its own saved settings, separate from the current app.
+
 ## Version 2.38: two things move the ring toward fond
 
 - The ring's place on the rod now combines **both** drops: the drop in intensity (60 % dip = the whole rod) and the drop in frequency below the higher of the two frequencies (150 Hz lower = the whole rod). They add up without going past *fond*. High and strong = at *bout*.
