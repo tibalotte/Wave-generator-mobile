@@ -69,9 +69,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
       <button type="button" data-v="pieds">Des pieds</button>
     </div>
     <div class="hint" id="octoHint"></div>
-    <div class="row" style="margin-top:16px"><label class="name" for="lag">Pieuvre ↔ Serpent</label><span class="val" id="lagVal"></span></div>
+    <div class="row" style="margin-top:16px"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
     <input type="range" id="lag" min="10" max="90" step="5">
-    <div class="ends"><span>D'un bloc</span><span>Onde le long du corps</span></div>
+    <div class="ends"><span>D'un bloc (pieuvre)</span><span>Onde le long du corps (serpent)</span></div>
+    <canvas id="oct" style="height:130px;margin-top:10px" aria-label="Serrage de la tête et des pieds pendant un cycle"></canvas>
+    <div class="hint">En haut : serré, l'eau est chassée. En bas : gonflé, le corps se remplit. L'écart entre les deux courbes est le décalage de l'onde.</div>
   </div>
 </div>
 
@@ -123,7 +125,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <script>
 {
-const APP_VERSION = '2.8';
+const APP_VERSION = '2.9';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -145,6 +147,12 @@ const N = 1024;
 // serrage pousse vers le bout, surtout là où la « Poussée » est forte (tête
 // ou pieds) ; le corps glisse ensuite doucement en arrière en se relâchant.
 // La courbe est la position obtenue.
+let octoRot = 0;
+// serrage d'une partie du corps (s : 0 = tête, 1 = pieds) à la phase ph du corps
+function octoC(s, ph) {
+  const a = 0.3, d = S.wave === 'tete' ? s : 1 - s; let u = ph - (S.lag / 100) * d; u -= Math.floor(u);
+  return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a));
+}
 function pieuvreTab() {
   const a = 0.3, lag = S.lag / 100, M = 4 * N;
   const C = (s, ph) => { const d = S.wave === 'tete' ? s : 1 - s; let u = ph - lag * d; u -= Math.floor(u); return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a)); };
@@ -159,6 +167,7 @@ function pieuvreTab() {
   for (let i = 0; i < M; i++) { P.push(x); x += (T[i] - k * G[i]) / M; }
   let mn = Infinity, mx = -Infinity, im = 0;
   P.forEach((v, i) => { if (v < mn) mn = v; if (v > mx) { mx = v; im = i; } });
+  octoRot = im / M;      // phase du corps = phase du geste + octoRot
   const t = new Float32Array(N);
   for (let i = 0; i < N; i++) t[i] = (P[(i * 4 + im) % M] - mn) / (mx - mn);
   roundTab(t, 0.06);
@@ -408,7 +417,7 @@ function sync() {
   $('octoHint').textContent = S.wave === S.push
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
-  $('lagVal').textContent = S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux';
+  $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
   for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   const fr = x => x.toFixed(2).replace('.', ',');
@@ -563,6 +572,26 @@ function frame() {
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
   else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' %';
   else vh.textContent = 'Petits écarts à chaque cycle ; la fréquence et l\'effort dérivent lentement.';
+  // pieuvre : serrage de la tête (orange) et des pieds (bleu) sur un cycle
+  if (S.shape === 'pieuvre') {
+    const oc = $('oct'), og = oc.getContext('2d'), OW = oc.clientWidth, OH = oc.clientHeight;
+    if (oc.width !== Math.round(OW * d)) { oc.width = Math.round(OW * d); oc.height = Math.round(OH * d); }
+    og.setTransform(d, 0, 0, d, 0, 0); og.clearRect(0, 0, OW, OH);
+    const pl = 8, pt = 16, w = OW - 16, hh = OH - 34;
+    og.strokeStyle = '#2c3442'; og.lineWidth = 1; og.strokeRect(pl, pt, w, hh);
+    const bph = ph + octoRot;
+    [[0, '#ff8a5c', 'tête'], [1, '#4f8cff', 'pieds']].forEach(([sp, col, lab]) => {
+      og.strokeStyle = col; og.lineWidth = 2.5; og.beginPath();
+      let best = -1, bu = 0;
+      for (let i = 0; i <= 160; i++) { const u = i / 160, c = octoC(sp, bph - ph + u); if (c > best) { best = c; bu = u; } const y = pt + hh * (1 - c); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y); }
+      og.stroke();
+      og.fillStyle = col; og.font = '600 12px system-ui'; og.textAlign = 'center';
+      og.fillText(lab, pl + Math.max(18, Math.min(w - 18, w * bu)), pt - 4);
+    });
+    og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
+    og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('serré', pl + 4, pt + 13);
+    og.fillText('gonflé', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText('un cycle →', pl + w, OH - 4);
+  }
   // rythme : palier ou glissade en cours
   const rh = $('rateHint'), f2 = x => x.toFixed(2).replace('.', ',');
   if (S.rlo === S.rhi) rh.textContent = 'Rythme constant.';
