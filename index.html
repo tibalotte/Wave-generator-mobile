@@ -39,7 +39,6 @@ canvas{display:block;width:100%}
 body:not(.help) .hint:not(#volHint){display:none}
 /* réglages qui ne sont plus ceux du modèle : point orange devant le nom */
 .ctl.mod>.row .name::before,.ctl.mod>label.tog>span::before{content:'● ';color:var(--hold)}
-details.panel.mod .ptitle::after{content:' ●';color:var(--hold)}
 #modList{font-size:.8rem;margin-top:8px;color:var(--hold);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #modList[hidden]{display:none}
 #modList .small{min-height:32px;color:var(--ink)}
@@ -82,7 +81,13 @@ details.panel[open] .chev{transform:rotate(90deg)}
 .sub{font-size:.8rem;font-weight:600;margin:4px 0 8px}
 select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 10px;font:inherit;font-size:.86rem}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:rgba(14,17,22,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:30}
-.bar-in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
+.bar-in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:auto 1.35fr 1fr;gap:8px;align-items:center}
+.bvol{display:flex;align-items:center;gap:4px}
+.bvol .step{width:40px;height:50px}
+#bVol{min-width:44px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums;font-size:.9rem}
+.cnt{color:var(--hold);font-weight:600}
+.secReset{margin-bottom:12px}
+#slopesBox{border-left:2px solid var(--line);padding-left:10px;margin-bottom:14px}
 .act{height:50px;border:0;border-radius:10px;font:inherit;font-size:.95rem;font-weight:600;cursor:pointer}
 #play{background:var(--acc);color:#fff}
 #play.on{background:var(--stop)}
@@ -96,6 +101,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .pilot{display:contents}
   #viz{position:sticky;top:0;z-index:20;box-shadow:0 0 0 6px var(--bg),0 8px 14px 6px var(--bg)}
   .octWrap{position:static;margin-top:0}
+  #volCtl{display:none}   /* l'intensité est dans la barre du bas */
 }
 @media (min-width:900px){
   body{padding-bottom:24px}
@@ -104,6 +110,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .layout{display:grid;grid-template-columns:360px 1fr;gap:20px;align-items:start}
   .pilot{position:sticky;top:16px;background:var(--sf);border:1px solid var(--line);border-radius:var(--r);padding:16px}
   .pilot .seg,.pilot #viz,.pilot .sess,.pilot .step,.pilot .rbar{background:var(--bg)}
+  .bvol{display:none}
+  .bar-in{grid-template-columns:1.35fr 1fr}
   .bar{position:static;padding:14px 0 0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid var(--line)}
   details.panel summary{cursor:default;pointer-events:none;padding:12px 16px}
   .chev{display:none}
@@ -135,18 +143,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     </div>
     <div class="hint" id="shapeHint"></div>
     <div id="modList" hidden><span id="modTxt"></span><button type="button" class="small" id="modReset">↺ Revenir au modèle</button></div>
-    <div class="row" style="margin-top:12px"><label class="name" for="mine">Mes réglages</label><span class="val" id="mineVal"></span></div>
-    <div class="mine">
-      <select id="mine"><option value="">— choisir —</option></select>
-      <button type="button" class="small" id="mineSave">Enregistrer</button>
-      <button type="button" class="small" id="mineDel" aria-label="Supprimer ce réglage">Supprimer</button>
-    </div>
-    <div class="hint" id="mineHint"></div>
   </div>
 
   <canvas id="viz" aria-label="Anneau qui glisse sur la tige selon la position dans le cycle ; son diamètre suit la fréquence, il frémit avec le grain ; et forme du cycle"></canvas>
 
-  <div class="ctl">
+  <div class="ctl" id="volCtl">
     <div class="row"><label class="name" for="vol">Intensité</label><span class="val" id="volVal"></span></div>
     <div class="line">
       <button type="button" class="step" id="volMinus" aria-label="Baisser l'intensité">−</button>
@@ -165,6 +166,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <div class="row" style="margin-top:6px"><label class="name" for="rhi">Le plus rapide</label><span class="val" id="rhiVal"></span></div>
     <input type="range" id="rhi" min="0.1" max="1" step="0.05">
     <div class="hint" id="rateHint"></div>
+
+  </div>
+
+  <div class="ctl">
+    <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
+    <input type="range" id="depth" min="0" max="60" step="2">
+    <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
+    <div class="hint" id="depthHint"></div>
+  </div>
+
+  <div class="ctl">
+    <div class="row"><label class="name" for="mine">Mes réglages</label><span class="val" id="mineVal"></span></div>
+    <div class="mine">
+      <select id="mine"><option value="">— choisir —</option></select>
+      <button type="button" class="small" id="mineSave">Enregistrer</button>
+      <button type="button" class="small" id="mineDel" aria-label="Supprimer ce réglage">Supprimer</button>
+    </div>
+    <div class="hint" id="mineHint"></div>
   </div>
 
   <div class="sess" id="sess">
@@ -173,6 +192,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   </div>
 
   <div class="bar"><div class="bar-in">
+    <div class="bvol"><button type="button" class="step" id="bMinus" aria-label="Baisser l'intensité">−</button><span id="bVol"></span><button type="button" class="step" id="bPlus" aria-label="Augmenter l'intensité">+</button></div>
     <button type="button" class="act" id="play">▶ Démarrer</button>
     <button type="button" class="act" id="hold" disabled>🔒 Figer</button>
   </div></div>
@@ -180,116 +200,111 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <main class="settings">
     <details class="panel" id="pShape">
-      <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
+      <summary><span class="ptitle">Le mouvement</span><span class="meta"><span class="cnt" id="c_pShape"></span><span id="mShape"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
-        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) remet tous les réglages à ses valeurs (sauf l'intensité, la sortie audio et le nom de Mes réglages) ; ensuite tu ajustes librement.</div>
+        <div class="secReset" id="r_pShape" hidden><button type="button" class="small" data-sec="pShape">↺ Remettre cette section comme le modèle</button></div>
         <div class="octWrap"><canvas id="oct" aria-label="Courbe jouée, et mouvement de la tête et des pieds pendant un cycle"></canvas>
-</div>
+        </div>
         <div class="hint" id="octHint"></div>
-        <div class="sub" style="margin-top:12px">Le mouvement</div>
         <div class="ctl">
-          <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
-          <input type="range" id="ht" min="0" max="50" step="1">
-          <div class="ends"><span>Aucune</span><span>Longue</span></div>
+        <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
+        <input type="range" id="ht" min="0" max="50" step="1">
+        <div class="ends"><span>Aucune</span><span>Longue</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="dsc">Descente</label><span class="val" id="dscVal"></span></div>
-          <input type="range" id="dsc" min="20" max="85" step="1">
-          <div class="ends"><span>Courte, remontée longue</span><span>Longue, remontée courte</span></div>
+        <div class="row"><label class="name" for="dsc">Descente</label><span class="val" id="dscVal"></span></div>
+        <input type="range" id="dsc" min="20" max="85" step="1">
+        <div class="ends"><span>Courte, remontée longue</span><span>Longue, remontée courte</span></div>
         </div>
         <div class="ctl">
+        <div class="row"><label class="name" for="hb">Tenue au fond</label><span class="val" id="hbVal"></span></div>
+        <input type="range" id="hb" min="0" max="30" step="1">
+        <div class="ends"><span>Aucune</span><span>Longue</span></div>
+        </div>
+        <div class="ctl"><label class="tog"><span>Affiner les pentes (départs et arrivées)</span><input type="checkbox" id="slopes"></label></div>
+        <div id="slopesBox">
+          <div class="ctl">
           <div class="row"><label class="name" for="dA">Descente : départ</label><span class="val" id="dAVal"></span></div>
           <input type="range" id="dA" min="0" max="100" step="5">
           <div class="ends"><span>Doux</span><span>Fort</span></div>
-        </div>
-        <div class="ctl">
+          </div>
+          <div class="ctl">
           <div class="row"><label class="name" for="dB">Descente : arrivée au fond</label><span class="val" id="dBVal"></span></div>
           <input type="range" id="dB" min="0" max="100" step="5">
           <div class="ends"><span>Doux</span><span>Fort</span></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="hb">Tenue au fond</label><span class="val" id="hbVal"></span></div>
-          <input type="range" id="hb" min="0" max="30" step="1">
-          <div class="ends"><span>Aucune</span><span>Longue</span></div>
-        </div>
-        <div class="ctl">
+          </div>
+          <div class="ctl">
           <div class="row"><label class="name" for="rA">Remontée : départ</label><span class="val" id="rAVal"></span></div>
           <input type="range" id="rA" min="0" max="100" step="5">
           <div class="ends"><span>Doux</span><span>Fort</span></div>
-        </div>
-        <div class="ctl">
+          </div>
+          <div class="ctl">
           <div class="row"><label class="name" for="rB">Remontée : arrivée en haut</label><span class="val" id="rBVal"></span></div>
           <input type="range" id="rB" min="0" max="100" step="5">
           <div class="ends"><span>Doux</span><span>Fort</span></div>
+          </div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
-          <input type="range" id="lag" min="0" max="90" step="5">
-          <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
+        <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
+        <input type="range" id="lag" min="0" max="90" step="5">
+        <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
         </div>
         <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
-        <div class="sub" style="margin-top:16px">Stéréo (deux canaux)</div>
-        <div class="ctl"><label class="tog"><span>Stéréo : la tête à gauche, les pieds à droite</span><input type="checkbox" id="st"></label></div>
-        <div class="ctl" id="soBox">
-          <div class="row"><label class="name" for="so">Décalage gauche → droite</label><span class="val" id="soVal"></span></div>
-          <input type="range" id="so" min="-50" max="50" step="5">
-          <div class="ends"><span>La droite d'abord</span><span>Ensemble</span><span>La gauche d'abord</span></div>
-          <div class="hint" id="soHint"></div>
-        </div>
       </div>
     </details>
 
     <details class="panel" id="pAuto">
-      <summary><span class="ptitle">Pilotage du rythme</span><span class="meta"><span id="mAuto"></span><span class="chev">▸</span></span></summary>
+      <summary><span class="ptitle">Le rythme dans le temps</span><span class="meta"><span class="cnt" id="c_pAuto"></span><span id="mAuto"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
+        <div class="secReset" id="r_pAuto" hidden><button type="button" class="small" data-sec="pAuto">↺ Remettre cette section comme le modèle</button></div>
         <div class="agrid" style="margin-top:0">
-          <div id="autoCol1">
+          <div>
             <div class="ctl">
-              <div class="row"><label class="name" for="trend">Tendance</label><span class="val" id="trendVal"></span></div>
-              <input type="range" id="trend" min="-50" max="50" step="5">
-              <div class="ends"><span>Vers lent</span><span>Neutre</span><span>Vers rapide</span></div>
+            <div class="row"><label class="name" for="trend">Tendance</label><span class="val" id="trendVal"></span></div>
+            <input type="range" id="trend" min="-50" max="50" step="5">
+            <div class="ends"><span>Vers lent</span><span>Neutre</span><span>Vers rapide</span></div>
             </div>
-          </div>
-          <div id="autoCol2">
             <div class="ctl"><label class="tog"><span>Montée sur la séance</span><input type="checkbox" id="ramp"></label></div>
             <div class="ctl" id="rampDurBox">
-              <div class="row"><label class="name" for="rampDur">Durée de la séance</label><span class="val" id="rampDurVal"></span></div>
-              <input type="range" id="rampDur" min="5" max="45" step="5">
-              <div class="ends"><span>Courte</span><span>Longue</span></div>
-            </div>
-            <div class="ctl">
-              <div class="row"><label class="name" for="stops">Arrêts au moment fort</label><span class="val" id="stopsVal"></span></div>
-              <input type="range" id="stops" min="0" max="100" step="5">
-              <div class="ends"><span>Jamais</span><span>Souvent</span></div>
-            </div>
-            <div class="ctl">
-              <div class="row"><label class="name" for="deep">Coups profonds</label><span class="val" id="deepVal"></span></div>
-              <input type="range" id="deep" min="0" max="100" step="5">
-              <div class="ends"><span>Jamais</span><span>Souvent</span></div>
-            </div>
-            <div class="ctl">
-              <div class="row"><label class="name" for="waves">Vagues de séance</label><span class="val" id="wavesVal"></span></div>
-              <input type="range" id="waves" min="0" max="100" step="5">
-              <div class="ends"><span>Aucune</span><span>Marquées</span></div>
-            </div>
-            <div class="ctl" id="wperBox">
-              <div class="row"><label class="name" for="wper">Durée d'une vague</label><span class="val" id="wperVal"></span></div>
-              <input type="range" id="wper" min="2" max="10" step="1">
-              <div class="ends"><span>2 min</span><span>10 min</span></div>
-              <div class="hint" id="wavesHint"></div>
+            <div class="row"><label class="name" for="rampDur">Durée de la séance</label><span class="val" id="rampDurVal"></span></div>
+            <input type="range" id="rampDur" min="5" max="45" step="5">
+            <div class="ends"><span>Courte</span><span>Longue</span></div>
             </div>
           </div>
           <div>
             <div class="ctl">
-              <div class="row"><label class="name" for="hes">Hésitation avant l'impulsion</label><span class="val" id="hesVal"></span></div>
-              <input type="range" id="hes" min="0" max="100" step="5">
-              <div class="ends"><span>Aucune</span><span>Longue</span></div>
+            <div class="row"><label class="name" for="stops">Arrêts au moment fort</label><span class="val" id="stopsVal"></span></div>
+            <input type="range" id="stops" min="0" max="100" step="5">
+            <div class="ends"><span>Jamais</span><span>Souvent</span></div>
             </div>
             <div class="ctl">
-              <div class="row"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
-              <input type="range" id="vari" min="0" max="100" step="5">
-              <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
-              <div class="hint" id="variHint"></div>
+            <div class="row"><label class="name" for="deep">Coups profonds</label><span class="val" id="deepVal"></span></div>
+            <input type="range" id="deep" min="0" max="100" step="5">
+            <div class="ends"><span>Jamais</span><span>Souvent</span></div>
+            </div>
+            <div class="ctl">
+            <div class="row"><label class="name" for="waves">Vagues de séance</label><span class="val" id="wavesVal"></span></div>
+            <input type="range" id="waves" min="0" max="100" step="5">
+            <div class="ends"><span>Aucune</span><span>Marquées</span></div>
+            </div>
+            <div class="ctl" id="wperBox">
+            <div class="row"><label class="name" for="wper">Durée d'une vague</label><span class="val" id="wperVal"></span></div>
+            <input type="range" id="wper" min="2" max="10" step="1">
+            <div class="ends"><span>2 min</span><span>10 min</span></div>
+            <div class="hint" id="wavesHint"></div>
+            </div>
+          </div>
+          <div>
+            <div class="ctl">
+            <div class="row"><label class="name" for="hes">Hésitation avant l'impulsion</label><span class="val" id="hesVal"></span></div>
+            <input type="range" id="hes" min="0" max="100" step="5">
+            <div class="ends"><span>Aucune</span><span>Longue</span></div>
+            </div>
+            <div class="ctl">
+            <div class="row"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
+            <input type="range" id="vari" min="0" max="100" step="5">
+            <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
+            <div class="hint" id="variHint"></div>
             </div>
           </div>
         </div>
@@ -297,71 +312,76 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     </details>
 
     <details class="panel" id="pFreq">
-      <summary><span class="ptitle">Fréquences et profondeur</span><span class="meta"><span id="mFreq"></span><span class="chev">▸</span></span></summary>
+      <summary><span class="ptitle">Le son</span><span class="meta"><span class="cnt" id="c_pFreq"></span><span id="mFreq"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
+        <div class="secReset" id="r_pFreq" hidden><button type="button" class="small" data-sec="pFreq">↺ Remettre cette section comme le modèle</button></div>
         <div class="ctl">
-          <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
-          <input type="range" id="depth" min="0" max="60" step="2">
-          <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
-          <div class="hint" id="depthHint"></div>
-        </div>
-        <div class="ctl"><label class="tog"><span>Garder la présence au repos</span><input type="checkbox" id="keepRest"></label></div>
-        <div class="ctl" id="restBox">
-          <div class="row"><label class="name" for="rest">Le repos ne descend pas sous</label><span class="val" id="restVal"></span></div>
-          <input type="range" id="rest" min="5" max="60" step="1">
-          <div class="ends"><span>5 %</span><span>60 % d'intensité</span></div>
-          <div class="hint" id="restHint"></div>
+        <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
+        <input type="range" id="flo" min="300" max="1000" step="5">
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="amp">Plus rapide = geste plus court</label><span class="val" id="ampVal"></span></div>
-          <input type="range" id="amp" min="0" max="100" step="5">
-          <div class="ends"><span>Toujours pareil</span><span>Beaucoup plus court</span></div>
-          <div class="hint" id="ampHint"></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="bite">Texture : mordant</label><span class="val" id="biteVal"></span></div>
-          <input type="range" id="bite" min="0" max="100" step="5">
-          <div class="ends"><span>Lisse</span><span>Mordant</span></div>
-        </div>
-        <div class="ctl" id="biteWBox"><div class="row"><label class="name" for="biteW">Où, le mordant</label></div><select id="biteW"><option value="all">Partout</option><option value="fort">Au moment fort</option><option value="bas">Au point bas (repos)</option><option value="mvt">En mouvement (descente et montée)</option></select></div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="grain">Texture : grain</label><span class="val" id="grainVal"></span></div>
-          <input type="range" id="grain" min="0" max="100" step="5">
-          <div class="ends"><span>Aucun</span><span>Marqué</span></div>
-        </div>
-        <div class="ctl" id="gfrBox">
-          <div class="row"><label class="name" for="gfr">Finesse du grain</label><span class="val" id="gfrVal"></span></div>
-          <input type="range" id="gfr" min="5" max="40" step="1">
-          <div class="ends"><span>Lent, ondulant</span><span>Fin, frémissant</span></div>
-        </div>
-        <div class="ctl" id="grainWBox"><div class="row"><label class="name" for="grainW">Où, le grain</label></div><select id="grainW"><option value="all">Partout</option><option value="fort">Au moment fort</option><option value="bas">Au point bas (repos)</option><option value="mvt">En mouvement (descente et montée)</option></select></div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
-          <input type="range" id="flo" min="300" max="1000" step="5">
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
-          <input type="range" id="fhi" min="300" max="1000" step="5">
+        <div class="row"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
+        <input type="range" id="fhi" min="300" max="1000" step="5">
         </div>
         <div class="ctl"><button type="button" class="small" id="fswap">⇅ Inverser les deux fréquences</button></div>
         <div class="ctl">
-          <div class="row"><label class="name" for="fold">Fréquence en aller-retour</label><span class="val" id="foldVal"></span></div>
-          <input type="range" id="fold" min="0" max="100" step="5">
-          <div class="ends"><span>Suit le geste</span><span>Aller-retour</span></div>
-          <div class="hint" id="foldHint"></div>
+        <div class="row"><label class="name" for="fold">Fréquence en aller-retour</label><span class="val" id="foldVal"></span></div>
+        <input type="range" id="fold" min="0" max="100" step="5">
+        <div class="ends"><span>Suit le geste</span><span>Aller-retour</span></div>
+        <div class="hint" id="foldHint"></div>
         </div>
+        <div class="ctl">
+        <div class="row"><label class="name" for="amp">Plus rapide = geste plus court</label><span class="val" id="ampVal"></span></div>
+        <input type="range" id="amp" min="0" max="100" step="5">
+        <div class="ends"><span>Toujours pareil</span><span>Beaucoup plus court</span></div>
+        <div class="hint" id="ampHint"></div>
+        </div>
+        <div class="ctl"><label class="tog"><span>Garder la présence au repos</span><input type="checkbox" id="keepRest"></label></div>
+        <div class="ctl" id="restBox">
+        <div class="row"><label class="name" for="rest">Le repos ne descend pas sous</label><span class="val" id="restVal"></span></div>
+        <input type="range" id="rest" min="5" max="60" step="1">
+        <div class="ends"><span>5 %</span><span>60 % d'intensité</span></div>
+        <div class="hint" id="restHint"></div>
+        </div>
+        <div class="ctl">
+        <div class="row"><label class="name" for="bite">Texture : mordant</label><span class="val" id="biteVal"></span></div>
+        <input type="range" id="bite" min="0" max="100" step="5">
+        <div class="ends"><span>Lisse</span><span>Mordant</span></div>
+        </div>
+        <div class="ctl" id="biteWBox"><div class="row"><label class="name" for="biteW">Où, le mordant</label></div><select id="biteW"><option value="all">Partout</option><option value="fort">Au moment fort</option><option value="bas">Au point bas (repos)</option><option value="mvt">En mouvement (descente et montée)</option></select></div>
+        <div class="ctl">
+        <div class="row"><label class="name" for="grain">Texture : grain</label><span class="val" id="grainVal"></span></div>
+        <input type="range" id="grain" min="0" max="100" step="5">
+        <div class="ends"><span>Aucun</span><span>Marqué</span></div>
+        </div>
+        <div class="ctl" id="gfrBox">
+        <div class="row"><label class="name" for="gfr">Finesse du grain</label><span class="val" id="gfrVal"></span></div>
+        <input type="range" id="gfr" min="0.5" max="40" step="0.5">
+        <div class="ends"><span>Lent, ondulant</span><span>Fin, frémissant</span></div>
+        </div>
+        <div class="ctl" id="grainWBox"><div class="row"><label class="name" for="grainW">Où, le grain</label></div><select id="grainW"><option value="all">Partout</option><option value="fort">Au moment fort</option><option value="bas">Au point bas (repos)</option><option value="mvt">En mouvement (descente et montée)</option></select></div>
       </div>
     </details>
 
     <details class="panel" id="pOut">
-      <summary><span class="ptitle">Sortie audio</span><span class="meta"><span id="mOut">Système</span><span class="chev">▸</span></span></summary>
+      <summary><span class="ptitle">Stéréo et sortie</span><span class="meta"><span class="cnt" id="c_pOut"></span><span id="mSt"></span><span id="mOut"> · Système</span><span class="chev">▸</span></span></summary>
       <div class="pbody">
-        <div class="ctl">
+        <div class="secReset" id="r_pOut" hidden><button type="button" class="small" data-sec="pOut">↺ Remettre cette section comme le modèle</button></div>
+        <div class="ctl"><label class="tog"><span>Stéréo : la tête à gauche, les pieds à droite</span><input type="checkbox" id="st"></label></div>
+        <div class="ctl" id="soBox">
+        <div class="row"><label class="name" for="so">Décalage gauche → droite</label><span class="val" id="soVal"></span></div>
+        <input type="range" id="so" min="-50" max="50" step="5">
+        <div class="ends"><span>La droite d'abord</span><span>Ensemble</span><span>La gauche d'abord</span></div>
+        <div class="hint" id="soHint"></div>
+        </div>
+        <div id="sinkBox">
+          <div class="ctl">
           <div class="row"><label class="name" for="sink">Périphérique</label></div>
           <select id="sink"><option value="">Sortie par défaut du système</option></select>
+          </div>
+          <div class="ctl" id="sinkNamesBox"><label class="tog"><span>Afficher le nom des sorties</span><input type="checkbox" id="sinkNames"></label></div>
+          <div class="hint" id="sinkHint"></div>
         </div>
-        <div class="ctl" id="sinkNamesBox"><label class="tog"><span>Afficher le nom des sorties</span><input type="checkbox" id="sinkNames"></label></div>
-        <div class="hint" id="sinkHint"></div>
       </div>
     </details>
 </main>
@@ -370,7 +390,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.35';
+const APP_VERSION = '2.36';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -388,7 +408,7 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); S.bite = num(S.bite, 0, 0, 100); if ('biteG' in S) { let raw = {}; try { raw = JSON.parse(localStorage.getItem('wg2') || '{}'); } catch (e) {} if (!raw.biteW) S.biteW = S.biteG === false ? 'all' : 'fort'; delete S.biteG; }
-for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 5, 40); S.keepRest = !!S.keepRest; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100); S.so = num(S.so, 25, -50, 50);
+for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 0.5, 40); S.keepRest = !!S.keepRest; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100); S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -753,7 +773,7 @@ function fillSinks() {
     const named = list.some(d => d.kind === 'audiooutput' && d.label), cb = document.getElementById('sinkNames');
     cb.checked = named; cb.disabled = named;
     const o = sel.options[sel.selectedIndex];
-    document.getElementById('mOut').textContent = !sel.value ? 'Système' : o.text.length > 18 ? o.text.slice(0, 17) + '…' : o.text;
+    document.getElementById('mOut').textContent = ' · ' + (!sel.value ? 'Système' : o.text.length > 18 ? o.text.slice(0, 17) + '…' : o.text);
     applySinkOrDefault(has);
   });
 }
@@ -771,7 +791,7 @@ if (canSink) {
       .catch(() => { e.target.checked = false; document.getElementById('sinkHint').textContent = 'Autorisation refusée : les sorties restent numérotées.'; });
   });
   if (md.addEventListener) md.addEventListener('devicechange', () => fillSinks().catch(() => {}));
-} else document.getElementById('pOut').hidden = true;
+} else { document.getElementById('sinkBox').hidden = true; document.getElementById('mOut').hidden = true; }
 
 // iPhone : lecture même avec le bouton silencieux, écran gardé allumé
 let keep = null, wake = null;
@@ -823,10 +843,16 @@ function sync() {
       const el = document.getElementById(k), c = el && el.closest('.ctl');
       if (!c) continue;
       c.classList.add('mod'); const pn = c.closest('details.panel'); if (pn) pn.classList.add('mod');
-      const lb = c.querySelector('label.name, label.tog > span'); const t = lb ? lb.textContent.replace(/^Texture : /, '').split(' (')[0].split(' :')[0] : k;
+      const lb = c.querySelector('label.name, label.tog > span'); const t = lb ? lb.textContent.replace(/^Texture : /, '').split(' (')[0] : k;
       const t2 = t.charAt(0).toUpperCase() + t.slice(1); if (!names.includes(t2)) names.push(t2);
     }
     $('modList').hidden = !names.length;
+    // par section : nombre de réglages modifiés dans le titre, et bouton pour remettre la section
+    document.querySelectorAll('details.panel').forEach(pn => { const n = pn.querySelectorAll('.ctl.mod').length;
+      $('c_' + pn.id).textContent = n ? '● ' + n + ' ' : ''; $('r_' + pn.id).hidden = !n; });
+    // pentes : visibles si demandé, ou si l'une d'elles n'est plus celle du modèle
+    const slMod = ['dA', 'dB', 'rA', 'rB'].some(k => S[k] !== f[k]);
+    $('slopesBox').hidden = !($('slopes').checked || slMod);
     $('modTxt').textContent = names.length ? '● ' + names.length + (names.length > 1 ? ' réglages modifiés : ' : ' réglage modifié : ') + names.join(', ') : '';
   }
   $('dscVal').textContent = S.dsc + ' % du mouvement';
@@ -845,7 +871,7 @@ function sync() {
     : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
   for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
-  $('volVal').textContent = S.vol + ' %';
+  $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = S.st ? 'Stéréo' : 'Mono';
   // rythme : manuel (une valeur) ou automatique (une plage)
   $('rampDurBox').hidden = !S.ramp;
   $('sess').hidden = !S.ramp || S.rlo === S.rhi;
@@ -866,7 +892,7 @@ function sync() {
   const aAt = r => Math.round(100 * Math.max(0.25, Math.min(1, Math.pow(0.25 / r, 1.2 * S.amp / 100))));
   const dEx = 1.5 * S.amp / 100;
   $('biteVal').textContent = S.bite ? S.bite + ' %' : 'lisse';
-  $('grainVal').textContent = S.grain ? S.grain + ' %' : 'aucun'; $('gfrVal').textContent = S.gfr + ' Hz';
+  $('grainVal').textContent = S.grain ? S.grain + ' %' : 'aucun'; $('gfrVal').textContent = String(S.gfr).replace('.', ',') + ' Hz';
   $('ampVal').textContent = S.amp ? S.amp + ' %' : 'aucune';
   $('ampHint').textContent = S.amp
     ? 'Comme un poisson qui nage : plus le rythme est rapide, plus le geste est court. La fréquence descend moins bas (le moment fort reste en haut) et l\'intensité baisse moins au repos. Ampleur à ' + fr(rLo()) + ' Hz : ' + aAt(rLo()) + ' %' + (rLo() !== rHi() ? ', à ' + fr(rHi()) + ' Hz : ' + aAt(rHi()) + ' %.' : '.')
@@ -945,6 +971,13 @@ $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); 
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('st').addEventListener('change', e => { S.st = e.target.checked; changed(); });
+document.querySelectorAll('.secReset button').forEach(b => b.addEventListener('click', () => {
+  const pn = $(b.dataset.sec), f = fullModel(S.shape);
+  for (const k of Object.keys(f)) { const el = document.getElementById(k); if (!KEEP.includes(k) && k !== 'shape' && el && pn.contains(el)) S[k] = f[k]; }
+  frame.mx = null; sendTab(); changed();
+}));
+try { $('slopes').checked = localStorage.getItem('wg2slopes') === '1'; } catch (e) {}
+$('slopes').addEventListener('change', e => { try { localStorage.setItem('wg2slopes', e.target.checked ? '1' : ''); } catch (er) {} sync(); });
 $('modReset').addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(S.shape), keep); S.mineName = ''; frame.mx = null; sendTab(); changed(); });
 const setHelp = h => { document.body.classList.toggle('help', h); $('helpBtn').setAttribute('aria-pressed', String(h)); try { localStorage.setItem('wg2help', h ? '1' : ''); } catch (e) {} };
 $('helpBtn').addEventListener('click', () => setHelp(!document.body.classList.contains('help')));
@@ -975,7 +1008,7 @@ function stepper(id, d) {
   $(id).addEventListener('pointerdown', e => { e.preventDefault(); end(); go(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $(id).addEventListener(ev, end));
 }
-stepper('volMinus', -1); stepper('volPlus', 1);
+stepper('volMinus', -1); stepper('volPlus', 1); stepper('bMinus', -1); stepper('bPlus', 1);
 // Raccourcis (ordinateur) : Espace = Démarrer / Stop, F = Figer, ↑ ↓ = intensité ± 2 %
 window.addEventListener('keydown', e => {
   const tag = document.activeElement && document.activeElement.tagName;

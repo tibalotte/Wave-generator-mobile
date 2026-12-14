@@ -2,6 +2,18 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.36: simpler screen, phone first
+
+- **Main screen = essentials**: Modèle (with the list of modified settings and *Revenir au modèle*), Rythme (slowest / fastest), **Profondeur** (moved here) and *Mes réglages* on one line.
+- **Phone**: a fixed bottom bar holds **intensity − / +** (hold to repeat), **Démarrer / Stop** and **Figer**; the drawing stays at the top. The intensity slider shows only on a wide screen.
+- **Four sections, grouped by sensation**, one open at a time on a phone:
+  - **Le mouvement**: holds, descent, *Affiner les pentes* (the four start and arrival slopes, hidden unless asked for or modified), décalage, alternance.
+  - **Le rythme dans le temps**: tendance, montée sur la séance, stops, deep strokes, waves, hésitation, variations.
+  - **Le son**: both frequencies, swap, round trip, *geste plus court*, presence at rest, mordant, grain.
+  - **Stéréo et sortie**: stereo, left → right shift, output device.
+- Each section title shows how many of its settings differ from the model (● 2), and a **↺ Remettre cette section comme le modèle** button appears inside.
+- **Finesse du grain** now goes down to 0.5 Hz (0.5–40 Hz): very slow, a soft swell.
+
 ## Version 2.35: never lose track of a setting, lighter screen
 
 - **Models reset everything** except intensity, the audio output and the name of *Mes réglages*. Stereo and *Garder la présence au repos* are now reset too.
