@@ -173,7 +173,7 @@
         #noticeBanner {
             position: fixed; top: 8px; left: 8px; right: 8px; z-index: 59;
             max-width: 640px; margin: 0 auto; padding: 12px 14px;
-            background: #0e5366; color: #fff; border: 1px solid #ffd24a; border-radius: 10px;
+            background: #222833; color: #fff; border: 1px solid #4f8cff; border-radius: 10px;
             font-weight: 600; box-shadow: 0 8px 30px rgba(0,0,0,0.5);
         }
         #noticeBanner[hidden] { display: none; }
@@ -639,7 +639,7 @@
         /* ---- Variation automatique ---- */
         .var-targets { display: flex; flex-direction: column; gap: 14px; margin-top: 14px; }
         .var-viz { display: block; width: 100%; height: 190px; margin: 0 0 12px; border-radius: 12px;
-                   background: radial-gradient(ellipse at 20% 50%, #2a1420 0%, #0d1820 70%); border: 1.5px solid var(--line); }
+                   background: radial-gradient(ellipse at 20% 50%, #1a2233 0%, #12151b 70%); border: 1.5px solid var(--line); }
         /* ---- Page simple ---- */
         .simple-open-btn { width: 100%; min-height: 52px; border-radius: 14px; border: 1.5px solid #c2456f;
             background: linear-gradient(90deg, #4a1a2c, #1d2a3a); color: #fff; font-size: 1.02rem; font-weight: 700;
@@ -654,7 +654,7 @@
         .sp-full { border: 1.5px solid var(--line); background: rgba(255,255,255,0.06); color: var(--ink-soft);
             border-radius: 10px; padding: 8px 12px; font-weight: 700; font-size: 0.85rem; cursor: pointer; min-height: 40px; }
         .sp-viz { display: block; width: 100%; height: 230px; border-radius: 16px; border: 1.5px solid var(--line);
-            background: radial-gradient(ellipse at 25% 50%, #2a1420 0%, #0d1820 70%); }
+            background: radial-gradient(ellipse at 25% 50%, #1a2233 0%, #12151b 70%); }
         .sp-play { width: 100%; min-height: 60px; border-radius: 16px; border: none; font-size: 1.2rem; font-weight: 800;
             color: #fff; background: var(--go); cursor: pointer; }
         .sp-play[aria-pressed="true"] { background: #b8324f; }
@@ -3390,12 +3390,12 @@ function initVarSpeedEditor() {
         onChange: () => { saveState(); updateVarPeriodLabel(); },
         fillBase: 0.5,            // le zéro (vitesse normale) est au centre
         underlay: (cx, w, h) => {   // zéro au centre + repères
-            cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(255,210,74,0.7)'; cx.lineWidth = 1.2;
+            cx.save(); cx.setLineDash([4, 4]); cx.strokeStyle = 'rgba(139,149,167,0.6)'; cx.lineWidth = 1.2;
             cx.beginPath(); cx.moveTo(0, h / 2); cx.lineTo(w, h / 2); cx.stroke(); cx.setLineDash([]);
             cx.font = '10px ui-monospace, monospace';
-            cx.fillStyle = 'rgba(31,200,110,0.8)'; cx.fillText('accéléré ×4', 16, 12);
-            cx.fillStyle = 'rgba(255,210,74,0.85)'; cx.fillText('0', 16, h / 2 - 5);
-            cx.fillStyle = 'rgba(255,160,80,0.85)'; cx.fillText('ralenti ×¼', 16, h - 4);
+            cx.fillStyle = 'rgba(79,140,255,0.9)'; cx.fillText('accéléré ×4', 16, 12);
+            cx.fillStyle = 'rgba(139,149,167,0.9)'; cx.fillText('0', 16, h / 2 - 5);
+            cx.fillStyle = 'rgba(245,166,35,0.85)'; cx.fillText('ralenti ×¼', 16, h - 4);
             cx.restore();
         },
         overlay: (cx, w, h) => {    // tête de lecture
@@ -3403,7 +3403,7 @@ function initVarSpeedEditor() {
             const x = varPhase * w, y = (1 - catmullRomY(state.varSpeedCurve, varPhase)) * h;
             cx.save(); cx.strokeStyle = 'rgba(255,255,255,0.55)'; cx.lineWidth = 1.5;
             cx.beginPath(); cx.moveTo(x, 0); cx.lineTo(x, h); cx.stroke();
-            cx.beginPath(); cx.arc(x, y, 5, 0, 2 * Math.PI); cx.fillStyle = '#ffd24a'; cx.fill(); cx.restore();
+            cx.beginPath(); cx.arc(x, y, 5, 0, 2 * Math.PI); cx.fillStyle = '#eef1f6'; cx.fill(); cx.restore();
         }
     });
     document.querySelectorAll('#varSpeedPresets .curve-preset-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -4794,7 +4794,7 @@ function drawVarViz(cv) {
     cx.beginPath(); cx.moveTo(mt[0], mt[1]); cx.lineTo(m1[0], m1[1]); cx.stroke();
     cx.fillStyle = 'rgba(120,200,255,0.9)';
     cx.beginPath(); cx.arc(m1[0], m1[1], 2.5, 0, Math.PI * 2); cx.fill();
-    cx.fillStyle = '#ff7aa2';
+    cx.fillStyle = '#4f8cff';
     cx.beginPath(); cx.moveTo(m0[0], m0[1] - 2); cx.lineTo(m0[0] - 5, m0[1] - 10); cx.lineTo(m0[0] + 5, m0[1] - 10); cx.closePath(); cx.fill();
     // Présence sur la tige : là où l'anneau vient de passer, la tige garde une
     // lueur qui s'éteint en ~1,5 s, d'autant plus vive que la sensation était
@@ -4806,11 +4806,11 @@ function drawVarViz(cv) {
         if (i % 2) continue;
         const pr = h.pr ?? h.a, al = Math.max(0, (pr - 0.45) / 0.8) * (1 - age / TRAIL) * 0.35;
         if (al < 0.01) continue;
-        cx.strokeStyle = `rgba(255,${110 + 80 * (1 - pr) | 0},170,${al})`; cx.lineWidth = 3;
+        cx.strokeStyle = `rgba(${79 + 80 * (1 - pr) | 0},${140 + 50 * (1 - pr) | 0},255,${al})`; cx.lineWidth = 3;
         ring(posOf((1 - h.env) * h.d * 100), R * 1.04, -0.25 * Math.PI, 0.75 * Math.PI, 14); cx.stroke();
     }
     // ombre de l'anneau au sol
-    cx.fillStyle = `rgba(255,80,130,${0.1 + 0.15 * env})`;
+    cx.fillStyle = `rgba(79,140,255,${0.1 + 0.15 * env})`;
     cx.beginPath();
     for (let i = 0; i <= 24; i++) { const th = 2 * Math.PI * i / 24, q = P(xr + R * 1.2 * Math.cos(th), R * 1.2 * Math.sin(th), floorZ); i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }
     cx.fill();
@@ -4826,9 +4826,9 @@ function drawVarViz(cv) {
     const wob = Math.sin(2 * Math.PI * vizShimmer), wAmp = state.playing ? 0.08 + 0.12 * Math.min(1, 400 / fNow - 0.3) : 0;
     const pp = Math.max(0, Math.min(1, (pres - 0.5) / 0.6));
     const ringR = R * (1.32 - 0.22 * pp) * (1 + 0.03 * wob * wAmp * 4), ringW = (4 + 7 * pp) * (1 + wAmp * wob);
-    const ringCol = `rgba(${215 + 40 * pp | 0},${70 + 40 * pp | 0},${115 + 30 * pp | 0},1)`;
+    const ringCol = `rgba(${79 + 90 * pp | 0},${140 + 60 * pp | 0},255,1)`;
     cx.lineCap = 'round';
-    cx.strokeStyle = 'rgba(150,40,80,0.95)'; cx.lineWidth = ringW;
+    cx.strokeStyle = 'rgba(30,60,130,0.95)'; cx.lineWidth = ringW;
     ring(xr, ringR, 0.75 * Math.PI, 1.75 * Math.PI); cx.stroke();
     // tige : bandes entre les silhouettes (θ = 135° et −45°)
     const sA = P(0, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI)), sB = P(L, R * Math.cos(0.75 * Math.PI), R * Math.sin(0.75 * Math.PI));
@@ -4869,7 +4869,7 @@ function drawVarViz(cv) {
         pad(L - R * 1.6, base, chB);
     }
     // moitié avant de l'anneau, avec lueur au moment fort
-    cx.shadowColor = `rgba(255,90,140,${0.25 + 0.6 * pp})`; cx.shadowBlur = (6 + 16 * pp) * (1 + 0.5 * wAmp * wob);
+    cx.shadowColor = `rgba(79,140,255,${0.25 + 0.6 * pp})`; cx.shadowBlur = (6 + 16 * pp) * (1 + 0.5 * wAmp * wob);
     cx.strokeStyle = ringCol; cx.lineWidth = ringW;
     ring(xr, ringR, -0.25 * Math.PI, 0.75 * Math.PI); cx.stroke();
     cx.shadowBlur = 0;
@@ -4879,12 +4879,12 @@ function drawVarViz(cv) {
     if (state.playing) {
         for (let k = 0; k < 3; k++) {
             const u = (vizShimmer * 0.5 + k / 3) % 1;
-            cx.strokeStyle = `rgba(255,120,170,${(1 - u) * 0.35 * (0.3 + 0.7 * pp)})`; cx.lineWidth = 1.5;
+            cx.strokeStyle = `rgba(120,170,255,${(1 - u) * 0.35 * (0.3 + 0.7 * pp)})`; cx.lineWidth = 1.5;
             ring(xr, ringR + ringW * 0.5 + u * R * (0.9 + 0.8 * (1 - Math.min(1, fNow / 700))), -0.25 * Math.PI, 0.75 * Math.PI, 18); cx.stroke();
         }
         const q = P(xr, -ringR - R * 0.4, ringR + 8);
         cx.font = '700 9px system-ui, sans-serif'; cx.textAlign = 'center';
-        cx.fillStyle = 'rgba(255,170,200,0.85)';
+        cx.fillStyle = 'rgba(170,200,255,0.85)';
         cx.fillText(`${Math.round(fNow)} Hz`, q[0], q[1]);
     }
     cx.lineCap = 'butt';
@@ -4917,7 +4917,7 @@ function drawVarViz(cv) {
         let zs = null, zTag = '';
         const flush = xe => {
             if (!zTag) return;
-            cx.fillStyle = zTag === 'profond' ? 'rgba(120,90,255,0.16)' : 'rgba(255,200,80,0.14)';
+            cx.fillStyle = zTag === 'profond' ? 'rgba(139,149,167,0.16)' : 'rgba(245,166,35,0.14)';
             cx.fillRect(zs, top - 6, xe - zs, bot - top + 6);
         };
         for (const h of vizHist) {
@@ -4926,7 +4926,7 @@ function drawVarViz(cv) {
         }
         flush(x0 + ww);
         const wg = cx.createLinearGradient(0, top, 0, bot);
-        wg.addColorStop(0, 'rgba(255,110,150,0.85)'); wg.addColorStop(1, 'rgba(80,170,255,0.15)');
+        wg.addColorStop(0, 'rgba(79,140,255,0.75)'); wg.addColorStop(1, 'rgba(79,140,255,0.06)');
         cx.beginPath(); let started = false;
         for (const h of vizHist) {
             if (h.t < tNow - VIZ_SPAN) continue;
@@ -4940,7 +4940,7 @@ function drawVarViz(cv) {
             const x = xOf(h.t), y = yOf(h.a);
             started ? cx.lineTo(x, y) : (cx.moveTo(x, y), started = true);
         }
-        cx.strokeStyle = '#ffd1de'; cx.lineWidth = 2; cx.stroke();
+        cx.strokeStyle = '#cfe0ff'; cx.lineWidth = 2; cx.stroke();
         cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(x0 + ww, yOf(last.a), 3.5, 0, Math.PI * 2); cx.fill();
     }
     cx.font = '600 11px system-ui, sans-serif'; cx.fillStyle = 'rgba(255,255,255,0.6)';
@@ -4949,14 +4949,14 @@ function drawVarViz(cv) {
     cx.fillText(state.playing ? `${state.rythm.toFixed(2).replace('.', ',')} /s · prof. ${Math.round(state.depth)} %` : 'Play pour voir', x0, H - 4);
     cx.textAlign = 'right';
     const tag = last && state.playing ? last.tag : '';
-    if (tag) { cx.fillStyle = tag === 'profond' ? '#b9a6ff' : '#ffd27a'; cx.fillText(tag === 'profond' ? 'coup profond' : tag, W - 6, 12); }
+    if (tag) { cx.fillStyle = tag === 'profond' ? '#cfd6e2' : '#f5a623'; cx.fillText(tag === 'profond' ? 'coup profond' : tag, W - 6, 12); }
     else { cx.fillText(`${VIZ_SPAN} s`, W - 6, 12); }
     cx.restore();
 }
 
 function drawScope() {
     const w = scopeCanvas.offsetWidth || 280, h = scopeCanvas.offsetHeight || 96;
-    sCtx.fillStyle = '#0a151a';
+    sCtx.fillStyle = '#12151b';
     sCtx.fillRect(0, 0, w, h);
     sCtx.strokeStyle = 'rgba(255,255,255,0.08)';
     sCtx.lineWidth = 1;
@@ -4978,8 +4978,8 @@ function drawScope() {
             }
             sCtx.stroke();
         };
-        trace(bufL, '#3b86d6', 2.5);
-        trace(bufR, '#ff5c69', 2.5);
+        trace(bufL, '#4f8cff', 2.5);
+        trace(bufR, '#a9c4ff', 2.5);
 
         for (let i = 0; i < bufL.length; i++) {
             const a = Math.abs(bufL[i]), b = Math.abs(bufR[i]);
@@ -5014,13 +5014,13 @@ function drawVU(pkL, pkR, h) {
     vu.pR = hold(vu.pR, vu.R, 'tR');
 
     const vw = vuCanvas.offsetWidth || 30;
-    vCtx.fillStyle = '#0a151a';
+    vCtx.fillStyle = '#12151b';
     vCtx.fillRect(0, 0, vw, h);
     const pad = 3, gap = 2, colW = (vw - pad*2 - gap) / 2;
     const segH = (h - pad*2) / VU_SEGS;
     const segColor = (i, on) => {
         const r = (i + 1) / VU_SEGS;
-        const c = r > 0.875 ? [255,92,105] : r > 0.7 ? [255,196,61] : [61,214,140];
+        const c = r > 0.875 ? [229,72,77] : r > 0.7 ? [245,166,35] : [79,140,255];
         return `rgba(${c[0]},${c[1]},${c[2]},${on ? 1 : 0.12})`;
     };
     const col = (x, level, peak) => {
@@ -5293,7 +5293,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.79';
+const APP_VERSION = '1.80';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
