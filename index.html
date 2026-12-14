@@ -133,15 +133,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   </div>
 
   <div class="ctl">
-    <div class="row"><label class="name" for="rman">Rythme</label><span class="val" id="rateVal"></span></div>
-    <div id="rateMan">
-      <input type="range" id="rman" min="0.1" max="1" step="0.05">
-      <div class="ends"><span>Lent</span><span>Rapide</span></div>
-    </div>
-    <div id="rateAuto">
-      <div class="rbar"><div class="rng" id="rRng"></div><div class="win" id="rWin"></div><div class="mk" id="rMk"></div></div>
-      <div class="ends"><span id="rMinL"></span><span id="rStat">Auto</span><span id="rMaxL"></span></div>
-    </div>
+    <div class="row"><span class="name">Rythme</span><span class="val" id="rateVal"></span></div>
+    <div class="rbar"><div class="rng" id="rRng"></div><div class="win" id="rWin"></div><div class="mk" id="rMk"></div></div>
+    <div class="ends"><span id="rMinL"></span><span id="rStat"></span><span id="rMaxL"></span></div>
+    <div class="row" style="margin-top:10px"><label class="name" for="rlo">Le plus lent</label><span class="val" id="rloVal"></span></div>
+    <input type="range" id="rlo" min="0.1" max="1" step="0.05">
+    <div class="row" style="margin-top:6px"><label class="name" for="rhi">Le plus rapide</label><span class="val" id="rhiVal"></span></div>
+    <input type="range" id="rhi" min="0.1" max="1" step="0.05">
     <div class="hint" id="rateHint"></div>
   </div>
 
@@ -158,22 +156,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <main class="settings">
   <details class="panel" id="pAuto">
-    <summary><span class="ptitle">Pilotage automatique</span><span class="meta"><span id="mAuto"></span><span class="chev">▸</span></span></summary>
+    <summary><span class="ptitle">Pilotage du rythme</span><span class="meta"><span id="mAuto"></span><span class="chev">▸</span></span></summary>
     <div class="pbody">
-      <div class="seg" id="mode">
-        <button type="button" data-v="manual">Manuel</button>
-        <button type="button" data-v="auto">Automatique</button>
-      </div>
-      <div class="agrid">
+      <div class="agrid" style="margin-top:0">
         <div id="autoCol1">
-          <div class="ctl">
-            <div class="row"><label class="name" for="rlo">Le plus lent</label><span class="val" id="rloVal"></span></div>
-            <input type="range" id="rlo" min="0.1" max="1" step="0.05">
-          </div>
-          <div class="ctl">
-            <div class="row"><label class="name" for="rhi">Le plus rapide</label><span class="val" id="rhiVal"></span></div>
-            <input type="range" id="rhi" min="0.1" max="1" step="0.05">
-          </div>
           <div class="ctl">
             <div class="row"><label class="name" for="trend">Tendance</label><span class="val" id="trendVal"></span></div>
             <input type="range" id="trend" min="-50" max="50" step="5">
@@ -265,22 +251,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
         </div>
         <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
-        <div class="sub" style="margin-top:16px">Le creux</div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="soft">Largeur</label><span class="val" id="softVal"></span></div>
-          <input type="range" id="soft" min="0" max="100" step="5">
-          <div class="ends"><span>Étroit</span><span>Large</span></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="vh">Hauteur</label><span class="val" id="vhVal"></span></div>
-          <input type="range" id="vh" min="20" max="100" step="5">
-          <div class="ends"><span>Petit creux</span><span>Jusqu'au repos</span></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="vc">Forme des côtés</label><span class="val" id="vcVal"></span></div>
-          <input type="range" id="vc" min="-50" max="100" step="10">
-          <div class="ends"><span>Pointu (côtés hauts)</span><span>En U (côtés bas)</span></div>
-        </div>
       </div>
     </details>
 
@@ -294,9 +264,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="hint" id="depthHint"></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="amp">Ampleur selon le rythme</label><span class="val" id="ampVal"></span></div>
+          <div class="row"><label class="name" for="amp">Plus rapide = geste plus court</label><span class="val" id="ampVal"></span></div>
           <input type="range" id="amp" min="0" max="100" step="5">
-          <div class="ends"><span>Toujours la même</span><span>Rapide = court</span></div>
+          <div class="ends"><span>Toujours pareil</span><span>Beaucoup plus court</span></div>
           <div class="hint" id="ampHint"></div>
         </div>
         <div class="ctl">
@@ -328,32 +298,35 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.22';
+const APP_VERSION = '2.23';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20,  hes: 20, vari: 30, soft: 40, vh: 100, vc: 50,
-  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60 };
+const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20,  hes: 20, vari: 30,
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
 const num = (v, d, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : d));
-S.soft = num(S.soft, 40, 0, 100); S.vh = num(S.vh, 100, 20, 100); S.vc = num(S.vc, 50, -50, 100);
+// v2.23 : le mode Manuel devient « le plus lent = le plus rapide » ; la section Le creux disparaît
+if (S.mode === 'manual' && S.rman) S.rlo = S.rhi = num(S.rman, 0.3, 0.1, 1);
+const creuxOld = S.soft !== undefined;
+delete S.mode; delete S.rman; delete S.soft; delete S.vh; delete S.vc;
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin; delete S.down;
-S.rman = num(S.rman, 0.3, 0.1, 1); S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
-S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
+S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
+S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp;
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
-  pieuvre: { dsc: 62, ht: 35, hb: 11, dA: 0, dB: 60, rA: 0, rB: 20, lag: 0, alt: false },
-  succion: { dsc: 39, ht: 15, hb: 18, dA: 0, dB: 20, rA: 0, rB: 20, lag: 0, alt: false },
-  baleine: { dsc: 62, ht: 0, hb: 0, dA: 0, dB: 0, rA: 0, rB: 0, lag: 0, alt: false },
-  v161: { dsc: 23, ht: 16, hb: 7, dA: 0, dB: 20, rA: 100, rB: 0, lag: 0, alt: true }
+  pieuvre: { dsc: 54, ht: 25, hb: 11, dA: 5, dB: 40, rA: 0, rB: 10, lag: 0, alt: false },
+  succion: { dsc: 41, ht: 5, hb: 19, dA: 15, dB: 0, rA: 0, rB: 0, lag: 0, alt: false },
+  baleine: { dsc: 59, ht: 0, hb: 11, dA: 10, dB: 0, rA: 0, rB: 5, lag: 0, alt: false },
+  v161: { dsc: 24, ht: 7, hb: 16, dA: 30, dB: 65, rA: 90, rB: 0, lag: 0, alt: true }
 };
 const MKEYS = ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag', 'alt'];
 if (!MODELS[S.shape]) S.shape = 'pieuvre';
-if (S.dsc === undefined || S.dA === undefined) Object.assign(S, MODELS[S.shape]);   // ancienne version : on part du modèle choisi
+if (S.dsc === undefined || S.dA === undefined || creuxOld) Object.assign(S, MODELS[S.shape]);   // ancienne version : on repart du modèle choisi   // ancienne version : on part du modèle choisi
 S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); for (const k of ['dA', 'dB', 'rA', 'rB']) S[k] = num(S[k], 0, 0, 100);
 delete S.el; delete S.ed;
 S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt;
@@ -415,7 +388,7 @@ function roundTab(t, frac) {
   return t;
 }
 const cyc = () => S.alt ? 2 : 1;
-const PRESET161 = { flo: 520, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6, rman: 0.5 };
+const PRESET161 = { flo: 520, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6 };
 const HINT = {
   pieuvre: 'Pieuvre : longue tenue au moment fort, descente puis remontée vers le bout ; le reste est réglable ci-dessous.',
   succion: 'Succion : descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
@@ -527,7 +500,7 @@ function dspSource() {
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
-        this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 0.9) * this.s.dm * this.dD) - this.d) * k;
+        this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 1.5 * q.amp) * this.s.dm * this.dD) - this.d) * k;
         // ampleur selon le rythme (comme un poisson ou une pieuvre qui nage) :
         // plus le rythme est rapide, plus le geste est court. Pleine ampleur
         // jusqu'à 0,25 Hz, puis × (0,25 / rythme)^k ; le moment fort reste en haut,
@@ -587,27 +560,20 @@ registerProcessor('wg2', class extends AudioWorkletProcessor {
 const reports = [];
 let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0, r: 0.3 };
 let holding = false;
-const man = () => S.mode === 'manual';
-const rLo = () => man() ? S.rman : S.rlo, rHi = () => man() ? S.rman : S.rhi;
+const rLo = () => S.rlo, rHi = () => S.rhi;
 const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
-  hes: S.hes / 100, vari: S.vari / 100, trend: man() ? 0 : S.trend, ramp: !man() && S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
+  hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
-// puis le même à l'envers : deux impulsions), puis le creux (largeur,
-// côtés, hauteur). Même pipeline pour tous les modèles.
+// puis le même à l'envers : deux impulsions). Même pipeline pour tous les modèles.
 const playCache = {};
 function playTab() {
-  const key = [S.dsc, S.ht, S.hb, S.dA, S.dB, S.rA, S.rB, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
+  const key = [S.dsc, S.ht, S.hb, S.dA, S.dB, S.rA, S.rB, S.lag, S.alt].join(':');
   if (playCache.key !== key) {
     const b = bodyTab(), c = cyc();
     const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < 0.5 ? 2 * u : 2 - 2 * u) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
-    if (S.soft > 0) roundTab(t, 0.3 * S.soft / 100 / c);   // largeur
-    const g = Math.pow(2, S.vc / 100), h = S.vh / 100;
-    // forme des côtés (g > 1 : côtés abaissés, fond en U ; g < 1 : V pointu),
-    // puis hauteur : le creux ne descend que jusqu'à h
-    for (let i = 0; i < N; i++) t[i] = 1 - h * (1 - Math.pow(t[i], g));
     Object.assign(playCache, { key, t });
   }
   return playCache.t;
@@ -721,31 +687,25 @@ function fill(r) { const p = (r.value - r.min) / (r.max - r.min) * 100; r.style.
 const fr = x => x.toFixed(2).replace('.', ',');
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
-  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.mode)));
   const NM = { pieuvre: 'Pieuvre', succion: 'Succion', baleine: 'Baleine', v161: '1.61' };
   $('shapeVal').textContent = NM[S.shape] + (isModel() ? '' : ' (ajusté)');
   $('shapeHint').textContent = HINT[S.shape];
-  $('softVal').textContent = S.soft + ' %';
-  $('vhVal').textContent = S.vh + ' %';
-  $('vcVal').textContent = S.vc === 0 ? 'naturelle' : S.vc < 0 ? 'pointue' : 'en U';
   $('dscVal').textContent = S.dsc + ' % du mouvement';
   $('htVal').textContent = S.ht ? S.ht + ' % du cycle' : 'aucune';
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
   for (const k of ['dA', 'dB', 'rA', 'rB']) $(k + 'Val').textContent = S[k] < 15 ? 'doux' : S[k] > 65 ? 'fort' : S[k] > 35 ? 'moyen' : 'plutôt doux';
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
   $('alt').checked = S.alt;
-  $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté') + ' · creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen');
+  $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté');
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
-  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
-  $('rateMan').hidden = !man(); $('rateAuto').hidden = man();
-  $('autoCol1').hidden = man(); $('autoCol2').hidden = man();
   $('rampDurBox').hidden = !S.ramp;
-  $('sess').hidden = man() || !S.ramp;
+  $('sess').hidden = !S.ramp || S.rlo === S.rhi;
   $('rloVal').textContent = fr(S.rlo) + ' Hz'; $('rhiVal').textContent = fr(S.rhi) + ' Hz';
   $('rMinL').textContent = fr(S.rlo) + ' Hz'; $('rMaxL').textContent = fr(S.rhi) + ' Hz';
   const pc = r => ((r - 0.1) / 0.9 * 100) + '%';
@@ -754,32 +714,32 @@ function sync() {
   $('rampDurVal').textContent = S.rampDur + ' min';
   $('stopsVal').textContent = S.stops ? S.stops + ' %' : 'jamais';
   $('deepVal').textContent = S.deep ? S.deep + ' %' : 'jamais';
-  $('mAuto').textContent = man() ? 'Manuel' : S.ramp ? 'Auto · Montée ' + S.rampDur + ' min' : 'Automatique';
+  $('mAuto').textContent = S.rlo === S.rhi ? 'Rythme constant' : S.ramp ? 'Paliers · Montée ' + S.rampDur + ' min' : 'Paliers et glissades';
   $('floVal').textContent = S.flo + ' Hz';
   $('fhiVal').textContent = S.fhi + ' Hz';
   $('mFreq').textContent = S.flo + '–' + S.fhi + ' Hz · ' + S.depth + ' %';
   const aAt = r => Math.round(100 * Math.max(0.25, Math.min(1, Math.pow(0.25 / r, 1.2 * S.amp / 100))));
+  const dEx = 1.5 * S.amp / 100;
   $('ampVal').textContent = S.amp ? S.amp + ' %' : 'aucune';
   $('ampHint').textContent = S.amp
-    ? 'Comme un poisson qui nage : plus le rythme est rapide, plus le geste est court (le creux de fréquence remonte, le moment fort reste en haut). Ampleur à ' + fr(rLo()) + ' Hz : ' + aAt(rLo()) + ' %' + (rLo() !== rHi() ? ', à ' + fr(rHi()) + ' Hz : ' + aAt(rHi()) + ' %.' : '.')
+    ? 'Comme un poisson qui nage : plus le rythme est rapide, plus le geste est court. La fréquence descend moins bas (le moment fort reste en haut) et l\'intensité baisse moins au repos. Ampleur à ' + fr(rLo()) + ' Hz : ' + aAt(rLo()) + ' %' + (rLo() !== rHi() ? ', à ' + fr(rHi()) + ' Hz : ' + aAt(rHi()) + ' %.' : '.')
     : 'Le geste garde toute son ampleur, quel que soit le rythme.';
   $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
   $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
-  const dAt = r => Math.min(60, S.depth * Math.pow(0.5 / r, 0.9));
+  const dAt = r => Math.min(60, S.depth * Math.pow(0.5 / r, dEx));
   const dNow = dAt(rMid());
   $('depthVal').textContent = S.depth ? (rLo() === rHi() ? Math.round(dNow) + ' %' : Math.round(dAt(rHi())) + ' à ' + Math.round(dAt(rLo())) + ' %') : 'aucune';
   $('depthHint').textContent = S.depth
-    ? `Réglée pour 0,50 Hz (${S.depth} %). Elle diminue toute seule quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
+    ? `Réglée pour 0,50 Hz (${S.depth} %). ` + (S.amp ? `Avec « Plus rapide = geste plus court », elle diminue quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. ` : 'Elle reste la même quel que soit le rythme. ') + `Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
     : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(b.dataset.v), keep); frame.mx = null; sendTab(); changed(); }));
-document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
-for (const k of ['soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
+for (const k of ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
@@ -898,7 +858,7 @@ function frame() {
   }
   // anneau : serre et brille selon le serrement et le moment fort
   // l'anneau brille selon l'intensité réellement jouée (Profondeur)
-  const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 0.9));
+  const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 1.5 * S.amp / 100));
   const amp = aHeard !== null ? aHeard : 1 - dEff * (1 - e);
   const tight = Math.max(sq, 0.6 * e * (playing ? 1 : 0.5));
   g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
@@ -913,7 +873,7 @@ function frame() {
   g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, gy, gw, gh);
   // intensité (Profondeur) : courbe claire en pointillés, même échelle haut = plein
   if (S.depth > 0) {
-    const dg = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 0.9));
+    const dg = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 1.5 * S.amp / 100));
     g.strokeStyle = 'rgba(169,196,255,.75)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath();
     for (let i = 0; i <= 100; i++) { const y = gy + gh * dg * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
     g.stroke(); g.setLineDash([]);
@@ -965,12 +925,12 @@ function frame() {
   const rh = $('rateHint'), live = playing && clock.mode;
   const pc = r => Math.max(0, Math.min(100, (r - 0.1) / 0.9 * 100));
   $('rMk').style.left = pc(live ? clock.base : rMid()) + '%';
-  const showWin = live && S.ramp && !man();
+  const showWin = live && S.ramp && S.rlo !== S.rhi;
   $('rWin').hidden = !showWin;
   if (showWin) { $('rWin').style.left = pc(clock.wlo) + '%'; $('rWin').style.width = Math.max(1, pc(clock.whi) - pc(clock.wlo)) + '%'; }
-  $('rStat').textContent = holding ? 'Figé' : 'Auto';
+  $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : 'paliers';
   $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
-  $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : man() ? fr(S.rman) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
+  $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : S.rlo === S.rhi ? fr(S.rlo) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
   if (live && clock.stop) rh.textContent = 'Arrêt au moment fort…';
   else if (live && holding) rh.textContent = 'Figé à ' + fr(clock.base) + ' Hz : le rythme ne change plus (F ou Figer pour reprendre).';
   else if (rLo() === rHi()) rh.textContent = live && Math.abs(clock.base - rLo()) > 0.01 ? 'Glisse doucement vers ' + fr(rLo()) + ' Hz' : 'Rythme constant.';
