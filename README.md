@@ -10,6 +10,9 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
 
 - **Impulsion**: the pulse shape over one cycle.
   - *Pieuvre*: octopus jet propulsion. A contraction wave runs along the body; the squeeze pushes toward the tip, then the body glides back while it refills. Both turnarounds are rounded (zero slope), never a V.
+    - *Onde* (v2.1): the contraction wave runs head → feet or feet → head.
+    - *Poussée* (v2.1): the part that pushes hardest is the head or the feet. What changes the feel is whether that part squeezes first (strong push that then stretches) or last (soft start, strong finish).
+    - *Pieuvre ↔ Serpent* (v2.1): the delay between head and feet, from almost all at once (octopus jet) to a wave running along the whole body (snake), which gives a longer, rounder push.
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
 - **Rythme**: pulses per second (0.1–1.5).
