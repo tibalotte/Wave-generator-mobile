@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.29: where textures apply, panel order
+
+- **Où, le mordant / Où, le grain**: each texture can apply *Partout* (everywhere), *Au moment fort* (full at the top, fading on the way down), *Au point bas* (full at rest, to add presence there) or *En mouvement* (full in the middle of the descent and the rise, smooth at the top and bottom). The zone follows the played curve, so it adapts to every shape setting (holds, hésitation, stops, décalage, alternance, stereo). Changing the zone glides over about 2.5 s. Defaults: mordant at the strong moment, grain everywhere. The old "le mordant suit le geste" switch is converted automatically.
+- **Panel order**: Forme de l'impulsion, then Pilotage du rythme, then Fréquences et profondeur, then Sortie audio. On a wide screen, Forme sits on the left, Fréquences and Sortie on the right, and Pilotage across the full width below.
+
 ## Version 2.28: carrier texture
 
 Two settings in the Fréquences et profondeur panel. Both are off by default, and choosing a model resets them.
