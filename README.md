@@ -20,7 +20,7 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 - **Manuel / Automatique**: Manuel = one fixed pace (glided to slowly); Automatique = the plateau-and-glide range (bar with the current pace).
 - **Pace changes by hand** (v2.16): moving the manual pace or a range bound so the current pace falls outside it glides there in 4.5 s (smootherstep), e.g. 1 → 0.1 Hz in 4.5 s instead of about a minute; also while Figé. Automatic plateaus and glides keep their slow timing.
 - **Figer**: freezes the automatic pace (and the session clock) where it is.
-- **Tendance** (−50 … +50): new plateaus lean toward the slow or the fast end of the range.
+- **Tendance** (−50 … +50): new plateaus lean toward the slow or the fast end of the range. Strengthened in v2.24: targets are drawn as lo + band × random^(2^(−tendance/12.5)), and the rule that a new plateau must move away from the current one (35 % of the range) relaxes with the tendance (down to 5 % at ±50); with a tendance the pace stays on its side instead of bouncing to the other end. Simulated over 1 h at 0.2–0.6 Hz, average pace: 0.27 Hz (−50), 0.34 (−25), 0.39 (0), 0.50 (+25), 0.56 Hz (+50).
 - **Montée sur la séance** (5–45 min): the pace window moves from the slow end (Calme) to the fast end (Sommet, at 70 % of the session) then partly back (Retour); a dot shows the progress.
 - **Arrêts au moment fort**: now and then (up to 30 % of cycles) the motion slows smoothly to a stop at the top of the stroke, holds 1.5–4 s, then resumes.
 - **Coups profonds**: now and then (up to 25 % of cycles) a fuller stroke: deeper dip (× 1.4) and wider frequency span (× 1.3), depth still capped at 60 %.

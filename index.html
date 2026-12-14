@@ -298,7 +298,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.23';
+const APP_VERSION = '2.24';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -460,10 +460,14 @@ function dspSource() {
         if (q >= 1) { this.mode = 'hold'; this.mt = 0; this.md = 15 + 35 * Math.random(); this.ug = false; }
       } else if (this.mt >= this.md || this.rc < lo - 1e-3 || this.rc > hi + 1e-3) {
         // tendance : les nouveaux paliers penchent vers le lent ou le rapide
-        const ex = Math.pow(2, -p.trend / 25), pick = () => lo + band * Math.pow(Math.random(), ex);
+        // tendance forte : les paliers visent presque toujours le côté choisi,
+        // et l'obligation de s'éloigner du palier actuel s'assouplit
+        const tq = Math.abs(p.trend) / 50, ex = Math.pow(2, -p.trend / 12.5), pick = () => lo + band * Math.pow(Math.random(), ex);
+        const gap = 0.35 * band * (1 - 0.85 * tq);
         let r1 = pick();
-        for (let k = 0; k < 6 && Math.abs(r1 - this.rc) < 0.35 * band; k++) r1 = pick();
-        if (Math.abs(r1 - this.rc) < 0.35 * band) r1 = this.rc - lo > hi - this.rc ? lo : hi;
+        for (let k = 0; k < 6 && Math.abs(r1 - this.rc) < gap; k++) r1 = pick();
+        // sans tendance, on va à l'autre bout ; avec une tendance, on reste de son côté
+        if (Math.abs(r1 - this.rc) < gap && !p.trend) r1 = this.rc - lo > hi - this.rc ? lo : hi;
         this.r0 = this.rc; this.r1 = Math.max(lo, Math.min(hi, r1));
         this.mode = 'glide'; this.mt = 0; this.md = 15 + 20 * Math.random() + 60 * Math.abs(this.r1 - this.r0);
       }
