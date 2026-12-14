@@ -16,16 +16,16 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
 - **Naturel** (v2.2), all light and smooth:
   - *Hésitation avant l'impulsion*: the motion slows down gently around the rest point before each push, by a different amount each cycle (sometimes almost none).
-  - *Variations*: each new cycle draws small random changes: cycle length ± 7 %, and the effort of the stroke ± 15 % (applied together to depth and frequency span, since v2.5), followed smoothly (1.2 s). Since v2.4 the rhythm (± 18 %), both frequencies (± 18 Hz) and the effort (depth and frequency span, ± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.
-  - *Montée et descente*: a slow session arc (1–20 min): the rhythm (×0.85 → ×1.15) rises (and the depth follows it down), hold at the top, go back down, hold at the bottom, and repeat. Intensity is not changed.
+  - *Variations*: each new cycle draws small random changes: cycle length ± 3 % (± 7 % before v2.8), and the effort of the stroke ± 15 % (applied together to depth and frequency span, since v2.5), followed smoothly (1.2 s). Since v2.4 both frequencies (± 18 Hz) and the effort (depth and frequency span, ± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.
+  - (The *Montée et descente* session arc of v2.2–2.7 was replaced by the rhythm plateaus in v2.8.)
   - *Baleine* (v2.5): a round, regular undulation with no plateau and no drop. Each half is a half cosine (zero speed at top and bottom). *Descente* sets the share of the cycle spent going down (50–80 %, default 62 %), so the descent is long and even.
   - *1.61* (v2.6): the Va-et-vient curve of version 1.61 (Catmull-Rom spline), in alternation: the stroke, then the same stroke played backwards (the table holds two pulses). The turnaround point is slightly rounded. Choosing it also sets its values: 520 → 650 Hz, depth 16 %, rhythm 0.5 /s.
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
-- **Rythme**: pulses per second (0.1–1.5).
+- **Rythme** (v2.8): a range, *Le plus lent* to *Le plus rapide* (0.1–1 pulse/s, default 0.2–0.4). The pace holds steady plateaus (15–50 s), then glides slowly and smoothly (smootherstep, 15 s and more) to another pace in the range, and so on; it never exceeds 1 /s. A live line shows the plateau or the glide. Equal values = constant pace.
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
 - **Profondeur** (v2.4): how much the amplitude dips at rest, set for 0.5 pulse/s (0–60 %). It adjusts itself to the pace: depth × (0.5 / rhythm)^0.9, never above 60 %, so faster means shallower and the sensation never drops out. The ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
 
-Both channels get the same signal. Parameter changes are smoothed (50 ms), and switching pulse shape crossfades over 0.4 s.
+Both channels get the same signal. Since v2.8, frequency and depth changes made by hand glide in over about 2.5 s and intensity over 0.3 s; switching pulse shape crossfades over 0.4 s.
 
 ### Display
 
