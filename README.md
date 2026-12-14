@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.27: session waves
+
+- **Vagues de séance** (Pilotage du rythme panel, *Aucune → Marquées*, off by default): over several minutes the effort (depth of the pulse and frequency span) slowly rises, then recedes, like waves. At 100 % the effort goes from ×0.5 to ×1.5; at 50 %, from ×0.75 to ×1.25. Intensity (volume) is never touched.
+- **Durée d'une vague** (2–10 min, default 5): each wave lasts this long ±20 %, chosen at random, so they never feel mechanical. A session starts at the bottom of a wave. *Figer* pauses the wave. The hint below shows whether the wave is rising or receding, and the current effort.
+- Waves are independent of *Tendance*: tendance moves the pace (slower or faster), waves move the effort. Waves work the same with a downward or an upward tendance.
+
 ## Version 2.26: stereo
 
 - **Stéréo** (Forme de l'impulsion panel, off by default): the left channel plays the gesture of the head, the right channel the same gesture of the feet, shifted by *Décalage gauche → droite* (−50 … +50 % of a cycle, default 25 %; positive = left first). Each channel has its own frequency and amplitude; at 50 % the two channels are in opposition. Turning stereo on or off and changing the shift glide in over about 2.5 s. In mono both channels stay identical. The stereo switch is kept when choosing a model; the panel graph shows the right channel dashed.
