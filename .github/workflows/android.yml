@@ -4,10 +4,8 @@ name: Android APK
 # - Sur chaque branche : APK disponible en « artifact » du run.
 # - Sur main : APK publié dans la release « android-latest », téléchargeable
 #   directement depuis le téléphone.
+# En pause : plus de build automatique. Lancement manuel seulement (onglet Actions).
 on:
-  push:
-    branches: [main, 'claude/**']
-    paths: ['android/**', 'index.html', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
