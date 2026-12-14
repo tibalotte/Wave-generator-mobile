@@ -24,8 +24,7 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 
 - **Impulsion**: the pulse shape over one cycle.
   - *Pieuvre*: octopus jet propulsion. A contraction wave runs along the body; the squeeze pushes toward the tip, then the body glides back while it refills. Both turnarounds are rounded (zero slope), never a V.
-    - *Onde* (v2.1): the contraction wave runs head → feet or feet → head.
-    - *Poussée* (v2.1): the part that pushes hardest is the head or the feet. What changes the feel is whether that part squeezes first (strong push that then stretches) or last (soft start, strong finish).
+    - *Poussée* (v2.15, replaces *Onde* and *Poussée* of v2.1): *Forte au début* or *Forte à la fin*. The four old combinations only gave two different curves (flipping the body head ↔ feet gives the same result), so one choice is kept: the part that pushes hardest squeezes first (strong push that then stretches) or last (soft start, strong finish). Old settings are converted.
     - *Décalage de l'onde* (v2.1, renamed in v2.9): the delay between head and feet, 10–90 % of a cycle, from almost all at once (octopus jet) to a wave running along the whole body (snake), which gives a longer, rounder push. Since v2.9 a small graph shows the squeeze of the head (orange) and of the feet (blue) over one cycle (top = squeezed, water pushed out; bottom = filled), with a line following the heard sound; the gap between the two curves is the wave delay.
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
 - **Le creux** (v2.12; v2.11 had a single *Adoucir le creux*), three settings applied to every shape, shown on the graph:
