@@ -102,7 +102,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <aside class="pilot">
   <div class="ctl">
-    <div class="row"><span class="name">Impulsion</span><span class="val" id="shapeVal"></span></div>
+    <div class="row"><span class="name">Modèle</span><span class="val" id="shapeVal"></span></div>
     <div class="seg" id="shape">
       <button type="button" data-v="pieuvre">Pieuvre</button>
       <button type="button" data-v="succion">Succion</button>
@@ -211,13 +211,44 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <details class="panel" id="pShape">
       <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
+        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) place ces curseurs ; ensuite tu ajustes librement.</div>
+        <div class="sub">Le mouvement</div>
         <div class="ctl">
-          <div class="row"><label class="name" for="soft">Largeur du creux</label><span class="val" id="softVal"></span></div>
+          <div class="row"><label class="name" for="dsc">Descente</label><span class="val" id="dscVal"></span></div>
+          <input type="range" id="dsc" min="20" max="85" step="1">
+          <div class="ends"><span>Courte, remontée longue</span><span>Longue, remontée courte</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
+          <input type="range" id="ht" min="0" max="50" step="1">
+          <div class="ends"><span>Aucune</span><span>Longue</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="hb">Tenue au fond</label><span class="val" id="hbVal"></span></div>
+          <input type="range" id="hb" min="0" max="30" step="1">
+          <div class="ends"><span>Aucune</span><span>Longue</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="el">Élan de la remontée</label><span class="val" id="elVal"></span></div>
+          <input type="range" id="el" min="-100" max="100" step="5">
+          <div class="ends"><span>Fort au départ</span><span>Fort à l'arrivée</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
+          <input type="range" id="lag" min="0" max="90" step="5">
+          <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
+          <canvas id="oct" aria-label="Mouvement de la tête et des pieds pendant un cycle"></canvas>
+          <div class="hint" id="octHint"></div>
+        </div>
+        <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
+        <div class="sub" style="margin-top:16px">Le creux</div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="soft">Largeur</label><span class="val" id="softVal"></span></div>
           <input type="range" id="soft" min="0" max="100" step="5">
           <div class="ends"><span>Étroit</span><span>Large</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="vh">Hauteur du creux</label><span class="val" id="vhVal"></span></div>
+          <div class="row"><label class="name" for="vh">Hauteur</label><span class="val" id="vhVal"></span></div>
           <input type="range" id="vh" min="20" max="100" step="5">
           <div class="ends"><span>Petit creux</span><span>Jusqu'au repos</span></div>
         </div>
@@ -225,33 +256,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="row"><label class="name" for="vc">Forme des côtés</label><span class="val" id="vcVal"></span></div>
           <input type="range" id="vc" min="-50" max="100" step="10">
           <div class="ends"><span>Pointu (côtés hauts)</span><span>En U (côtés bas)</span></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="desc">Descente</label><span class="val" id="descVal"></span></div>
-          <input type="range" id="desc" min="0" max="100" step="5">
-          <div class="ends"><span>Comme la forme</span><span>Très longue</span></div>
-        </div>
-      </div>
-    </details>
-
-    <details class="panel" id="pMove">
-      <summary><span class="ptitle">Mouvement de la pieuvre</span><span class="meta"><span id="mMove"></span><span class="chev">▸</span></span></summary>
-      <div class="pbody">
-        <div class="hint" id="moveOff" style="margin:0 0 12px">Ces réglages agissent seulement sur l'impulsion Pieuvre.</div>
-        <div class="ctl">
-          <div class="row"><span class="name">Poussée</span></div>
-          <div class="seg" id="pf">
-            <button type="button" data-v="debut">Forte au début</button>
-            <button type="button" data-v="fin">Forte à la fin</button>
-          </div>
-          <div class="hint" id="octoHint"></div>
-        </div>
-        <div class="ctl">
-          <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
-          <input type="range" id="lag" min="10" max="90" step="5">
-          <div class="ends"><span>D'un bloc (pieuvre)</span><span>Le long du corps (serpent)</span></div>
-          <canvas id="oct" aria-label="Serrage de la tête et des pieds pendant un cycle"></canvas>
-          <div class="hint">En haut : serré, la poussée culmine. En bas : relâché. L'écart entre les deux courbes est le décalage de l'onde.</div>
         </div>
       </div>
     </details>
@@ -300,12 +304,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.17';
+const APP_VERSION = '2.18';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, soft: 40, vh: 100, vc: 50,
-  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, desc: 0, amp: 60 };
+const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20,  hes: 20, vari: 30, soft: 40, vh: 100, vc: 50,
+  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -314,52 +318,60 @@ S.soft = num(S.soft, 40, 0, 100); S.vh = num(S.vh, 100, 20, 100); S.vc = num(S.v
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin; delete S.down;
 S.rman = num(S.rman, 0.3, 0.1, 1); S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
-S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.desc = num(S.desc, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
-// v2.15 : « Sens de l'onde » et « Origine de la poussée » donnaient seulement
-// deux formes (le corps retourné donne la même chose) : un seul choix,
-// « Poussée forte au début » (la partie qui pousse se serre en premier) ou
-// « forte à la fin » (elle se serre en dernier).
-if (S.pf !== 'debut' && S.pf !== 'fin') S.pf = S.wave && S.push && S.wave !== S.push ? 'fin' : 'debut';
-S.wave = 'tete'; S.push = S.pf === 'debut' ? 'tete' : 'pieds';
+S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
+// v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
+// 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
+const MODELS = {
+  pieuvre: { dsc: 62, ht: 35, hb: 7, el: -30, lag: 0, alt: false },
+  succion: { dsc: 42, ht: 12, hb: 15, el: 10, lag: 0, alt: false },
+  baleine: { dsc: 62, ht: 0, hb: 0, el: 0, lag: 0, alt: false },
+  v161: { dsc: 26, ht: 19, hb: 4, el: -90, lag: 0, alt: true }
+};
+const MKEYS = ['dsc', 'ht', 'hb', 'el', 'lag', 'alt'];
+if (!MODELS[S.shape]) S.shape = 'pieuvre';
+if (S.dsc === undefined) Object.assign(S, MODELS[S.shape]);   // ancienne version : on part du modèle choisi
+S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); S.el = num(S.el, 0, -100, 100);
+S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt;
+delete S.wave; delete S.push; delete S.pf; delete S.desc;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
 const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
 const N = 1024;
-// Pieuvre / serpent : le corps (tête = 0, pieds = 1) se serre par une onde
-// qui part d'un bout et va vers l'autre (« Onde »), avec un décalage entre la
-// tête et les pieds (« Pieuvre ↔ Serpent » : presque d'un bloc comme une
-// pieuvre, ou une onde qui parcourt tout le corps comme un serpent). Chaque
-// serrage pousse vers le bout, surtout là où la « Poussée » est forte (tête
-// ou pieds) ; le corps glisse ensuite doucement en arrière en se relâchant.
-// La courbe est la position obtenue.
-let octoRot = 0;
-// serrage d'une partie du corps (s : 0 = tête, 1 = pieds) à la phase ph du corps
-function octoC(s, ph) {
-  const a = 0.3, d = S.wave === 'tete' ? s : 1 - s; let u = ph - (S.lag / 100) * d; u -= Math.floor(u);
-  return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a));
+// La forme : un seul geste réglable, phase 0 = milieu de la tenue en haut.
+// tenue en haut → descente (douce) → tenue au fond → remontée (avec son
+// élan : fort au départ ou fort à l'arrivée) → tenue en haut. Chaque passage
+// part et arrive avec une pente nulle : jamais de V ni d'angle.
+const ss3 = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+function gesture(u) {
+  const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M, R = M - D, p = Math.pow(2, S.el / 100);
+  u -= Math.floor(u);
+  if (u < ht / 2) return 1; u -= ht / 2;
+  if (u < D) return 1 - ss3(u / D); u -= D;
+  if (u < hb) return 0; u -= hb;
+  if (u < R) return ss3(Math.pow(u / R, p));
+  return 1;
 }
-function pieuvreTab() {
-  const a = 0.3, lag = S.lag / 100, M = 4 * N;
-  const C = (s, ph) => { const d = S.wave === 'tete' ? s : 1 - s; let u = ph - lag * d; u -= Math.floor(u); return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a)); };
-  const SS = []; for (let k = 0; k <= 20; k++) SS.push(k / 20);
-  const w = s => 0.15 + 0.85 * (1 - sm(S.push === 'tete' ? s : 1 - s));
-  const W = SS.reduce((q, s) => q + w(s), 0);
-  const cb = ph => SS.reduce((q, s) => q + w(s) * C(s, ph), 0) / W;
-  const T = [], G = [];
-  for (let i = 0; i < M; i++) { const ph = i / M; T.push(Math.max(0, (cb(ph + 0.5 / M) - cb(ph - 0.5 / M)) * M)); G.push((1 - cb(ph)) ** 2 + 0.05); }
-  const k = T.reduce((x, y) => x + y) / G.reduce((x, y) => x + y);
-  const P = []; let x = 0;
-  for (let i = 0; i < M; i++) { P.push(x); x += (T[i] - k * G[i]) / M; }
+// Décalage de l'onde : le corps (tête = 0 … pieds = 1) fait le même geste,
+// chaque partie un peu plus tard que la précédente ; la tête compte le plus.
+// Ce qu'on joue est la somme : d'un bloc à 0 %, une onde qui s'étire le long
+// du corps (serpent) quand le décalage augmente.
+let waveRot = 0;
+const segW = s => 0.15 + 0.85 * (1 - sm(s));
+function bodyTab() {
+  const t = new Float32Array(N), lag = S.lag / 100, K = 20;
+  let W = 0; for (let k = 0; k <= K; k++) W += segW(k / K);
+  for (let i = 0; i < N; i++) {
+    let v = 0;
+    for (let k = 0; k <= (lag ? K : 0); k++) v += segW(k / K) * gesture(i / N - lag * k / K);
+    t[i] = lag ? v / W : v / segW(0);
+  }
   let mn = Infinity, mx = -Infinity, im = 0;
-  P.forEach((v, i) => { if (v < mn) mn = v; if (v > mx) { mx = v; im = i; } });
-  octoRot = im / M;      // phase du corps = phase du geste + octoRot
-  const t = new Float32Array(N);
-  for (let i = 0; i < N; i++) t[i] = (P[(i * 4 + im) % M] - mn) / (mx - mn);
-  roundTab(t, 0.06);
-  // les retournements sont ronds en bas comme en haut (pente nulle)
-  for (let i = 0; i < N; i++) t[i] = t[i] * t[i] * (3 - 2 * t[i]);
-  return t;
+  t.forEach((v, i) => { if (v < mn) mn = v; if (v > mx) { mx = v; im = i; } });
+  waveRot = im / N;      // le sommet du geste joué revient à la phase 0
+  const o = new Float32Array(N);
+  for (let i = 0; i < N; i++) o[i] = (t[(i + im) % N] - mn) / (mx - mn || 1);
+  return o;
 }
 // Arrondit les retournements (jamais de V ni d'angle) : 3 passes de moyenne
 // glissante circulaire (≈ courbe en cloche), puis remise à l'échelle 0 … 1.
@@ -374,61 +386,15 @@ function roundTab(t, frac) {
   for (let i = 0; i < N; i++) t[i] = (t[i] - mn) / (mx - mn);
   return t;
 }
-// Succion : la bouche descend en douceur (relâchée), marque un court temps
-// au fond, puis remonte en aspirant : lent au départ, le vide augmente et
-// ça accélère jusqu'au bout, tenu un instant, puis ça relâche.
-function succionTab() {
-  const t = new Float32Array(N);
-  for (let i = 0; i < N; i++) {
-    const u = i / N;
-    let y;
-    if (u < 0.06) y = 1;                                  // tenu au bout
-    else if (u < 0.40) y = 1 - sm((u - 0.06) / 0.34);     // descente douce
-    else if (u < 0.48) y = 0;                             // au fond
-    else if (u < 0.94) { const q = (u - 0.48) / 0.46; y = sm(q) * (0.35 + 0.65 * q); y = Math.min(1, y / 1); }
-    else y = 1;
-    t[i] = y;
-  }
-  return roundTab(t, 0.04);
-}
-const TABS = { pieuvre: null, succion: null, baleine: null, v161: null };
-const CYC = { pieuvre: 1, succion: 1, baleine: 1, v161: 2 };
-// 1.61 : la courbe du préréglage Va-et-vient de la version 1.61, telle
-// quelle (spline Catmull-Rom), en Alternance : la courbe, puis la même jouée
-// à l'envers. La table couvre donc deux impulsions.
-const CURVE161 = [{x:0,y:1},{x:0.3,y:0.9},{x:0.42,y:0},{x:0.5,y:0.08},{x:0.68,y:0.6},{x:0.86,y:0.9},{x:1,y:1}];
-function crY(pts, x) {
-  let seg = 0;
-  for (let i = 0; i < pts.length - 1; i++) if (x < pts[i + 1].x) { seg = i; break; }
-  const p0 = pts[Math.max(0, seg - 1)], p1 = pts[seg], p2 = pts[seg + 1], p3 = pts[Math.min(pts.length - 1, seg + 2)];
-  const t = (x - p1.x) / (p2.x - p1.x), t2 = t * t, t3 = t2 * t;
-  const y = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
-  return Math.max(0, Math.min(1, y));
-}
-function v161Tab() {
-  const t = new Float32Array(N);
-  for (let i = 0; i < N; i++) { const u = i / N; t[i] = u < 0.5 ? crY(CURVE161, u * 2) : crY(CURVE161, 2 - u * 2); }
-  return roundTab(t, 0.03);   // arrondit la pointe là où le geste se retourne
-}
+const cyc = () => S.alt ? 2 : 1;
 const PRESET161 = { flo: 520, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6, rman: 0.5 };
-// Baleine : une ondulation ronde et régulière, sans plateau ni chute. La
-// descente est longue et égale (part « Descente » du cycle), la remontée plus
-// courte ; chaque moitié est une demi-onde (cosinus) : vitesse nulle en haut
-// et en bas, puis elle augmente et diminue en douceur.
-function baleineTab() {
-  const t = new Float32Array(N), dn = 0.62;
-  for (let i = 0; i < N; i++) {
-    const u = i / N, w = u < dn ? 0.5 * u / dn : 0.5 + 0.5 * (u - dn) / (1 - dn);
-    t[i] = 0.5 + 0.5 * Math.cos(2 * Math.PI * w);
-  }
-  return t;
-}
 const HINT = {
-  pieuvre: 'Serrage rapide qui pousse vers le bout, puis retour lent et souple.',
-  succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
-  v161: 'La forme de la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. La choisir remet ses réglages : 520 → 650 Hz, profondeur 16 %, rythme de 0,40 à 0,60 Hz.',
-  baleine: 'Ondulation ronde et régulière : longue descente égale, remontée plus courte, jamais de chute.'
+  pieuvre: 'Pieuvre : longue tenue au moment fort, descente puis remontée vers le bout ; le reste est réglable ci-dessous.',
+  succion: 'Succion : descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
+  baleine: 'Baleine : ondulation ronde et régulière, longue descente, remontée plus courte, sans tenue.',
+  v161: 'Comme la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. Ce modèle remet aussi 520 → 650 Hz, profondeur 16 %, rythme 0,40 à 0,60 Hz.'
 };
+const isModel = () => MKEYS.every(k => S[k] === MODELS[S.shape][k]);
 
 // ---------- Moteur audio ----------
 // Une seule porteuse sinus, la même sur les deux canaux. Pendant chaque
@@ -594,40 +560,25 @@ const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
-// « Adoucir le creux » : la forme est lissée puis remise à pleine hauteur.
-// Les côtés du creux descendent, le fond s'élargit : un U au lieu d'un V,
-// une descente et une remontée plus lentes (puissance pour baisser les côtés). Même effet sur toutes les formes.
+// La table jouée : le geste du corps, en alternance s'il le faut (le geste
+// puis le même à l'envers : deux impulsions), puis le creux (largeur,
+// côtés, hauteur). Même pipeline pour tous les modèles.
 const playCache = {};
-// Descente : on étire le temps de la descente (du sommet au fond du creux)
-// et on raccourcit d'autant la remontée. Aux deux retournements la pente est
-// nulle, donc la courbe reste lisse.
-function descWarp(src, k) {
-  let im = 0, iv = 0;
-  for (let i = 0; i < N; i++) { if (src[i] > src[im]) im = i; if (src[i] < src[iv]) iv = i; }
-  const s0 = ((iv - im + N) % N) / N, s1 = s0 + (0.85 - s0) * k, t = new Float32Array(N);
-  if (s0 <= 0 || s0 >= 0.85) return src.slice();
-  for (let i = 0; i < N; i++) {
-    const u = i / N, w = u < s1 ? u * s0 / s1 : s0 + (u - s1) * (1 - s0) / (1 - s1);
-    const x = (w * N + im) % N, j = x | 0, f = x - j;
-    t[(i + im) % N] = src[j] + (src[(j + 1) % N] - src[j]) * f;
-  }
-  return t;
-}
 function playTab() {
-  const key = [S.shape, S.soft, S.vh, S.vc, S.desc].join(':'), src = TABS[S.shape];
-  if (playCache.src !== src || playCache.key !== key) {
-    const t = S.desc > 0 && CYC[S.shape] === 1 ? descWarp(src, S.desc / 100) : src.slice();
-    if (S.soft > 0) roundTab(t, 0.3 * S.soft / 100 / CYC[S.shape]);   // largeur
+  const key = [S.dsc, S.ht, S.hb, S.el, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
+  if (playCache.key !== key) {
+    const b = bodyTab(), c = cyc();
+    const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < 0.5 ? 2 * u : 2 - 2 * u) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
+    if (S.soft > 0) roundTab(t, 0.3 * S.soft / 100 / c);   // largeur
     const g = Math.pow(2, S.vc / 100), h = S.vh / 100;
     // forme des côtés (g > 1 : côtés abaissés, fond en U ; g < 1 : V pointu),
     // puis hauteur : le creux ne descend que jusqu'à h
     for (let i = 0; i < N; i++) t[i] = 1 - h * (1 - Math.pow(t[i], g));
-    Object.assign(playCache, { src, key, t });
+    Object.assign(playCache, { key, t });
   }
   return playCache.t;
 }
-function sendTab() { send({ tab: playTab().slice(), p: { cyc: CYC[S.shape] } }); }
-TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab(); TABS.baleine = baleineTab(); TABS.v161 = v161Tab();
+function sendTab() { send({ tab: playTab().slice(), p: { cyc: cyc() } }); }
 async function initAudio() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -737,21 +688,23 @@ const fr = x => x.toFixed(2).replace('.', ',');
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
   document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.mode)));
-  $('shapeVal').textContent = S.shape === 'v161' ? 'comme 1.61' : S.shape;
+  const NM = { pieuvre: 'Pieuvre', succion: 'Succion', baleine: 'Baleine', v161: '1.61' };
+  $('shapeVal').textContent = NM[S.shape] + (isModel() ? '' : ' (ajusté)');
   $('shapeHint').textContent = HINT[S.shape];
   $('softVal').textContent = S.soft + ' %';
   $('vhVal').textContent = S.vh + ' %';
   $('vcVal').textContent = S.vc === 0 ? 'naturelle' : S.vc < 0 ? 'pointue' : 'en U';
-  $('descVal').textContent = S.shape === 'v161' ? 'sans effet sur 1.61' : S.desc ? '+' + S.desc + ' %' : 'comme la forme';
-  $('mShape').textContent = 'Creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen') + ' · ' + (S.vc < 0 ? 'pointu' : S.vc > 60 ? 'en U' : 'équilibré');
-  $('moveOff').hidden = S.shape === 'pieuvre';
-  document.querySelectorAll('#pf button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.pf)));
-  $('octoHint').textContent = S.pf === 'debut'
-    ? 'L\'onde part de la partie qui pousse le plus : la poussée part fort, puis s\'étire.'
-    : 'L\'onde finit par la partie qui pousse le plus : ça part doucement et finit fort.';
-  $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
-  $('mMove').textContent = S.shape !== 'pieuvre' ? 'Pieuvre seulement' : (S.pf === 'debut' ? 'Forte au début' : 'Forte à la fin') + (S.lag < 30 ? ' · Bloc' : ' · Onde');
-  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'desc', 'amp']) { $(k).value = S[k]; fill($(k)); }
+  $('dscVal').textContent = S.dsc + ' % du mouvement';
+  $('htVal').textContent = S.ht ? S.ht + ' % du cycle' : 'aucune';
+  $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
+  $('elVal').textContent = Math.abs(S.el) < 10 ? 'régulier' : S.el < 0 ? 'fort au départ' : 'fort à l\'arrivée';
+  $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
+  $('alt').checked = S.alt;
+  $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté') + ' · creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen');
+  $('octHint').textContent = S.lag
+    ? 'Orange : la tête ; bleu : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
+    : 'Tout le corps bouge d\'un bloc : la tête et les pieds sont confondus. Monte le décalage pour qu\'une onde parcoure le corps.';
+  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'el', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -786,13 +739,12 @@ function sync() {
     : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
-document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; if (S.shape === 'v161') Object.assign(S, PRESET161); sendTab(); changed(); }));
+document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; Object.assign(S, MODELS[S.shape]); if (S.shape === 'v161') Object.assign(S, PRESET161); frame.mx = null; sendTab(); changed(); }));
 document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
-function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
-document.querySelectorAll('#pf button').forEach(b => b.addEventListener('click', () => { S.pf = b.dataset.v; S.wave = 'tete'; S.push = S.pf === 'debut' ? 'tete' : 'pieds'; rebuild(); changed(); }));
-let lagT = null, softT = 0;
-for (const k of ['soft', 'vh', 'vc', 'desc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
-$('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
+let shapeT = 0;
+const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
+for (const k of ['soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'el', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
+$('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
@@ -870,7 +822,7 @@ function frame() {
   if (!frame.mx) frame.mx = {};
   // vitesse de fréquence maximale du geste (Hz/s) pour régler le serrement
   const rNow = playing && clock.base ? clock.base : rMid(), key = S.shape + rNow.toFixed(2) + S.flo + S.fhi;
-  if (!frame.mx[key]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 1) / 400) - look(i / 400)) * 400); frame.mx[key] = (m || 1) * Math.abs(S.fhi - S.flo || 1) * rNow / CYC[S.shape]; }
+  if (!frame.mx[key]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 1) / 400) - look(i / 400)) * 400); frame.mx[key] = (m || 1) * Math.abs(S.fhi - S.flo || 1) * rNow / cyc(); }
   const sqRaw = Math.min(1, Math.abs(slope) / (playing ? frame.mx[key] : 1) * (playing ? 1 : 0)), sq = playing ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
   const now = performance.now() / 1000;
   const sx = 22, sw = W * 0.6 - 30, sy = H * 0.5, sr = Math.min(22, H * 0.11);
@@ -942,31 +894,33 @@ function frame() {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, gy + gh * Am * (1 - e), 4, 0, 7); g.fill();
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
   g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
-  g.textAlign = 'center'; g.fillText(CYC[S.shape] > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
+  g.textAlign = 'center'; g.fillText(cyc() > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
   // variations : ce qui est joué maintenant
   const vh = $('variHint');
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
   else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' % · ampleur ' + Math.round((clock.A || 1) * 100) + ' %';
   else vh.textContent = 'Petits écarts à chaque cycle ; la fréquence et l\'effort dérivent lentement.';
-  // pieuvre : serrage de la tête (orange) et des pieds (bleu) sur un cycle
-  if (S.shape === 'pieuvre' && $('oct').clientWidth > 0) {
+  // le corps : geste de la tête (orange) et des pieds (bleu), sur un geste
+  if ($('oct').clientWidth > 0) {
     const oc = $('oct'), og = oc.getContext('2d'), OW = oc.clientWidth, OH = oc.clientHeight;
     if (oc.width !== Math.round(OW * d)) { oc.width = Math.round(OW * d); oc.height = Math.round(OH * d); }
     og.setTransform(d, 0, 0, d, 0, 0); og.clearRect(0, 0, OW, OH);
     const pl = 8, pt = 16, w = OW - 16, hh = OH - 34;
     og.strokeStyle = '#2c3442'; og.lineWidth = 1; og.strokeRect(pl, pt, w, hh);
-    const bph = ph + octoRot;
-    [[0, '#ff8a5c', 'tête'], [1, '#4f8cff', 'pieds']].forEach(([sp, col, lab]) => {
+    // position dans le geste (en alternance, l'aller puis le retour du même geste)
+    const gp = cyc() > 1 ? (ph < 0.5 ? 2 * ph : 2 - 2 * ph) : ph;
+    const segs = S.lag ? [[1, '#4f8cff', 'pieds'], [0, '#ff8a5c', 'tête']] : [[0, '#ff8a5c', 'tout le corps']];
+    segs.forEach(([sp, col, lab]) => {
       og.strokeStyle = col; og.lineWidth = 2.5; og.beginPath();
       let best = -1, bu = 0;
-      for (let i = 0; i <= 160; i++) { const u = i / 160, c = octoC(sp, bph - ph + u); if (c > best) { best = c; bu = u; } const y = pt + hh * (1 - c); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y); }
+      for (let i = 0; i <= 160; i++) { const u = i / 160, c = gesture(u + waveRot - S.lag / 100 * sp); if (c > best + 1e-6) { best = c; bu = u; } const y = pt + hh * (1 - c); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y); }
       og.stroke();
       og.fillStyle = col; og.font = '600 12px system-ui'; og.textAlign = 'center';
-      og.fillText(lab, pl + Math.max(18, Math.min(w - 18, w * bu)), pt - 4);
+      og.fillText(lab, pl + Math.max(30, Math.min(w - 30, w * bu)), pt - 4);
     });
-    og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
-    og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('serré', pl + 4, pt + 13);
-    og.fillText('gonflé', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText('un cycle →', pl + w, OH - 4);
+    og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * gp, pt); og.lineTo(pl + w * gp, pt + hh); og.stroke();
+    og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('fort', pl + 4, pt + 13);
+    og.fillText('repos', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText('un geste →', pl + w, OH - 4);
   }
   // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
   const rh = $('rateHint'), live = playing && clock.mode;
