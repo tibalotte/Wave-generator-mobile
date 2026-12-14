@@ -845,6 +845,11 @@
                 <input type="range" class="hs-range" id="spBot" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Ça s'efface</span><span>Ça reste</span></div>
             </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spSponge">Spongieux</label><span class="sp-val" id="spSpongeVal"></span></div>
+                <input type="range" class="hs-range" id="spSponge" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Ferme</span><span>Souple, ça s'enfonce</span></div>
+            </div>
         <details class="sp-more" id="spMore">
             <summary>Réglages du niveau</summary>
             <div class="sp-more-body">
@@ -1049,6 +1054,11 @@
                             <label for="vvBot">Présence au fond</label>
                             <input type="range" class="hs-range" id="vvBot" min="0" max="100" step="5">
                             <span class="hs-val" id="vvBotVal"></span>
+                        </div>
+                        <div class="vv-line">
+                            <label for="vvSponge">Spongieux</label>
+                            <input type="range" class="hs-range" id="vvSponge" min="0" max="100" step="5">
+                            <span class="hs-val" id="vvSpongeVal"></span>
                         </div>
                         <label class="var-target-label vv-opt">
                             <input type="checkbox" class="toggle-ios" id="vvSwapOn" aria-label="Pieuvre et Succion selon l'allure : la courbe dessinée quand c'est lent, son miroir quand c'est rapide">
@@ -1611,7 +1621,7 @@ const defaultState = {
     vvPauseOn: false, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
-    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0,
+    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0, vvSponge: 0,
     vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
     // Position stéréo liée au geste (v1.53)
     stFollow: false, stAmt: 80, stInvert: false,
@@ -1675,6 +1685,7 @@ function loadState() {
     state.vvDeepAmt    = Math.max(0, Math.min(100, state.vvDeepAmt ?? 30));
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
     state.vvBot        = Math.max(0, Math.min(100, state.vvBot ?? (state.vvOn ? 50 : 0)));
+    state.vvSponge     = Math.max(0, Math.min(100, state.vvSponge ?? 0));
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
     state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
@@ -1801,7 +1812,8 @@ const BUILTIN_PRESETS = [
         varRythmOn: false, varDepthOn: false, varFreqOn: true, varFreqDepth: 10,
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
-        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50,
+        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50, vvSponge: 60,
+        varHesOn: true, varHesDepth: 35,
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
@@ -1869,6 +1881,7 @@ function applyPreset(ps, name) {
     if (ps.vvOn === undefined) state.vvOn = false;
     ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn', 'vvFlipArc'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
     if (ps.vvBot === undefined) state.vvBot = 0;
+    if (ps.vvSponge === undefined) state.vvSponge = 0;
     if (ps.varEndOn === undefined) state.varEndOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -2594,6 +2607,7 @@ const MOD_TABLE_SIZE = 4096;
 const MOD_XFADE = 0.025; // fondu enchaîné (s) entre ancienne et nouvelle table
 let modGain = null, modXfadeEnd = 0, modOscFading = null;
 function updateModBuffer() {
+    spongeTab = null;               // la courbe a changé : le ressort est recalculé
     if (!ctx) return;
     if (engine === 'worklet') {
         const tab = new Float32Array(MOD_TABLE_SIZE);
@@ -2985,9 +2999,52 @@ function sampleCustomCurve(t) {
 // est jouée deux fois moins vite pour que chaque pulsation garde la durée du
 // Rythme, et la synchro du pan est doublée pour rester calée sur les pulsations.
 function envCycles() { return state.envAlt ? 2 : 1; }
-function sampleEnv(ph) {
+function sampleEnvRaw(ph) {
     if (!state.envAlt) return sampleCustomCurve(ph);
     return ph < 0.5 ? sampleCustomCurve(ph * 2) : sampleCustomCurve(2 - ph * 2);
+}
+// v1.76 : Spongieux. Le geste passe dans un ressort amorti (masse-ressort,
+// amortissement ζ) : il suit la courbe avec un peu de retard, s'enfonce un
+// peu plus loin à chaque retournement puis revient en douceur, comme dans
+// une matière souple. C'est un filtre du 2e ordre : tout reste lisse, sans
+// à-coup. Calculé une fois par table (régime périodique), puis remis à
+// l'échelle de la courbe (mêmes minimum et maximum).
+let spongeTab = null, spongeKey = '';
+const SPONGE_N = 512;
+function spongeAmt() { return state.vvOn ? (state.vvSponge || 0) / 100 : 0; }
+function buildSpongeTab() {
+    const s = spongeAmt(), N = SPONGE_N, raw = new Float32Array(N);
+    for (let i = 0; i < N; i++) raw[i] = sampleEnvRaw(i / N);
+    const zeta = 0.8 - 0.5 * s;                         // 0,8 (ferme) … 0,3 (très souple)
+    const w = 2 * Math.PI * (5 - 2.2 * s) * envCycles(); // ressort : 5 … 2,8 oscillations par pulsation
+    const sub = 4, dt = 1 / (N * sub);
+    let x = raw[0], v = 0;
+    const out = new Float32Array(N);
+    for (let rep = 0; rep < 4; rep++) for (let i = 0; i < N; i++) {
+        const a0 = raw[i], a1 = raw[(i + 1) % N];
+        for (let k = 0; k < sub; k++) {
+            const tgt = a0 + (a1 - a0) * k / sub;
+            v += (w * w * (tgt - x) - 2 * zeta * w * v) * dt;   // Euler semi-implicite
+            x += v * dt;
+        }
+        if (rep === 3) out[i] = x;
+    }
+    let rmin = 1, rmax = 0, omin = Infinity, omax = -Infinity;
+    for (let i = 0; i < N; i++) { rmin = Math.min(rmin, raw[i]); rmax = Math.max(rmax, raw[i]); omin = Math.min(omin, out[i]); omax = Math.max(omax, out[i]); }
+    const k = omax - omin > 1e-6 ? (rmax - rmin) / (omax - omin) : 1;
+    for (let i = 0; i < N; i++) out[i] = Math.max(0, Math.min(1, rmin + (out[i] - omin) * k));
+    // mélange : à faible réglage on garde surtout la courbe d'origine
+    const m = Math.min(1, s * 1.6);
+    for (let i = 0; i < N; i++) out[i] = raw[i] + (out[i] - raw[i]) * m;
+    return out;
+}
+function sampleEnv(ph) {
+    const s = spongeAmt();
+    if (!s) return sampleEnvRaw(ph);
+    const key = s + '|' + (state.envAlt ? 1 : 0);
+    if (!spongeTab || key !== spongeKey) { spongeKey = key; spongeTab = buildSpongeTab(); }
+    const x = (((ph % 1) + 1) % 1) * SPONGE_N, i = x | 0, f = x - i;
+    return spongeTab[i] + (spongeTab[(i + 1) % SPONGE_N] - spongeTab[i]) * f;
 }
 function modRateHz() { return state.rythm / envCycles() * (vv ? vv.mul : 1); }
 function panSyncMult() {
@@ -3911,6 +3968,7 @@ const VV_SLIDERS = [
     { id: 'vvDepthFast', key: 'vvDepthFast', fmt: v => `${v} %`,     parse: parseInt },
     { id: 'vvChange',    key: 'vvChange',    fmt: v => `~${v} s`,    parse: parseInt },
     { id: 'vvBot',       key: 'vvBot',       fmt: v => +v === 0 ? 'aucune' : `${v} %`, parse: parseInt },
+    { id: 'vvSponge',    key: 'vvSponge',    fmt: v => +v === 0 ? 'ferme' : `${v} %`, parse: parseInt },
     { id: 'vvRandom',    key: 'vvRandom',    fmt: v => +v === 0 ? 'aucun' : `${v} %`, parse: parseInt },
     { id: 'vvPauseRate', key: 'vvPauseRate', fmt: v => `${String(v).replace('.', ',')} /min`, parse: parseFloat },
     { id: 'vvPauseLen',  key: 'vvPauseLen',  fmt: v => `~${String(v).replace('.', ',')} s`, parse: parseFloat },
@@ -3972,6 +4030,7 @@ function initVaEtVient() {
             state[d.key] = d.parse(String(Math.max(mn, Math.min(mx, Math.round(v / st) * st)).toFixed(2)));
             syncVvSlider(d); saveState();
             if (d.key === 'vvBot' && audioInit) updateAudioParams();
+            if (d.key === 'vvSponge') { updateModBuffer(); if (audioInit) { updatePanBuffer(); updateAudioParams(); } }
         };
         r.addEventListener('input', () => set(d.parse(r.value)));
         // − / + de part et d'autre du curseur (lignes compactes)
@@ -4337,6 +4396,8 @@ const SIMPLE_CTLS = [
       fmt: v => `jusqu'à ${v} %` },
     { id: 'spBot', get: () => state.vvBot, set: v => { state.vvBot = v; if (audioInit) updateAudioParams(); },
       fmt: v => v === 0 ? 'aucune' : `${v} %` },
+    { id: 'spSponge', get: () => state.vvSponge, set: v => { state.vvSponge = v; updateModBuffer(); if (audioInit) { updatePanBuffer(); updateAudioParams(); } },
+      fmt: v => v === 0 ? 'ferme' : v < 40 ? 'un peu' : v < 75 ? 'souple' : 'très souple' },
     { id: 'spRandom', get: () => state.vvRandom, set: v => { state.vvRandom = v; },
       fmt: v => v === 0 ? 'régulier' : `imprévu ${v} %` },
     { id: 'spPause', get: () => state.vvPauseOn ? state.vvPauseRate : 0,
@@ -5073,7 +5134,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.75';
+const APP_VERSION = '1.76';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
