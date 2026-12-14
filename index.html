@@ -3541,7 +3541,7 @@ function tickVariation(ts) {
 //   rythme     = lent × (rapide / lent)^x  (progression perçue régulière)
 //   profondeur = au plus lent → au plus rapide, linéaire en x
 // Tout ce qui suit est progressif : aucun changement d'un coup.
-var vv = { t: 0, p: null, x: 0.5, shown: 0, mul: 1,
+var vv = { t: 0, p: null, x: 0.5, tr: null, shown: 0, mul: 1,
     // arrêt : 'idle' | 'decel' | 'hold' | 'accel'
     pause: 'idle', pT0: 0, pT: 1, pEnd: 0, pauseNext: 0,
     arcT: 0, flipT: 0, flip: 0,
@@ -3561,8 +3561,11 @@ function vvTrendNow() {
     const a = state.vvArcOn ? vvArcTrend(vv.arcT) : 0;
     return Math.max(-100, Math.min(100, state.vvTrend + a));
 }
+// Le hasard se promène autour du milieu ; la Tendance (Allure) s'applique
+// ensuite directement sur l'allure, avec un glissé de ~2 s (v1.62 : avant,
+// elle ne tirait que les prochains points, il fallait ~20 s pour l'entendre).
 function vvNextStep(prev) {
-    const mean = 0.5 + 0.42 * vvTrendNow() / 100;
+    const mean = 0.5;
     const next = prev + (Math.random() * 2 - 1) * 0.6 * vvImp() + (mean - prev) * 0.3;
     return Math.max(0, Math.min(1, next));
 }
@@ -3572,7 +3575,7 @@ function vvSetMul(m) {
     if (audioInit) updateAudioParams();
 }
 function vvReset() {
-    vv.p = null; vv.t = 0; vv.arcT = 0; vv.flipT = 0; vv.flip = 0;
+    vv.p = null; vv.t = 0; vv.tr = null; vv.arcT = 0; vv.flipT = 0; vv.flip = 0;
     vv.pauseNext = vv.deepNext = 0;
     vv.pause = 'idle'; vv.deep = false; vv.deepAmt = 0;
     vvSetMul(1);
@@ -3668,13 +3671,19 @@ function vvValues(x) {
 }
 function tickVaEtVient(ts, dt) {
     if (!vv.p) {
-        const start = Math.max(0, Math.min(1, 0.5 + 0.42 * state.vvTrend / 100));
+        const start = 0.5;
         vv.p = [start, start, vvNextStep(start), 0]; vv.p[3] = vvNextStep(vv.p[2]); vv.t = 0;
     }
     vv.t += dt / state.vvChange;
     while (vv.t >= 1) { vv.t -= 1; vv.p.shift(); vv.p.push(vvNextStep(vv.p[2])); }
     const [p0, p1, p2, p3] = vv.p, t = vv.t, t2 = t * t, t3 = t2 * t;
-    vv.x = Math.max(0, Math.min(1, 0.5 * (2*p1 + (-p0 + p2)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t2 + (-p0 + 3*p1 - 3*p2 + p3)*t3)));
+    const xr = 0.5 * (2*p1 + (-p0 + p2)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t2 + (-p0 + 3*p1 - 3*p2 + p3)*t3);
+    // Tendance : décale le centre et resserre le hasard vers les bords
+    const trT = vvTrendNow() / 100;
+    if (vv.tr === null) vv.tr = trT;
+    vv.tr += (trT - vv.tr) * Math.min(1, dt / 2);
+    const tr = vv.tr;
+    vv.x = Math.max(0, Math.min(1, 0.5 + 0.48 * tr + (xr - 0.5) * (1 - 0.55 * Math.abs(tr))));
     const held = vvEvents(ts, dt);
     const v = vvValues(vv.x);
     if (vv.deepAmt > 0) {
@@ -5041,7 +5050,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.61';
+const APP_VERSION = '1.62';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
