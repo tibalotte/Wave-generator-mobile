@@ -8,7 +8,7 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
 
 ### Layout (v2.13)
 
-The page follows the layout mock-up: a **pilot column** (Impulsion, the shaft-and-ring drawing, Intensité, Rythme, session bar, Démarrer / Figer) and **panels**: Pilotage automatique, Forme de l'impulsion, Mouvement de la pieuvre, Fréquences et profondeur, Sortie audio. On a computer (≥ 900 px) the pilot column stays in view and all panels are open (2 × 2 grid); on a phone the panels are accordions, one open at a time, and Démarrer / Figer sit in a fixed bottom bar. Shortcuts: Space = start / stop, F = Figer, ↑ ↓ = intensity ± 2 %. The intensity slider only moves by dragging its knob.
+The page follows the layout mock-up: a **pilot column** (Impulsion, the shaft-and-ring drawing, Intensité, Rythme, session bar, Démarrer / Figer) and **panels**: Pilotage automatique, Forme de l'impulsion, Mouvement de la pieuvre, Fréquences et profondeur, Sortie audio. On a computer (≥ 900 px) the pilot column stays in view and all panels are open (2 × 2 grid); on a phone the panels are accordions, one open at a time, and Démarrer / Figer sit in a fixed bottom bar. Since v2.21, on a phone the drawing (shaft, ring and cycle curve) stays pinned at the top of the screen; the panels scroll underneath. Shortcuts: Space = start / stop, F = Figer, ↑ ↓ = intensity ± 2 %. The intensity slider only moves by dragging its knob.
 
 New in v2.13 (all off by default except Automatique, so the sound is unchanged until you touch them):
 - **Manuel / Automatique**: Manuel = one fixed pace (glided to slowly); Automatique = the plateau-and-glide range (bar with the current pace).
