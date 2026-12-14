@@ -273,6 +273,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="hint" id="depthHint"></div>
         </div>
         <div class="ctl">
+          <div class="row"><label class="name" for="amp">Ampleur selon le rythme</label><span class="val" id="ampVal"></span></div>
+          <input type="range" id="amp" min="0" max="100" step="5">
+          <div class="ends"><span>Toujours la même</span><span>Rapide = court</span></div>
+          <div class="hint" id="ampHint"></div>
+        </div>
+        <div class="ctl">
           <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
           <input type="range" id="flo" min="300" max="1000" step="5">
         </div>
@@ -301,12 +307,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.13';
+const APP_VERSION = '2.14';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, soft: 40, vh: 100, vc: 50,
-  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, desc: 0 };
+  mode: 'auto', rman: 0.3, trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, desc: 0, amp: 60 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -315,7 +321,7 @@ S.soft = num(S.soft, 40, 0, 100); S.vh = num(S.vh, 100, 20, 100); S.vc = num(S.v
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin; delete S.down;
 S.rman = num(S.rman, 0.3, 0.1, 1); S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
-S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.desc = num(S.desc, 0, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
+S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.desc = num(S.desc, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); if (S.mode !== 'manual') S.mode = 'auto'; S.ramp = !!S.ramp;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
@@ -433,7 +439,8 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6 };
+      this.A = 1;
       this.ts = 0; this.sp = 0; this.wlo = 0.2; this.whi = 0.4; this.stopNext = false; this.stopT = 0; this.sf = 1; this.deepNow = false;
       this.rc = 0.2; this.mode = 'hold'; this.mt = 0; this.md = 10; this.r0 = 0.2; this.r1 = 0.2; this.bots = [0.5];
       this.f = 550; this.d = 0.2; this.v = 0;
@@ -521,14 +528,20 @@ function dspSource() {
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 0.9) * this.s.dm * this.dD) - this.d) * k;
-        const ft = q.flo + this.fo + (q.fhi - q.flo) * this.s.fm * this.dD * e;
+        // ampleur selon le rythme (comme un poisson ou une pieuvre qui nage) :
+        // plus le rythme est rapide, plus le geste est court. Pleine ampleur
+        // jusqu'à 0,25 Hz, puis × (0,25 / rythme)^k ; le moment fort reste en haut,
+        // c'est le creux qui remonte.
+        this.A = Math.max(0.25, Math.min(1, Math.pow(0.25 / Math.max(0.05, base), 1.2 * p.amp)));
+        const span = (q.fhi - q.flo) * this.s.fm * this.dD;
+        const ft = q.flo + this.fo + span - span * this.A * (1 - e);
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
         L[i] = s; if (R) R[i] = s;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
     }
     msg(m) {
       if (m.tab) {
@@ -560,7 +573,7 @@ const man = () => S.mode === 'manual';
 const rLo = () => man() ? S.rman : S.rlo, rHi = () => man() ? S.rman : S.rhi;
 const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: man() ? 0 : S.trend, ramp: !man() && S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
-  stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0 });
+  stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // « Adoucir le creux » : la forme est lissée puis remise à pleine hauteur.
@@ -720,7 +733,7 @@ function sync() {
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
   $('mMove').textContent = S.shape !== 'pieuvre' ? 'Pieuvre seulement' : (S.wave === 'tete' ? 'Tête → pieds' : 'Pieds → tête') + (S.lag < 30 ? ' · Bloc' : ' · Onde');
-  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'desc']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'desc', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -740,6 +753,11 @@ function sync() {
   $('floVal').textContent = S.flo + ' Hz';
   $('fhiVal').textContent = S.fhi + ' Hz';
   $('mFreq').textContent = S.flo + '–' + S.fhi + ' Hz · ' + S.depth + ' %';
+  const aAt = r => Math.round(100 * Math.max(0.25, Math.min(1, Math.pow(0.25 / r, 1.2 * S.amp / 100))));
+  $('ampVal').textContent = S.amp ? S.amp + ' %' : 'aucune';
+  $('ampHint').textContent = S.amp
+    ? 'Comme un poisson qui nage : plus le rythme est rapide, plus le geste est court (le creux de fréquence remonte, le moment fort reste en haut). Ampleur à ' + fr(rLo()) + ' Hz : ' + aAt(rLo()) + ' %' + (rLo() !== rHi() ? ', à ' + fr(rHi()) + ' Hz : ' + aAt(rHi()) + ' %.' : '.')
+    : 'Le geste garde toute son ampleur, quel que soit le rythme.';
   $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
   $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
   const dAt = r => Math.min(60, S.depth * Math.pow(0.5 / r, 0.9));
@@ -757,7 +775,7 @@ for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button')
 let lagT = null, softT = 0;
 for (const k of ['soft', 'vh', 'vc', 'desc']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
@@ -898,17 +916,19 @@ function frame() {
     g.fillStyle = 'rgba(169,196,255,.9)'; g.font = '11px system-ui'; g.textAlign = 'right';
     g.fillText('intensité', gx + gw - 4, gy + gh * dg * 0.5 + 4);
   }
+  // ampleur selon le rythme : le geste joué est plus court quand c'est rapide
+  const Am = playing && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
   g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
-  for (let i = 0; i <= 100; i++) { const y = gy + gh * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
+  for (let i = 0; i <= 100; i++) { const y = gy + gh * Am * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
   g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, gy + gh * (1 - e), 4, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, gy + gh * Am * (1 - e), 4, 0, 7); g.fill();
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
   g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
   g.textAlign = 'center'; g.fillText(CYC[S.shape] > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
   // variations : ce qui est joué maintenant
   const vh = $('variHint');
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
-  else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' %';
+  else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' % · ampleur ' + Math.round((clock.A || 1) * 100) + ' %';
   else vh.textContent = 'Petits écarts à chaque cycle ; la fréquence et l\'effort dérivent lentement.';
   // pieuvre : serrage de la tête (orange) et des pieds (bleu) sur un cycle
   if (S.shape === 'pieuvre' && $('oct').clientWidth > 0) {

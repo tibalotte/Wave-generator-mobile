@@ -17,6 +17,7 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 - **Montée sur la séance** (5–45 min): the pace window moves from the slow end (Calme) to the fast end (Sommet, at 70 % of the session) then partly back (Retour); a dot shows the progress.
 - **Arrêts au moment fort**: now and then (up to 30 % of cycles) the motion slows smoothly to a stop at the top of the stroke, holds 1.5–4 s, then resumes.
 - **Coups profonds**: now and then (up to 25 % of cycles) a fuller stroke: deeper dip (× 1.4) and wider frequency span (× 1.3), depth still capped at 60 %.
+- **Ampleur selon le rythme** (v2.14, Fréquences et profondeur panel, 0–100 %, default 60 %): like a fish or an octopus swimming, the faster the pace, the shorter the stroke. Full span up to 0.25 Hz, then the frequency span is multiplied by (0.25 / pace)^(1.2 × setting), never below 25 %. The strong moment (top frequency) stays; the bottom of the dip comes up. The ring travel and the cycle graph shrink with it. (The amplitude depth already followed the pace since v2.4.)
 - **Descente** (replaces the Baleine-only slider, which is now fixed at 62 %): stretches the time from the top to the bottom of the dip, up to 85 % of the cycle, and shortens the climb accordingly. No effect on 1.61 (two pulses per table).
 
 ### Controls
