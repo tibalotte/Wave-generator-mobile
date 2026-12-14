@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.34: honest round-trip hint
+
+- Below 100 %, the *Fréquence en aller-retour* hint now gives the real values: how low the frequency goes during the descent and how high it comes back at rest (the bump). At 100 % it goes all the way to *Fréquence au repos* halfway and back to *Fréquence au moment fort* at rest.
+
 ## Version 2.33: frequency round trip
 
 - **Fréquence en aller-retour** (Fréquences et profondeur panel, 0–100 %, default 0, reset by the models). At 100 % the frequency no longer follows the gesture from the strong moment to rest. It starts at *Fréquence au moment fort*, reaches *Fréquence au repos* halfway down the descent, comes back to the strong-moment frequency at rest, then does the same round trip on the way up. Swap the two frequencies to get the opposite.

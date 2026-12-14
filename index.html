@@ -358,7 +358,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.33';
+const APP_VERSION = '2.34';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -855,9 +855,13 @@ function sync() {
     : 'Seule la fréquence varie.';
   $('restVal').textContent = S.rest + ' %';
   $('foldVal').textContent = S.fold ? S.fold + ' %' : 'non';
-  $('foldHint').textContent = S.fold
-    ? `La fréquence part de ${S.fhi} Hz au moment fort, touche ${S.flo} Hz au milieu de la descente, revient à ${S.fhi} Hz au repos, puis refait l'aller-retour en remontant. Le milieu suit la forme de la courbe. Le geste (intensité, anneau) ne change pas.`
-    : 'La fréquence suit le geste : moment fort → repos.';
+  // valeurs réelles selon le pourcentage : le plus bas atteint et le retour au repos
+  const fm = S.fold / 100, fuS = x => x + fm * (0.5 + 0.5 * Math.cos(2 * Math.PI * x) - x);
+  let uMin = 1; for (let i = 0; i <= 200; i++) uMin = Math.min(uMin, fuS(i / 200));
+  const fAt = u => Math.round(S.flo + (S.fhi - S.flo) * u);
+  $('foldHint').textContent = !S.fold ? 'La fréquence suit le geste : moment fort → repos.'
+    : S.fold === 100 ? `La fréquence part de ${S.fhi} Hz au moment fort, touche ${S.flo} Hz au milieu de la descente, revient à ${S.fhi} Hz au repos, puis refait l'aller-retour en remontant. Le milieu suit la forme de la courbe. Le geste (intensité, anneau) ne change pas.`
+    : `À ${S.fold} % : la fréquence descend jusqu'à environ ${fAt(uMin)} Hz pendant la descente, puis remonte à ${fAt(fuS(0))} Hz au repos (la bosse). À 100 %, elle toucherait ${S.flo} Hz à mi-descente et reviendrait à ${S.fhi} Hz au repos. Le geste (intensité, anneau) ne change pas.`;
   const dCap = S.vol > S.rest ? 100 * (1 - (S.rest / S.vol) ** 2) : 0;
   $('restHint').textContent = (S.vol <= S.rest
     ? `Intensité (${S.vol} %) au seuil ou dessous : pas de creux, seule la fréquence bouge.`
