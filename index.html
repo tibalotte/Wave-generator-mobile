@@ -99,6 +99,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
   <div class="row" style="margin-top:10px"><label class="name" for="vari">Variations d'un cycle à l'autre</label><span class="val" id="variVal"></span></div>
   <input type="range" id="vari" min="0" max="100" step="5">
   <div class="ends"><span>Toujours pareil</span><span>Plus humain</span></div>
+  <div class="hint" id="variHint"></div>
   <div class="row" style="margin-top:10px"><label class="name" for="arcMin">Montée et descente</label><span class="val" id="arcMinVal"></span></div>
   <input type="range" id="arcMin" min="0" max="20" step="1">
   <div class="ends"><span>Non</span><span>Lente (20 min)</span></div>
@@ -107,21 +108,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <div class="ctl">
   <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
-  <input type="range" id="depth" min="0" max="100" step="5">
-  <div class="ends"><span>Fréquence seule</span><span>Silence au repos</span></div>
+  <input type="range" id="depth" min="0" max="60" step="2">
+  <div class="hint" id="depthHint"></div>
+  <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
 </div>
 </main>
 <div class="bar"><button type="button" id="play">▶ Démarrer</button></div>
 
 <script>
 {
-const APP_VERSION = '2.3';
+const APP_VERSION = '2.4';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, arcMin: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
+S.depth = Math.max(0, Math.min(60, +S.depth || 0));
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
@@ -202,8 +205,11 @@ function dspSource() {
       this.p = { vol: 0, rate: 0.5, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, arcMin: 0 };
       this.f = 550; this.d = 0.2; this.v = 0;
       // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
-      this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.s = { rm: 1, dm: 1, fm: 1 };
-      this.arcT = 0; this.arc = 0.5; this.r = 0.5; }
+      this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.dR = 1; this.dD = 1; this.s = { rm: 1, dm: 1, fm: 1 };
+      this.arcT = 0; this.arc = 0.5; this.r = 0.5; this.t = 0; this.fo = 0;
+      // dérive lente : sommes de sinus lents (30 à 90 s), phases au hasard, toujours lisse
+      this.dr = [0, 1, 2].map(() => [0, 1, 2].map(() => ({ f: 1 / (30 + 60 * Math.random()), ph: Math.random() * 6.283 }))); }
+    drift(j) { let v = 0; for (const o of this.dr[j]) v += Math.sin(6.283 * o.f * this.t + o.ph); return v / 2.2; }
     look(t, ph) { const n = t.length, x = ph * n, i = x | 0, f = x - i; return t[i % n] + (t[(i + 1) % n] - t[i % n]) * f; }
     newCycle() {
       const p = this.p, rnd = () => Math.random() * 2 - 1;
@@ -234,22 +240,25 @@ function dspSource() {
         if (P > 0 && p.on) { this.arcT += 1 / sr; if (this.arcT >= P) this.arcT -= P; }
         const lvl = P > 0 ? this.arcLevel(this.arcT / P) : 0.5;
         this.arc = lvl;
-        const arcRate = P > 0 ? 0.85 + 0.3 * lvl : 1, arcDepth = P > 0 ? 0.75 + 0.5 * lvl : 1;
+        const arcRate = P > 0 ? 0.85 + 0.3 * lvl : 1;
+        if ((i & 63) === 0) { this.t += 64 / sr; this.dR = 1 + 0.18 * p.vari * this.drift(0); this.fo = 18 * p.vari * this.drift(1); this.dD = 1 + 0.25 * p.vari * this.drift(2); }
         // hésitation : la course ralentit en douceur autour du repos
         let dist = Math.abs(this.mph - this.bot); dist = Math.min(dist, 1 - dist);
         const w = 0.13, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
-        const r = p.rate * this.s.rm * arcRate / (1 + this.c.hk * bump);
+        const r = p.rate * this.dR * this.s.rm * arcRate / (1 + this.c.hk * bump);
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * k;
-        this.d += (Math.min(1, p.depth * this.s.dm * arcDepth) - this.d) * k;
-        const ft = p.flo + (p.fhi - p.flo) * this.s.fm * e;
+        // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
+        const base = p.rate * this.dR * this.s.rm * arcRate; this.base = base;
+        this.d += (Math.min(0.6, p.depth * Math.pow(0.5 / base, 0.9) * this.s.dm * this.dD) - this.d) * k;
+        const ft = p.flo + this.fo + (p.fhi - p.flo) * this.s.fm * e;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
         L[i] = s; if (R) R[i] = s;
       }
-      return { ph: this.mph, r: this.r, arc: this.arc, arcT: this.arcT };
+      return { ph: this.mph, r: this.r, arc: this.arc, arcT: this.arcT, base: this.base, fo: this.fo, d: this.d };
     }
     msg(m) {
       if (m.tab) {
@@ -345,7 +354,11 @@ function sync() {
   $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
   $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
   $('arcMinVal').textContent = S.arcMin ? S.arcMin + ' min' : 'non';
-  $('depthVal').textContent = S.depth ? S.depth + ' % (' + (S.depth >= 100 ? 'silence' : (20 * Math.log10(1 - S.depth / 100)).toFixed(0) + ' dB') + ' au repos)' : 'aucune';
+  const dNow = Math.min(60, S.depth * Math.pow(0.5 / S.rate, 0.9));
+  $('depthVal').textContent = S.depth ? Math.round(dNow) + ' %' : 'aucune';
+  $('depthHint').textContent = S.depth
+    ? `Réglée pour 0,50 /s (${S.depth} %). Elle diminue toute seule quand le rythme accélère et augmente quand il ralentit, jusqu'à 60 % au plus. Au repos : ${(20 * Math.log10(1 - dNow / 100)).toFixed(0)} dB.`
+    : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; sendTab(); changed(); }));
@@ -425,7 +438,8 @@ function frame() {
   }
   // anneau : serre et brille selon le serrement et le moment fort
   // l'anneau brille selon l'intensité réellement jouée (Profondeur)
-  const amp = 1 - (S.depth / 100) * (1 - e);
+  const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / (clock.r && playing ? Math.max(clock.r, S.rate * 0.7) : S.rate), 0.9));
+  const amp = 1 - dEff * (1 - e);
   const tight = Math.max(sq, 0.6 * e * (playing ? 1 : 0.5));
   g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
   g.lineWidth = 5 + 8 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 26 * tight) * amp : 0;
@@ -439,11 +453,12 @@ function frame() {
   g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, gy, gw, gh);
   // intensité (Profondeur) : courbe claire en pointillés, même échelle haut = plein
   if (S.depth > 0) {
+    const dg = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / S.rate, 0.9));
     g.strokeStyle = 'rgba(169,196,255,.75)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath();
-    for (let i = 0; i <= 100; i++) { const y = gy + gh * (S.depth / 100) * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
+    for (let i = 0; i <= 100; i++) { const y = gy + gh * dg * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
     g.stroke(); g.setLineDash([]);
     g.fillStyle = 'rgba(169,196,255,.9)'; g.font = '11px system-ui'; g.textAlign = 'right';
-    g.fillText('intensité', gx + gw - 4, gy + gh * (S.depth / 100) * 0.5 + 4);
+    g.fillText('intensité', gx + gw - 4, gy + gh * dg * 0.5 + 4);
   }
   g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= 100; i++) { const y = gy + gh * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
@@ -452,6 +467,11 @@ function frame() {
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
   g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
   g.textAlign = 'center'; g.fillText('un cycle', gx + gw / 2, H - 6);
+  // variations : ce qui est joué maintenant
+  const vh = $('variHint');
+  if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
+  else if (playing && clock.base) vh.textContent = 'Maintenant : ' + clock.base.toFixed(2).replace('.', ',') + ' /s · ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' %';
+  else vh.textContent = 'Petits écarts à chaque cycle, et le rythme, la fréquence et la profondeur dérivent lentement.';
   // séance : où on en est
   const ah = $('arcHint');
   if (!S.arcMin) ah.textContent = 'Le rythme et la profondeur montent doucement, tiennent, puis redescendent.';

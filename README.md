@@ -16,12 +16,12 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
   - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
 - **Naturel** (v2.2), all light and smooth:
   - *Hésitation avant l'impulsion*: the motion slows down gently around the rest point before each push, by a different amount each cycle (sometimes almost none).
-  - *Variations d'un cycle à l'autre*: each new cycle draws small random changes (cycle length ± 7 %, depth ± 15 %, frequency span ± 10 % at 100 %), followed smoothly (1.2 s) so nothing jumps.
-  - *Montée et descente*: a slow session arc (1–20 min): rhythm (×0.85 → ×1.15) and depth (×0.75 → ×1.25) rise, hold at the top, go back down, hold at the bottom, and repeat. Intensity is not changed.
+  - *Variations*: each new cycle draws small random changes (cycle length ± 7 %, depth ± 15 %, frequency span ± 10 % at 100 %), followed smoothly (1.2 s). Since v2.4 the rhythm (± 18 %), both frequencies (± 18 Hz) and the depth (± 25 %) also drift slowly (sums of 30–90 s sines). A live line shows the values being played.
+  - *Montée et descente*: a slow session arc (1–20 min): the rhythm (×0.85 → ×1.15) rises (and the depth follows it down), hold at the top, go back down, hold at the bottom, and repeat. Intensity is not changed.
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
 - **Rythme**: pulses per second (0.1–1.5).
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
-- **Profondeur**: how much the amplitude also dips at rest, 0–100 % (0 = frequency only, 100 % = silence at rest); the value also shows the dip in dB. Since v2.3 the ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
+- **Profondeur** (v2.4): how much the amplitude dips at rest, set for 0.5 pulse/s (0–60 %). It adjusts itself to the pace: depth × (0.5 / rhythm)^0.9, never above 60 %, so faster means shallower and the sensation never drops out. The ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
 
 Both channels get the same signal. Parameter changes are smoothed (50 ms), and switching pulse shape crossfades over 0.4 s.
 
