@@ -107,15 +107,15 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <div class="ctl">
   <div class="row"><label class="name" for="depth">Profondeur</label><span class="val" id="depthVal"></span></div>
-  <input type="range" id="depth" min="0" max="50" step="1">
-  <div class="ends"><span>Fréquence seule</span><span>L'intensité suit aussi</span></div>
+  <input type="range" id="depth" min="0" max="100" step="5">
+  <div class="ends"><span>Fréquence seule</span><span>Silence au repos</span></div>
 </div>
 </main>
 <div class="bar"><button type="button" id="play">▶ Démarrer</button></div>
 
 <script>
 {
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -242,7 +242,7 @@ function dspSource() {
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * k;
-        this.d += (Math.min(0.8, p.depth * this.s.dm * arcDepth) - this.d) * k;
+        this.d += (Math.min(1, p.depth * this.s.dm * arcDepth) - this.d) * k;
         const ft = p.flo + (p.fhi - p.flo) * this.s.fm * e;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
@@ -345,7 +345,7 @@ function sync() {
   $('hesVal').textContent = S.hes ? S.hes + ' %' : 'aucune';
   $('variVal').textContent = S.vari ? S.vari + ' %' : 'aucune';
   $('arcMinVal').textContent = S.arcMin ? S.arcMin + ' min' : 'non';
-  $('depthVal').textContent = S.depth ? S.depth + ' %' : 'aucune';
+  $('depthVal').textContent = S.depth ? S.depth + ' % (' + (S.depth >= 100 ? 'silence' : (20 * Math.log10(1 - S.depth / 100)).toFixed(0) + ' dB') + ' au repos)' : 'aucune';
 }
 function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; sendTab(); changed(); }));
@@ -424,9 +424,11 @@ function frame() {
     g.beginPath(); g.ellipse(x, sy, 4 + 2 * (1 - q), sr * (1.12 + 0.3 * (1 - q)), 0, 0, 7); g.stroke();
   }
   // anneau : serre et brille selon le serrement et le moment fort
+  // l'anneau brille selon l'intensité réellement jouée (Profondeur)
+  const amp = 1 - (S.depth / 100) * (1 - e);
   const tight = Math.max(sq, 0.6 * e * (playing ? 1 : 0.5));
-  g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,1)`;
-  g.lineWidth = 5 + 8 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? 8 + 20 * tight : 0;
+  g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
+  g.lineWidth = 5 + 8 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 26 * tight) * amp : 0;
   g.beginPath(); g.ellipse(rx, sy, 6 + 4 * (1 - tight), sr * (1.38 - 0.3 * tight), 0, 0, 7); g.stroke(); g.shadowBlur = 0;
   g.fillStyle = '#8b95a7'; g.font = '600 12px system-ui'; g.textAlign = 'left';
   g.fillText('bout', sx, sy + sr + 22); g.textAlign = 'right'; g.fillText('fond', sx + sw, sy + sr + 22);
@@ -435,6 +437,14 @@ function frame() {
   // forme du cycle, avec le point qui avance
   const gx = W * 0.64, gw = W * 0.36 - 12, gy = 18, gh = H - 40;
   g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, gy, gw, gh);
+  // intensité (Profondeur) : courbe claire en pointillés, même échelle haut = plein
+  if (S.depth > 0) {
+    g.strokeStyle = 'rgba(169,196,255,.75)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath();
+    for (let i = 0; i <= 100; i++) { const y = gy + gh * (S.depth / 100) * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
+    g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(169,196,255,.9)'; g.font = '11px system-ui'; g.textAlign = 'right';
+    g.fillText('intensité', gx + gw - 4, gy + gh * (S.depth / 100) * 0.5 + 4);
+  }
   g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= 100; i++) { const y = gy + gh * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
   g.stroke();

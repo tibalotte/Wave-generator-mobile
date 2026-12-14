@@ -21,7 +21,7 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
 - **Intensité**: volume. Jumps over 12 % are refused; − / + step by 1 % (faster when held).
 - **Rythme**: pulses per second (0.1–1.5).
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
-- **Profondeur**: how much the amplitude also dips at rest (0 = frequency only).
+- **Profondeur**: how much the amplitude also dips at rest, 0–100 % (0 = frequency only, 100 % = silence at rest); the value also shows the dip in dB. Since v2.3 the ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
 
 Both channels get the same signal. Parameter changes are smoothed (50 ms), and switching pulse shape crossfades over 0.4 s.
 
