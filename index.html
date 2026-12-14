@@ -54,6 +54,9 @@ select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px s
     <button type="button" data-v="v161">1.61</button>
   </div>
   <div class="hint" id="shapeHint"></div>
+  <div class="row" style="margin-top:12px"><label class="name" for="soft">Adoucir le creux</label><span class="val" id="softVal"></span></div>
+  <input type="range" id="soft" min="0" max="100" step="5">
+  <div class="ends"><span>Creux serré (en V)</span><span>Creux large et doux</span></div>
   <div id="bal">
     <div class="row" style="margin-top:16px"><label class="name" for="down">Descente</label><span class="val" id="downVal"></span></div>
     <input type="range" id="down" min="50" max="80" step="2">
@@ -134,14 +137,15 @@ select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px s
 
 <script>
 {
-const APP_VERSION = '2.10';
+const APP_VERSION = '2.11';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, down: 62 };
+const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, down: 62, soft: 40 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
+S.soft = Math.max(0, Math.min(100, Number.isFinite(+S.soft) ? +S.soft : 40));
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -363,7 +367,24 @@ const params = () => ({ vol: (S.vol / 100) ** 2, rlo: S.rlo, rhi: S.rhi, flo: S.
   hes: S.hes / 100, vari: S.vari / 100 });
 const rMid = () => (S.rlo + S.rhi) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
-function sendTab() { send({ tab: TABS[S.shape].slice(), p: { cyc: CYC[S.shape] } }); }
+// « Adoucir le creux » : la forme est lissée puis remise à pleine hauteur.
+// Les côtés du creux descendent, le fond s'élargit : un U au lieu d'un V,
+// une descente et une remontée plus lentes (puissance pour baisser les côtés). Même effet sur toutes les formes.
+const playCache = {};
+function playTab() {
+  const key = S.shape + ':' + S.soft, src = TABS[S.shape];
+  if (playCache.src !== src || playCache.key !== key) {
+    const t = src.slice();
+    if (S.soft > 0) {
+      const k = S.soft / 100, g = 1 + k;
+      roundTab(t, 0.3 * k / CYC[S.shape]);
+      for (let i = 0; i < N; i++) t[i] = Math.pow(t[i], g);   // abaisse les côtés : fond en U
+    }
+    Object.assign(playCache, { src, key, t });
+  }
+  return playCache.t;
+}
+function sendTab() { send({ tab: playTab().slice(), p: { cyc: CYC[S.shape] } }); }
 TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab(); TABS.baleine = baleineTab(); TABS.v161 = v161Tab();
 async function initAudio() {
   if (ctx) return;
@@ -466,13 +487,14 @@ function sync() {
   $('bal').hidden = S.shape !== 'baleine';
   $('downVal').textContent = S.down + ' % du cycle';
   $('shapeHint').textContent = HINT[S.shape];
+  $('softVal').textContent = S.soft ? S.soft + ' %' : 'aucun';
   $('octo').hidden = S.shape !== 'pieuvre';
   for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
   $('octoHint').textContent = S.wave === S.push
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag + ' % · ' + (S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux');
-  for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'down', 'soft']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   const fr = x => x.toFixed(2).replace('.', ',');
   $('rateVal').textContent = S.rlo === S.rhi ? fr(S.rlo) + ' /s, constant' : 'de ' + fr(S.rlo) + ' à ' + fr(S.rhi) + ' /s';
@@ -493,6 +515,8 @@ document.querySelectorAll('#shape button').forEach(b => b.addEventListener('clic
 function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
 let lagT = null, downT = null;
+let softT = 0;
+$('soft').addEventListener('input', e => { S.soft = +e.target.value; changed(); clearTimeout(softT); softT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); });
 $('down').addEventListener('input', e => { S.down = +e.target.value; changed(); clearTimeout(downT); downT = setTimeout(() => { TABS.baleine = baleineTab(); frame.mx = null; if (S.shape === 'baleine') sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
@@ -522,7 +546,7 @@ function frame() {
   const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
-  const tab = TABS[S.shape];
+  const tab = playTab();
   const look = p => { const x = p * N, i = x | 0, f = x - i; return tab[i % N] + (tab[(i + 1) % N] - tab[i % N]) * f; };
   // Ce qui est dessiné = ce qu'on entend : les valeurs réellement jouées par
   // le moteur (fréquence, intensité, position dans le geste), prises au
