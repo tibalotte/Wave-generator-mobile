@@ -77,6 +77,13 @@ select{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--l
 #hold.on{background:var(--hold);color:#111;border-color:var(--hold)}
 #hold:disabled{opacity:.38;cursor:not-allowed}
 button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #a9c4ff;outline-offset:2px}
+/* Téléphone : le dessin (tige, anneau, courbe d'un cycle) reste toujours
+   visible en haut ; tout le reste défile dessous. */
+@media (max-width:899px){
+  .pilot{display:contents}
+  #viz{position:sticky;top:0;z-index:20;box-shadow:0 0 0 6px var(--bg),0 8px 14px 6px var(--bg)}
+  .octWrap{position:static;margin-top:0}
+}
 @media (min-width:900px){
   body{padding-bottom:24px}
   .app{max-width:1240px;padding:0 24px}
@@ -321,7 +328,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.20';
+const APP_VERSION = '2.21';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
