@@ -23,11 +23,22 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 
 ### Controls
 
-- **Impulsion**: the pulse shape over one cycle.
-  - *Pieuvre*: octopus jet propulsion. A contraction wave runs along the body; the squeeze pushes toward the tip, then the body glides back while it refills. Both turnarounds are rounded (zero slope), never a V.
-    - *Poussée* (v2.15, replaces *Onde* and *Poussée* of v2.1): *Forte au début* or *Forte à la fin*. The four old combinations only gave two different curves (flipping the body head ↔ feet gives the same result), so one choice is kept: the part that pushes hardest squeezes first (strong push that then stretches) or last (soft start, strong finish). Old settings are converted.
-    - *Décalage de l'onde* (v2.1, renamed in v2.9): the delay between head and feet, 10–90 % of a cycle, from almost all at once (octopus jet) to a wave running along the whole body (snake), which gives a longer, rounder push. Since v2.9 a small graph shows the squeeze of the head (orange) and of the feet (blue) over one cycle (top = squeezed, water pushed out; bottom = filled), with a line following the heard sound; the gap between the two curves is the wave delay.
-  - *Succion*: the mouth goes down softly, rests briefly at the bottom, then pulls up while sucking (slow start, building, held at the tip).
+- **Modèle** (v2.18; before, *Impulsion* with four separate pulse shapes): Pieuvre, Succion, Baleine and 1.61 are now starting points of one adjustable gesture. Choosing one sets the *Le mouvement* sliders (1.61 also sets 520 → 650 Hz, depth 16 %, rhythm 0.4–0.6 Hz); then everything can be adjusted, and the name shows « (ajusté) ». The model values were fitted to the v2.17 curves (RMS difference 1–2 %), so each model sounds as before:
+
+  | Model | Descente | Tenue en haut | Tenue au fond | Élan | Alternance |
+  |---|---|---|---|---|---|
+  | Pieuvre | 62 % | 35 % | 7 % | −30 | no |
+  | Succion | 42 % | 12 % | 15 % | +10 | no |
+  | Baleine | 62 % | 0 | 0 | 0 | no |
+  | 1.61 | 26 % | 19 % | 4 % | −90 | yes |
+
+- **Forme de l'impulsion — Le mouvement** (v2.18), for every model. The gesture: hold at the top → descent → hold at the bottom → climb → hold at the top; every segment starts and ends with zero slope (never a V).
+  - *Descente*: share of the moving time spent going down (20–85 %); the climb gets the rest.
+  - *Tenue en haut* (0–50 % of the cycle) and *Tenue au fond* (0–30 %).
+  - *Élan de la remontée* (−100 … +100): strong at the start of the climb, even, or strong at the arrival (power 2^(x/100) on the climb's time).
+  - *Décalage de l'onde* (0–90 %, now for every model): the body (head … feet) makes the same gesture, each part a bit later, head weighted most; what is played is the sum, from all at once (0) to a wave running along the body (snake). A graph shows the head (orange) and feet (blue) gestures and the playing position. It replaces the v2.1–2.17 octopus-only settings (*Onde*, *Poussée*, *Décalage*).
+  - *Alternance*: the gesture, then the same played backwards (two pulses per table), as in 1.61.
+  - The v2.13 *Descente* stretch and the Baleine-only descent are replaced by *Descente* above.
 - **Le creux** (v2.12; v2.11 had a single *Adoucir le creux*), three settings applied to every shape, shown on the graph:
   - *Largeur* (0–100 %, default 40 %): the pulse is smoothed then brought back to full height, so the dip gets wider, with a slower descent and climb.
   - *Hauteur* (20–100 %, default 100 %): how far the dip goes down toward the rest values (frequency and amplitude).
