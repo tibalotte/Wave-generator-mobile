@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.26: stereo
+
+- **Stéréo** (Forme de l'impulsion panel, off by default): the left channel plays the gesture of the head, the right channel the same gesture of the feet, shifted by *Décalage gauche → droite* (−50 … +50 % of a cycle, default 25 %; positive = left first). Each channel has its own frequency and amplitude; at 50 % the two channels are in opposition. Turning stereo on or off and changing the shift glide in over about 2.5 s. In mono both channels stay identical. The stereo switch is kept when choosing a model; the panel graph shows the right channel dashed.
+
 ## Version 2.25: fades and personal settings
 
 - **Fades**: Démarrer fades the sound in over 4 s and Stop fades it out over 4 s (smoothstep). Pressing Démarrer again during a fade-out resumes from where it is, without a jump. The line under Intensité shows the fade progress.

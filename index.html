@@ -261,6 +261,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
         </div>
         <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
+        <div class="sub" style="margin-top:16px">Stéréo (deux canaux)</div>
+        <div class="ctl"><label class="tog"><span>Stéréo : la tête à gauche, les pieds à droite</span><input type="checkbox" id="st"></label></div>
+        <div class="ctl" id="soBox">
+          <div class="row"><label class="name" for="so">Décalage gauche → droite</label><span class="val" id="soVal"></span></div>
+          <input type="range" id="so" min="-50" max="50" step="5">
+          <div class="ends"><span>La droite d'abord</span><span>Ensemble</span><span>La gauche d'abord</span></div>
+          <div class="hint" id="soHint"></div>
+        </div>
       </div>
     </details>
 
@@ -308,12 +316,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.25';
+const APP_VERSION = '2.26';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -325,7 +333,7 @@ delete S.mode; delete S.rman; delete S.soft; delete S.vh; delete S.vc;
 S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.min(1, +S.rhi || 0.4));
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
-S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp;
+S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -409,7 +417,7 @@ const HINT = {
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
 // fréquences, sa profondeur et son rythme). L'intensité et la sortie audio
 // ne bougent pas. Tout arrive en douceur (le moteur fait glisser chaque valeur).
-const KEEP = ['vol', 'sink', 'mineName'];
+const KEEP = ['vol', 'sink', 'mineName', 'st'];
 const fullModel = m => Object.assign({}, DEF, MODELS[m], m === 'v161' ? PRESET161 : {}, { shape: m });
 const isModel = () => { const f = fullModel(S.shape); return Object.keys(f).every(k => KEEP.includes(k) || S[k] === f[k]); };
 
@@ -421,7 +429,8 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25 };
+      this.f2 = 550; this.cph2 = 0;
       this.A = 1;
       this.ts = 0; this.sp = 0; this.wlo = 0.2; this.whi = 0.4; this.stopNext = false; this.stopT = 0; this.sf = 1; this.deepNow = false;
       this.rc = 0.2; this.mode = 'hold'; this.mt = 0; this.md = 10; this.r0 = 0.2; this.r1 = 0.2; this.bots = [0.5];
@@ -487,13 +496,22 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so };
       const q = this.q;
       for (let i = 0; i < L.length; i++) {
-        let e = 0;
+        let e = 0, eR = 0;
         if (this.tab) {
-          e = this.look(this.tab, this.mph);
-          if (this.old && this.x < 1) { const xs = this.x * this.x * (3 - 2 * this.x); e = this.look(this.old, this.mph) * (1 - xs) + e * xs; this.x += 1 / (1.5 * sr); }
+          // stéréo : la droite (les pieds) fait le même geste, décalé de « so » ;
+          // q.st passe en douceur de 0 (mono) à 1 (stéréo)
+          const phR = this.mph - q.so / q.cyc;
+          e = this.look(this.tab, this.mph); eR = this.look(this.tab, phR - Math.floor(phR));
+          if (this.old && this.x < 1) {
+            const xs = this.x * this.x * (3 - 2 * this.x);
+            e = this.look(this.old, this.mph) * (1 - xs) + e * xs;
+            eR = this.look(this.old, phR - Math.floor(phR)) * (1 - xs) + eR * xs;
+            this.x += 1 / (1.5 * sr);
+          }
+          eR = e + (eR - e) * q.st;
         }
         // suiveurs lents (pas d'à-coup d'un cycle à l'autre)
         this.s.rm += (this.c.rm - this.s.rm) * ks; this.s.dm += (this.c.dm - this.s.dm) * ks; this.s.fm += (this.c.fm - this.s.fm) * ks;
@@ -515,6 +533,7 @@ function dspSource() {
         const gf = this.g * this.g * (3 - 2 * this.g);
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
+        q.st += (p.st - q.st) * kp; q.so += (p.so - q.so) * kp;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         this.d += (Math.min(0.6, q.depth * Math.pow(0.5 / base, 1.5 * q.amp) * this.s.dm * this.dD) - this.d) * k;
@@ -528,10 +547,16 @@ function dspSource() {
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * gf * (1 - this.d * (1 - e));
-        L[i] = s; if (R) R[i] = s;
+        // canal droit : même calcul avec son propre geste (identique en mono)
+        const ftR = q.flo + this.fo + span - span * this.A * (1 - eR);
+        this.f2 += (ftR - this.f2) * k * 4;
+        this.cph2 += this.f2 / sr; if (this.cph2 >= 1) this.cph2 -= 1;
+        const sR = Math.sin(2 * Math.PI * this.cph2) * this.v * gf * (1 - this.d * (1 - eR));
+        L[i] = s; if (R) R[i] = sR;
+        this.eR = eR;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
     }
     msg(m) {
       if (m.tab) {
@@ -581,7 +606,7 @@ let holding = false;
 const rLo = () => S.rlo, rHi = () => S.rhi;
 const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
-  stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100 });
+  stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
@@ -713,12 +738,16 @@ function sync() {
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
   for (const k of ['dA', 'dB', 'rA', 'rB']) $(k + 'Val').textContent = S[k] < 15 ? 'doux' : S[k] > 65 ? 'fort' : S[k] > 35 ? 'moyen' : 'plutôt doux';
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
-  $('alt').checked = S.alt;
+  $('alt').checked = S.alt; $('st').checked = S.st; $('soBox').hidden = !S.st;
+  $('soVal').textContent = S.so === 0 ? 'ensemble' : Math.abs(S.so) + ' % du cycle · ' + (S.so > 0 ? 'gauche d\'abord' : 'droite d\'abord');
+  $('soHint').textContent = S.so === 0
+    ? 'Les deux canaux font le même geste en même temps : comme en mono.'
+    : 'L\'onde part du canal ' + (S.so > 0 ? 'gauche (tête) et arrive au canal droit (pieds)' : 'droit (pieds) et arrive au canal gauche (tête)') + ' ' + Math.abs(S.so) + ' % du cycle plus tard. À 50 %, les deux canaux sont en opposition : l\'un est au fort quand l\'autre est au repos.';
   $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté');
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -799,8 +828,9 @@ let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
 for (const k of ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
+$('st').addEventListener('change', e => { S.st = e.target.checked; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
 // Intensité : pas de saut brusque. Seul le bouton du curseur se glisse
@@ -977,6 +1007,12 @@ function frame() {
     og.strokeStyle = '#4f8cff'; og.lineWidth = 3; og.beginPath();
     for (let i = 0; i <= 200; i++) { const y = pt + hh * (1 - look(i / 200)); i ? og.lineTo(pl + w * i / 200, y) : og.moveTo(pl, y); }
     og.stroke();
+    if (S.st && S.so) {   // stéréo : le canal droit, décalé
+      og.strokeStyle = '#a9c4ff'; og.lineWidth = 2; og.setLineDash([5, 4]); og.beginPath();
+      for (let i = 0; i <= 200; i++) { let u = i / 200 - S.so / 100 / cyc(); u -= Math.floor(u); const y = pt + hh * (1 - look(u)); i ? og.lineTo(pl + w * i / 200, y) : og.moveTo(pl, y); }
+      og.stroke(); og.setLineDash([]);
+      og.fillStyle = '#a9c4ff'; og.font = '11px system-ui'; og.textAlign = 'right'; og.fillText('pointillé : canal droit', pl + w - 4, pt + 13);
+    }
     og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
     og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('fort', pl + 4, pt + 13);
     og.fillText('repos', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText(two ? 'deux impulsions →' : 'un cycle →', pl + w, OH - 4);
