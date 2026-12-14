@@ -23,7 +23,7 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 
 ### Controls
 
-- **Modèle** (v2.18; before, *Impulsion* with four separate pulse shapes): Pieuvre, Succion, Baleine and 1.61 are now starting points of one adjustable gesture. Choosing one sets the *Le mouvement* sliders (1.61 also sets 520 → 650 Hz, depth 16 %, rhythm 0.4–0.6 Hz); then everything can be adjusted, and the name shows « (ajusté) ». The model values were fitted to the v2.17 curves (RMS difference 1–2 %), so each model sounds as before:
+- **Modèle** (v2.18; before, *Impulsion* with four separate pulse shapes): Pieuvre, Succion, Baleine and 1.61 are now starting points of one adjustable gesture. Choosing one sets the *Le mouvement* sliders (1.61 also sets 520 → 650 Hz, depth 16 %, rhythm 0.4–0.6 Hz). Since v2.22 a model is a complete setting: every other parameter (creux, frequencies, depth, amplitude, rhythm, automatic pilot, natural variations) also returns to its default value; only the intensity and the audio output are kept. All values glide in smoothly. Then everything can be adjusted, and the name shows « (ajusté) » as soon as any setting differs from the model. The model values were fitted to the v2.17 curves (RMS difference 1–2 %), so each model sounds as before:
 
   | Model | Tenue en haut | Descente | Descente départ / arrivée | Tenue au fond | Remontée départ / arrivée | Alternance |
   |---|---|---|---|---|---|---|
