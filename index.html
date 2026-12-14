@@ -670,6 +670,72 @@
         .sp-more > summary::before { content: '▸ '; }
         .sp-more[open] > summary::before { content: '▾ '; }
         .sp-more-body { display: flex; flex-direction: column; gap: 14px; padding: 0 10px 12px; }
+        /* v1.77 : barre fixe en bas (zone du pouce) */
+        #simplePage { padding-bottom: calc(env(safe-area-inset-bottom) + 96px) !important; }
+        .sp-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; display: flex; gap: 10px;
+            padding: 10px 16px calc(env(safe-area-inset-bottom) + 10px);
+            background: rgba(10,16,24,0.94); border-top: 1.5px solid var(--line); }
+        #simplePage[hidden] .sp-bar { display: none; }
+        .sp-bar .sp-play { flex: 2; min-height: 58px; }
+        .sp-hold { flex: 1; min-height: 58px; border-radius: 16px; border: 1.5px solid var(--line); background: rgba(255,255,255,0.08);
+            color: #fff; font-size: 1.05rem; font-weight: 800; cursor: pointer; }
+        .sp-hold[aria-pressed="true"] { background: #6a4bb8; border-color: #a58cf0; }
+        .sp-hold:disabled { opacity: 0.35; cursor: default; }
+        .sp-indent { margin: 12px 0 0 14px; padding-left: 12px; border-left: 2px solid var(--line); }
+        .sp-vol-line { display: flex; align-items: center; gap: 10px; }
+        .sp-vol-line .hs-range { flex: 1; }
+        .sp-step { width: 48px; height: 48px; flex: none; border-radius: 12px; border: 1.5px solid var(--line);
+            background: rgba(255,255,255,0.06); color: #fff; font-size: 1.5rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+        .sp-arc { margin-top: 12px; }
+        .sp-arc-track { position: relative; height: 6px; border-radius: 3px; background: linear-gradient(90deg, #2e5b7a 0%, #c2456f 75%, #2e5b7a 100%); }
+        .sp-arc-dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff;
+            box-shadow: 0 0 0 3px rgba(255,255,255,0.25); left: 0; }
+        .sp-arc-lbl { position: relative; height: 16px; margin-top: 4px; font-size: 0.75rem; color: var(--ink-soft); }
+        .sp-arc-lbl span { position: absolute; top: 0; }
+        .sp-arc-lbl span:first-child { left: 0; }
+        .sp-arc-lbl span:nth-child(2) { transform: translateX(-50%); }
+        .sp-arc-lbl span:last-child { right: 0; }
+        /* v1.77 : style de la maquette (sobre, accent bleu) */
+        #simplePage { --sp-accent: #4f8cff; --sp-surface: #181c23; --sp-surface2: #222833; --sp-border: #2c3442; --sp-muted: #8b95a7;
+            background: #0f1115 !important; }
+        #simplePage .sp-wrap { max-width: 480px; gap: 18px; }
+        #simplePage .sp-head { padding: 4px 0 12px; border-bottom: 1px solid var(--sp-border); }
+        #simplePage .sp-title { font-size: 1.05rem; font-weight: 600; }
+        #simplePage .sp-head .sp-full { border: none; background: none; color: var(--sp-accent); font-weight: 500; font-size: 0.9rem; padding: 6px 0; }
+        #simplePage .sp-ctl { background: none; border: none; padding: 0; }
+        #simplePage .sp-name { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--sp-muted); }
+        #simplePage .sp-val { font-size: 0.95rem; font-weight: 600; color: #eef1f6; font-variant-numeric: tabular-nums; }
+        #simplePage .sp-ends { font-size: 0.78rem; color: var(--sp-muted); }
+        #simplePage .seg-row { background: var(--sp-surface); border: 1px solid var(--sp-border); border-radius: 12px; padding: 4px; gap: 4px; }
+        #simplePage .seg-btn { background: transparent; border: none; color: var(--sp-muted); font-weight: 500; border-radius: 8px; min-height: 44px; }
+        #simplePage .seg-btn[aria-pressed="true"] { background: var(--sp-accent); color: #fff; font-weight: 600; }
+        #simplePage .sp-arc { background: var(--sp-surface); border: 1px solid var(--sp-border); border-radius: 10px; padding: 10px 12px; }
+        #simplePage .sp-arc-track { height: 4px; background: var(--sp-surface2); }
+        #simplePage .sp-arc-dot { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: var(--sp-accent); box-shadow: none; transition: left 0.25s linear; }
+        #simplePage .sp-indent { border-left-color: var(--sp-border); }
+        #simplePage .sp-more { background: var(--sp-surface); border: 1px solid var(--sp-border); border-radius: 12px; }
+        #simplePage .sp-more > summary { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.06em; color: #eef1f6; font-weight: 600; }
+        #simplePage .sp-more-body { border-top: 1px solid var(--sp-border); padding: 14px 16px 16px; gap: 20px; }
+        #simplePage .sp-step { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--sp-border); background: var(--sp-surface); font-size: 1.35rem; }
+        #simplePage .sp-viz { border-color: var(--sp-border); }
+        .sp-bar { background: rgba(15,17,21,0.94); border-top: 1px solid #2c3442; justify-content: center; }
+        .sp-bar .sp-play, .sp-bar .sp-hold { max-width: 300px; height: 50px; min-height: 50px; border-radius: 12px; font-size: 0.98rem; font-weight: 600; }
+        .sp-bar .sp-play { background: #4f8cff; }
+        .sp-bar .sp-play[aria-pressed="true"] { background: #e5484d; }
+        .sp-hold { background: #222833; border: 1px solid #2c3442; }
+        .sp-hold[aria-pressed="true"] { background: #f5a623; border-color: #f5a623; color: #111; }
+        #simplePage .hs-range::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(to right, #4f8cff var(--hs-fill, 50%), #222833 var(--hs-fill, 50%)); }
+        #simplePage .hs-range::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; background: #eef1f6; border: 2px solid #4f8cff; }
+        #simplePage #spVol::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -11px; background: #4f8cff; border-color: #fff; }
+        #simplePage .hs-range::-moz-range-track { height: 6px; background: #222833; }
+        #simplePage .hs-range::-moz-range-progress { height: 6px; background: #4f8cff; }
+        #simplePage .hs-range::-moz-range-thumb { width: 24px; height: 24px; background: #eef1f6; border: 2px solid #4f8cff; }
+        .sp-hint { font-size: 0.72rem; color: #8b95a7; margin-top: 4px; min-height: 1em; }
+        .sp-hint.warn { color: #f5a623; }
+        /* intensité : la piste ne réagit pas, seul le curseur se glisse */
+        #spVol { pointer-events: none; touch-action: none; }
+        #spVol::-webkit-slider-thumb { pointer-events: auto; }
+        #spVol::-moz-range-thumb { pointer-events: auto; }
         .sp-note { font-size: 0.78rem; color: var(--ink-soft); text-align: center; line-height: 1.4; }
         .vv-box { margin-top: 14px; padding: 10px 12px 12px; border: 1.5px solid var(--line); border-radius: 12px; background: rgba(255,255,255,0.03); }
         .vv-box .var-target-label { font-weight: 700; }
@@ -811,81 +877,80 @@
 <div id="simplePage" hidden role="dialog" aria-label="Mode simple">
     <div class="sp-wrap">
         <div class="sp-head">
-            <span class="sp-title">✨ Va-et-vient</span>
+            <span class="sp-title">Wave Generator</span>
             <button type="button" class="sp-full" id="simpleClose">Réglages complets ›</button>
         </div>
         <canvas id="spViz" class="sp-viz" role="img" aria-label="Représentation animée : anneau qui glisse sur une tige graduée en profondeur, et vague des dernières secondes"></canvas>
-        <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Play</button>
         <div class="sp-ctl">
             <div class="sp-row1"><span class="sp-name">Niveau</span><span class="sp-val" id="spLevelVal"></span></div>
             <div class="seg-row seg-row-3" id="spLevel" role="group" aria-label="Niveau de complexité du signal">
-                <button type="button" class="seg-btn" data-level="1" aria-label="Niveau 1, simple : Pieuvre inversée, rythme et profondeur liés, rien d'autre">1 · Simple</button>
-                <button type="button" class="seg-btn" data-level="2" aria-label="Niveau 2, vivant : plus l'Alternance Pieuvre Succion et des arrêts au moment fort">2 · Vivant</button>
-                <button type="button" class="seg-btn" data-level="3" aria-label="Niveau 3, riche : plus les coups profonds, la montée sur la séance et le retournement">3 · Riche</button>
+                <button type="button" class="seg-btn" data-level="1" aria-label="Niveau 1, simple : rythme et profondeur liés, rien d'autre">1 · Simple</button>
+                <button type="button" class="seg-btn" data-level="2" aria-label="Niveau 2, vivant : plus l'Alternance et des arrêts au moment fort">2 · Vivant</button>
+                <button type="button" class="seg-btn" data-level="3" aria-label="Niveau 3, riche : plus les coups profonds, la montée sur la séance et l'inversion">3 · Riche</button>
+            </div>
+            <div class="sp-arc" id="spArcProg" hidden aria-label="Progression de la séance">
+                <div class="sp-arc-track"><div class="sp-arc-dot" id="spArcDot"></div></div>
+                <div class="sp-arc-lbl"><span>Calme</span><span style="left:75%">Sommet</span><span>Retour</span></div>
             </div>
             <div class="sp-ends" style="margin-top:8px"><span id="spLevelHint"></span></div>
         </div>
-            <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><label class="sp-name" for="spVol">Intensité</label><span class="sp-val" id="spVolVal"></span></div>
+            <div class="sp-vol-line">
+                <button type="button" class="sp-step" id="spVolMinus" aria-label="Intensité : moins">−</button>
                 <input type="range" class="hs-range" id="spVol" min="0" max="100" step="1">
-                <div class="sp-ends"><span>Douce</span><span>Forte</span></div>
+                <button type="button" class="sp-step" id="spVolPlus" aria-label="Intensité : plus">+</button>
+            </div>
+            <div class="sp-hint" id="spVolHint">Glisser le bouton ou utiliser − / +</div>
+        </div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><label class="sp-name" for="spTrend">Allure</label><span class="sp-val" id="spTrendVal"></span></div>
+            <input type="range" class="hs-range" id="spTrend" min="-100" max="100" step="10">
+            <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
+        </div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
+            <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
+            <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
+        </div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><span class="sp-name">Sortie</span><span class="sp-val" id="spOutVal"></span></div>
+            <div class="seg-row seg-row-2" id="spOut" role="group" aria-label="Sortie mono ou stéréo">
+                <button type="button" class="seg-btn" data-out="mono">Mono</button>
+                <button type="button" class="seg-btn" data-out="stereo">Stéréo</button>
+            </div>
+            <div id="spStBox" class="sp-indent" hidden>
+                <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
+                <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
+                <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+            </div>
+        </div>
+        <details class="sp-more" id="spMore">
+            <summary>Réglages du niveau</summary>
+            <div class="sp-more-body">
+            <div class="sp-ctl">
+                <div class="sp-row1"><span class="sp-name">Forme de sensation</span><span class="sp-val" id="spSensVal"></span></div>
+                <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Forme de sensation">
+                    <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Montée : la même courbe à chaque cycle">Montée</button>
+                    <button type="button" class="seg-btn" data-sens="alt" aria-label="Alternance : la courbe puis son miroir, un cycle sur deux">Alternance</button>
+                    <button type="button" class="seg-btn" data-sens="allure" aria-label="Allure : la courbe quand c'est lent, son miroir quand c'est rapide">Allure</button>
+                </div>
             </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spTrend">Allure</label><span class="sp-val" id="spTrendVal"></span></div>
-                <input type="range" class="hs-range" id="spTrend" min="-100" max="100" step="10">
-                <div class="sp-ends"><span>Plus lent</span><span>Plus rapide</span></div>
-            </div>
-            <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
-                <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
-                <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
-            </div>
-            <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spBot">Présence au fond</label><span class="sp-val" id="spBotVal"></span></div>
+                <div class="sp-row1"><label class="sp-name" for="spBot">Creux du cycle</label><span class="sp-val" id="spBotVal"></span></div>
                 <input type="range" class="hs-range" id="spBot" min="0" max="100" step="5">
-                <div class="sp-ends"><span>Ça s'efface</span><span>Ça reste</span></div>
+                <div class="sp-ends"><span>S'efface</span><span>Reste présent</span></div>
             </div>
             <div class="sp-ctl">
                 <div class="sp-row1"><label class="sp-name" for="spSponge">Spongieux</label><span class="sp-val" id="spSpongeVal"></span></div>
                 <input type="range" class="hs-range" id="spSponge" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Ferme</span><span>Souple, ça s'enfonce</span></div>
             </div>
-        <details class="sp-more" id="spMore">
-            <summary>Réglages du niveau</summary>
-            <div class="sp-more-body">
-        <div class="sp-ctl">
-            <div class="sp-row1"><span class="sp-name">Sensation</span><span class="sp-val" id="spSensVal"></span></div>
-            <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Sensation : forme du geste">
-                <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Pieuvre inversée : la même courbe à chaque cycle">Pieuvre inversée</button>
-                <button type="button" class="seg-btn" data-sens="alt" aria-label="Alternance : Pieuvre inversée puis Succion inversée, un cycle sur deux">Alternance</button>
-                <button type="button" class="seg-btn" data-sens="allure" aria-label="Selon l'allure : Pieuvre inversée quand c'est lent, Succion inversée quand c'est rapide">Selon l'allure</button>
-            </div>
-        </div>
-        <div class="sp-ctl">
-            <div class="sp-row1"><span class="sp-name">Retournement ↕</span><span class="sp-val" id="spFlipModeVal"></span></div>
-            <div class="seg-row seg-row-3" id="spFlipMode" role="group" aria-label="Retournement : Pieuvre inversée vers Pieuvre">
-                <button type="button" class="seg-btn" data-fmode="off" aria-label="Pas de retournement">Non</button>
-                <button type="button" class="seg-btn" data-fmode="free" aria-label="Le retournement suit son propre rythme">À son rythme</button>
-                <button type="button" class="seg-btn" data-fmode="arc" aria-label="Le retournement suit la montée de la séance : Pieuvre inversée au calme, Pieuvre au sommet">Avec la montée</button>
-            </div>
-            <div id="spFlipBox" hidden>
-                <div id="spFlipFree">
-                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spFlip">Retournement</label><span class="sp-val" id="spFlipVal"></span></div>
-                    <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10" style="width:100%">
-                    <div class="sp-ends"><span>Souvent</span><span>Rarement</span></div>
-                </div>
-                <div id="spFlipArcBox" hidden>
-                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spArc">Durée de la séance</label><span class="sp-val" id="spArcVal"></span></div>
-                    <input type="range" class="hs-range" id="spArc" min="2" max="30" step="1" style="width:100%">
-                    <div class="sp-ends"><span>Courte</span><span>Longue</span></div>
-                    <div class="sp-ends" style="margin-top:8px"><span>Calme : Pieuvre inversée → sommet : Pieuvre → retour au calme</span></div>
-                </div>
-            </div>
-        </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><label class="sp-name" for="spRandom">Rythme</label><span class="sp-val" id="spRandomVal"></span></div>
+                <div class="sp-row1"><label class="sp-name" for="spRandom">Imprévu</label><span class="sp-val" id="spRandomVal"></span></div>
                 <input type="range" class="hs-range" id="spRandom" min="0" max="100" step="10">
-                <div class="sp-ends"><span>Régulier</span><span>Imprévu</span></div>
+                <div class="sp-ends"><span>Régulier</span><span>Imprévisible</span></div>
             </div>
             <div class="sp-ctl">
                 <div class="sp-row1"><label class="sp-name" for="spPause">Arrêts au moment fort</label><span class="sp-val" id="spPauseVal"></span></div>
@@ -898,21 +963,29 @@
                 <div class="sp-ends"><span>Jamais</span><span>Souvent</span></div>
             </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><span class="sp-name">Sortie</span><span class="sp-val" id="spOutVal"></span></div>
-                <div class="seg-row seg-row-2" id="spOut" role="group" aria-label="Sortie mono ou stéréo">
-                    <button type="button" class="seg-btn" data-out="mono">Mono</button>
-                    <button type="button" class="seg-btn" data-out="stereo">Stéréo</button>
+                <div class="sp-row1"><span class="sp-name">Inversion</span><span class="sp-val" id="spFlipModeVal"></span></div>
+                <div class="seg-row seg-row-3" id="spFlipMode" role="group" aria-label="Inversion de la courbe">
+                    <button type="button" class="seg-btn" data-fmode="off" aria-label="Pas d'inversion">Non</button>
+                    <button type="button" class="seg-btn" data-fmode="free" aria-label="L'inversion suit son propre rythme">Libre</button>
+                    <button type="button" class="seg-btn" data-fmode="arc" aria-label="L'inversion suit la montée de la séance">Avec la montée</button>
                 </div>
-                <div id="spStBox" hidden>
-                    <div class="sp-row1" style="margin-top:12px"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
-                    <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
-                    <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
-                    <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+                <div id="spFlipBox" class="sp-indent" hidden>
+                    <div class="sp-row1"><label class="sp-name" for="spFlip">Fréquence d'inversion</label><span class="sp-val" id="spFlipVal"></span></div>
+                    <input type="range" class="hs-range" id="spFlip" min="30" max="300" step="10">
+                    <div class="sp-ends"><span>Rare</span><span>Souvent</span></div>
                 </div>
+            </div>
+            <div class="sp-ctl" id="spArcBox" hidden>
+                <div class="sp-row1"><label class="sp-name" for="spArc">Durée de la séance</label><span class="sp-val" id="spArcVal"></span></div>
+                <input type="range" class="hs-range" id="spArc" min="2" max="30" step="1">
+                <div class="sp-ends"><span>Courte</span><span>Longue</span></div>
             </div>
             </div>
         </details>
-        <div class="sp-note">Tout change en douceur. Plus c'est lent, plus c'est profond. Choisis un niveau ; « Réglages du niveau » permet d'ajuster ce qu'il contient.</div>
+    </div>
+    <div class="sp-bar">
+        <button type="button" class="sp-play" id="spPlay" aria-pressed="false">▶ Démarrer</button>
+        <button type="button" class="sp-hold" id="spHold" aria-pressed="false" disabled>🔒 Figer</button>
     </div>
 </div>
 
@@ -4421,7 +4494,39 @@ function simpleSyncPlay() {
     const b = document.getElementById('spPlay');
     if (!b) return;
     b.setAttribute('aria-pressed', state.playing ? 'true' : 'false');
-    b.textContent = state.playing ? '■ Stop' : '▶ Play';
+    b.textContent = state.playing ? '■ Stop' : '▶ Démarrer';
+    const h = document.getElementById('spHold');
+    if (h) { h.disabled = !state.playing; h.setAttribute('aria-pressed', state.playing && state.hold ? 'true' : 'false');
+             h.textContent = state.playing && state.hold ? '🔒 Figé' : '🔒 Figer'; }
+}
+// Intensité (v1.77) : pas de saut direct en touchant la piste. On ne bouge
+// qu'en glissant depuis le curseur, ou avec − / + (1 % par appui ; en
+// maintenant, ça répète et accélère jusqu'à 5 % par pas).
+function initSimpleVolume() {
+    const r = document.getElementById('spVol'), c = SIMPLE_CTLS.find(x => x.id === 'spVol');
+    let grab = false, before = 0;
+    const thumbX = () => { const b = r.getBoundingClientRect(), f = (+r.value - +r.min) / (+r.max - +r.min);
+                           return b.left + 14 + f * (b.width - 28); };
+    r.addEventListener('pointerdown', e => { before = +r.value; grab = Math.abs(e.clientX - thumbX()) <= 28; }, true);
+    const hint = document.getElementById('spVolHint'); let ht = null;
+    r.addEventListener('input', e => {
+        const cur = Math.round(c.get());
+        if (!grab || Math.abs(+r.value - cur) > 12) {
+            r.value = cur; e.stopImmediatePropagation(); simpleSyncCtl(c);
+            hint.textContent = 'Saut bloqué : glisser depuis le bouton ou utiliser − / +'; hint.classList.add('warn');
+            clearTimeout(ht); ht = setTimeout(() => { hint.textContent = 'Glisser le bouton ou utiliser − / +'; hint.classList.remove('warn'); }, 2000);
+        }
+    }, true);
+    r.addEventListener('keydown', () => { grab = true; before = +r.value; });
+    const step = d => { c.set(Math.max(0, Math.min(100, Math.round(c.get()) + d))); simpleSyncCtl(c); saveState(); };
+    [['spVolMinus', -1], ['spVolPlus', 1]].forEach(([id, dir]) => {
+        const b = document.getElementById(id); let t = null, n = 0;
+        const stop = () => { clearTimeout(t); t = null; };
+        const again = () => { n++; step(dir * Math.min(5, 1 + Math.floor(n / 4))); t = setTimeout(again, n < 4 ? 180 : 120); };
+        b.addEventListener('pointerdown', e => { e.preventDefault(); n = 0; step(dir); t = setTimeout(again, 450); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, stop));
+        b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); step(dir); } });
+    });
 }
 function setSimpleOpen(open) {
     simpleOpen = open;
@@ -4443,8 +4548,8 @@ function setSimpleOpen(open) {
 // Sensation : forme du geste. Les trois choix gardent la Pieuvre inversée
 // comme courbe ; ils changent seulement l'Alternance et la courbe selon
 // l'allure. Les curseurs ne bougent pas.
-const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'Pieuvre ⇄ Succion, un cycle sur deux',
-                     allure: 'Pieuvre lent, Succion rapide', autre: 'courbe personnalisée' };
+const SENS_LABEL = { pieuvre: 'même geste à chaque cycle', alt: 'la courbe puis son miroir',
+                     allure: 'selon la vitesse', autre: 'courbe personnalisée' };
 function sameCurve(a, b) {
     return a.length === b.length && a.every((q, i) => Math.abs(q.x - b[i].x) < 1e-3 && Math.abs(q.y - b[i].y) < 1e-3);
 }
@@ -4459,16 +4564,20 @@ function syncSimpleSens() {
     document.getElementById('spSensVal').textContent = SENS_LABEL[k];
     const arc = !!(state.vvFlipArc && state.vvArcOn);
     const fm = !state.vvFlipOn ? 'off' : arc ? 'arc' : 'free';
-    document.getElementById('spFlipBox').hidden = fm === 'off';
-    document.getElementById('spFlipModeVal').textContent = { off: 'non', free: 'Pieuvre inversée ↕ Pieuvre', arc: 'suit la séance' }[fm];
+    document.getElementById('spFlipModeVal').textContent = { off: 'non', free: 'à son rythme', arc: 'une fois par séance' }[fm];
     document.querySelectorAll('#spFlipMode .seg-btn').forEach(b => b.setAttribute('aria-pressed', b.dataset.fmode === fm ? 'true' : 'false'));
-    document.getElementById('spFlipFree').hidden = arc;
-    document.getElementById('spFlipArcBox').hidden = !arc;
+    // Fréquence d'inversion : seulement en Libre (avec la montée, c'est la
+    // durée de la séance qui la règle : une inversion par séance)
+    document.getElementById('spFlipBox').hidden = fm !== 'free';
+    // Durée de la séance et progression : seulement si une montée est active
+    document.getElementById('spArcBox').hidden = !state.vvArcOn;
+    document.getElementById('spArcProg').hidden = !state.vvArcOn;
     simpleSyncCtl(SP_FLIP); simpleSyncCtl(SP_ARC);
 }
 const SP_ARC = { id: 'spArc', get: () => state.vvArcMin, set: v => { state.vvArcMin = v; }, fmt: v => `${v} min` };
-const SP_FLIP = { id: 'spFlip', get: () => state.vvFlipSec, set: v => { state.vvFlipSec = v; },
-    fmt: v => `aller-retour en ${v >= 60 ? fmtNum(v / 60) + ' min' : v + ' s'}` };
+// curseur dans le sens Rare (gauche) → Souvent (droite) : valeur = 330 − durée
+const SP_FLIP = { id: 'spFlip', get: () => 330 - state.vvFlipSec, set: v => { state.vvFlipSec = 330 - v; },
+    fmt: v => { const sec = 330 - v; return `aller-retour en ${sec >= 60 ? fmtNum(sec / 60) + ' min' : sec + ' s'}`; } };
 function setSimpleSens(k) {
     state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
     state.envAlt = k === 'alt';
@@ -4541,6 +4650,8 @@ function initSimplePage() {
     document.getElementById('simpleOpen').addEventListener('click', () => setSimpleOpen(true));
     document.getElementById('simpleClose').addEventListener('click', () => setSimpleOpen(false));
     document.getElementById('spPlay').addEventListener('click', () => document.getElementById('btnPlay').click());
+    document.getElementById('spHold').addEventListener('click', () => { if (state.playing) document.getElementById('btnHold').click(); });
+    initSimpleVolume();
     SIMPLE_CTLS.forEach(c => {
         const r = document.getElementById(c.id);
         r.addEventListener('input', () => {
@@ -4923,6 +5034,7 @@ function animateFrame(skipDraw) {
 
     // oscilloscope + VU à ~30 images/s : laisse du processeur au moteur audio
     if (skipDraw) return;
+    if (simpleOpen && state.vvArcOn) { const d = document.getElementById('spArcDot'); if (d) d.style.left = (vv.arcT * 100).toFixed(1) + '%'; }
     if ((animFrame & 3) === 1 && state.varMode === 'cyclic' && state.varActive && state.playing) drawVarSpeed();
     if ((animFrame & 1) === 1) { if (simpleOpen) drawVarViz(document.getElementById('spViz')); else drawVarViz(); }
     if ((animFrame++ & 1) === 0 && !diagNoScope) drawScope();
@@ -5134,7 +5246,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.76';
+const APP_VERSION = '1.77';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -5214,6 +5326,7 @@ window.addEventListener('load', () => {
         hb.classList.toggle('active', state.hold);
         hb.setAttribute('aria-pressed', state.hold ? 'true' : 'false');
         if (audioInit) updateAudioParams();
+        simpleSyncPlay();
     });
     document.addEventListener('keydown', e => {
         if (e.target.tagName === 'INPUT' && e.target.type === 'text') return;
