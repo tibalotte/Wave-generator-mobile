@@ -49,6 +49,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
     <button type="button" data-v="pieuvre">Pieuvre</button>
     <button type="button" data-v="succion">Succion</button>
     <button type="button" data-v="baleine">Baleine</button>
+    <button type="button" data-v="v161">1.61</button>
   </div>
   <div class="hint" id="shapeHint"></div>
   <div id="bal">
@@ -123,7 +124,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <script>
 {
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.7';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -194,7 +195,26 @@ function succionTab() {
   }
   return roundTab(t, 0.04);
 }
-const TABS = { pieuvre: null, succion: null, baleine: null };
+const TABS = { pieuvre: null, succion: null, baleine: null, v161: null };
+const CYC = { pieuvre: 1, succion: 1, baleine: 1, v161: 2 };
+// 1.61 : la courbe du préréglage Va-et-vient de la version 1.61, telle
+// quelle (spline Catmull-Rom), en Alternance : la courbe, puis la même jouée
+// à l'envers. La table couvre donc deux impulsions.
+const CURVE161 = [{x:0,y:1},{x:0.3,y:0.9},{x:0.42,y:0},{x:0.5,y:0.08},{x:0.68,y:0.6},{x:0.86,y:0.9},{x:1,y:1}];
+function crY(pts, x) {
+  let seg = 0;
+  for (let i = 0; i < pts.length - 1; i++) if (x < pts[i + 1].x) { seg = i; break; }
+  const p0 = pts[Math.max(0, seg - 1)], p1 = pts[seg], p2 = pts[seg + 1], p3 = pts[Math.min(pts.length - 1, seg + 2)];
+  const t = (x - p1.x) / (p2.x - p1.x), t2 = t * t, t3 = t2 * t;
+  const y = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+  return Math.max(0, Math.min(1, y));
+}
+function v161Tab() {
+  const t = new Float32Array(N);
+  for (let i = 0; i < N; i++) { const u = i / N; t[i] = u < 0.5 ? crY(CURVE161, u * 2) : crY(CURVE161, 2 - u * 2); }
+  return roundTab(t, 0.03);   // arrondit la pointe là où le geste se retourne
+}
+const PRESET161 = { flo: 520, fhi: 650, depth: 16, rate: 0.5 };
 // Baleine : une ondulation ronde et régulière, sans plateau ni chute. La
 // descente est longue et égale (part « Descente » du cycle), la remontée plus
 // courte ; chaque moitié est une demi-onde (cosinus) : vitesse nulle en haut
@@ -210,6 +230,7 @@ function baleineTab() {
 const HINT = {
   pieuvre: 'Serrage rapide qui pousse vers le bout, puis retour lent et souple.',
   succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
+  v161: 'La forme de la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. La choisir remet ses réglages : 520 → 650 Hz, profondeur 16 %, rythme 0,50 /s.',
   baleine: 'Ondulation ronde et régulière : longue descente égale, remontée plus courte, jamais de chute.'
 };
 
@@ -221,7 +242,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rate: 0.5, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, arcMin: 0 };
+      this.p = { vol: 0, rate: 0.5, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, arcMin: 0, cyc: 1 }; this.bots = [0.5];
       this.f = 550; this.d = 0.2; this.v = 0;
       // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
       this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.dR = 1; this.dD = 1; this.s = { rm: 1, dm: 1, fm: 1 };
@@ -263,9 +284,10 @@ function dspSource() {
         const arcRate = P > 0 ? 0.85 + 0.3 * lvl : 1;
         if ((i & 63) === 0) { this.t += 64 / sr; this.dR = 1 + 0.18 * p.vari * this.drift(0); this.fo = 18 * p.vari * this.drift(1); this.dD = 1 + 0.25 * p.vari * this.drift(2); }
         // hésitation : la course ralentit en douceur autour du repos
-        let dist = Math.abs(this.mph - this.bot); dist = Math.min(dist, 1 - dist);
-        const w = 0.13, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
-        const r = p.rate * this.dR * this.s.rm * arcRate / (1 + this.c.hk * bump);
+        let dist = 1;
+        for (const b of this.bots) { let d0 = Math.abs(this.mph - b); d0 = Math.min(d0, 1 - d0); if (d0 < dist) dist = d0; }
+        const w = 0.13 / p.cyc, bump = dist < w ? 0.5 * (1 + Math.cos(Math.PI * dist / w)) : 0;
+        const r = p.rate * this.dR * this.s.rm * arcRate / (1 + this.c.hk * bump) / p.cyc;
         this.r = r;
         this.mph += r / sr; if (this.mph >= 1) { this.mph -= 1; this.newCycle(); }
         this.v += ((p.on ? p.vol : 0) - this.v) * k;
@@ -277,13 +299,17 @@ function dspSource() {
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
         L[i] = s; if (R) R[i] = s;
+        this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { ph: this.mph, r: this.r, arc: this.arc, arcT: this.arcT, base: this.base, fo: this.fo, d: this.d };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, arc: this.arc, arcT: this.arcT, base: this.base, fo: this.fo, d: this.d };
     }
     msg(m) {
       if (m.tab) {
         this.old = this.tab; this.tab = m.tab; this.x = this.old ? 0 : 1;
-        let mn = Infinity; for (let i = 0; i < m.tab.length; i++) if (m.tab[i] < mn) { mn = m.tab[i]; this.bot = i / m.tab.length; }
+        // creux du geste (un par impulsion) : là où l'hésitation se place
+        const t = m.tab, n = t.length; this.bots = [];
+        for (let i = 0; i < n; i++) { const a = t[(i - 1 + n) % n], b = t[i], c = t[(i + 1) % n]; if (b < a && b <= c && b < 0.3) this.bots.push(i / n); }
+        if (!this.bots.length) this.bots = [0.5];
       }
       if (m.p) Object.assign(this.p, m.p);
       if (m.reset) { this.arcT = 0; }
@@ -300,12 +326,13 @@ registerProcessor('wg2', class extends AudioWorkletProcessor {
     return true; }
 });`;
 
+const reports = [];
 let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0, r: 0.5, arc: 0.5, arcT: 0 };
 const params = () => ({ vol: (S.vol / 100) ** 2, rate: S.rate, flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, arcMin: S.arcMin });
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
-function sendTab() { send({ tab: TABS[S.shape].slice() }); }
-TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab(); TABS.baleine = baleineTab();
+function sendTab() { send({ tab: TABS[S.shape].slice(), p: { cyc: CYC[S.shape] } }); }
+TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab(); TABS.baleine = baleineTab(); TABS.v161 = v161Tab();
 async function initAudio() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -315,13 +342,13 @@ async function initAudio() {
     const url = URL.createObjectURL(new Blob([workletCode], { type: 'application/javascript' }));
     await ctx.audioWorklet.addModule(url);
     node = new AudioWorkletNode(ctx, 'wg2', { numberOfInputs: 0, outputChannelCount: [2] });
-    node.port.onmessage = e => { clock = e.data; };
+    node.port.onmessage = e => { clock = e.data; reports.push(e.data); if (reports.length > 64) reports.shift(); };
     node.connect(ctx.destination);
   } catch (err) {
     // ancien navigateur : même calcul dans un ScriptProcessor
     const Gen = dspSource(); gen = new Gen(ctx.sampleRate);
     const sp = ctx.createScriptProcessor(2048, 0, 2);
-    sp.onaudioprocess = ev => { const st = gen.run(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)); st.t = ctx.currentTime; clock = st; };
+    sp.onaudioprocess = ev => { const st = gen.run(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)); st.t = ctx.currentTime; clock = st; reports.push(st); if (reports.length > 64) reports.shift(); };
     sp.connect(ctx.destination); node = null; window._wgsp = sp;
   }
   sendTab();
@@ -358,7 +385,7 @@ const $ = id => document.getElementById(id);
 function fill(r) { const p = (r.value - r.min) / (r.max - r.min) * 100; r.style.setProperty('--p', p + '%'); }
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
-  $('shapeVal').textContent = S.shape;
+  $('shapeVal').textContent = S.shape === 'v161' ? 'comme 1.61' : S.shape;
   $('bal').hidden = S.shape !== 'baleine';
   $('downVal').textContent = S.down + ' % du cycle';
   $('shapeHint').textContent = HINT[S.shape];
@@ -383,7 +410,7 @@ function sync() {
     : 'Seule la fréquence varie.';
 }
 function changed() { save(); sync(); send({ p: params() }); }
-document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; sendTab(); changed(); }));
+document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; if (S.shape === 'v161') Object.assign(S, PRESET161); sendTab(); changed(); }));
 function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
 let lagT = null, downT = null;
@@ -415,19 +442,42 @@ function frame() {
   if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
   const tab = TABS[S.shape];
-  let ph = clock.ph;
-  if (playing && ctx) { ph = clock.ph + (ctx.currentTime - clock.t - (ctx.outputLatency || 0)) * (clock.r || S.rate); ph -= Math.floor(ph); }
   const look = p => { const x = p * N, i = x | 0, f = x - i; return tab[i % N] + (tab[(i + 1) % N] - tab[i % N]) * f; };
-  const e = look(ph), f = S.flo + (S.fhi - S.flo) * e;
+  // Ce qui est dessiné = ce qu'on entend : les valeurs réellement jouées par
+  // le moteur (fréquence, intensité, position dans le geste), prises au
+  // moment où le son sort du haut-parleur (latence de sortie comprise).
+  let ph = clock.ph, e = look(ph), f = S.flo + (S.fhi - S.flo) * e, aHeard = null;
+  if (playing && ctx && reports.length > 1) {
+    const tq = ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
+    let j = reports.length - 1; while (j > 0 && reports[j].t > tq) j--;
+    const A = reports[j], B = reports[Math.min(reports.length - 1, j + 1)];
+    const k = B.t > A.t ? Math.max(0, Math.min(1, (tq - A.t) / (B.t - A.t))) : 0;
+    const L = (x, y) => x + (y - x) * k;
+    let dph = B.ph - A.ph; if (dph < -0.5) dph += 1;
+    ph = A.ph + dph * k; ph -= Math.floor(ph);
+    e = L(A.e, B.e); f = L(A.f, B.f); aHeard = L(A.a, B.a);
+    frame.fPrev = frame.fNow; frame.fNow = f;
+  }
   // Serrement : plus l'impulsion change vite (la fréquence monte ou descend
   // vite), plus l'anneau serre. Le sens du mouvement donne le côté du sillage.
-  const dl = 0.004, slope = (look(ph + dl) - look((ph - dl + 1) % 1)) / (2 * dl);
+  // vitesse de la fréquence entendue (Hz par seconde), lissée
+  const tNowF = performance.now() / 1000, dtF = Math.max(1e-3, tNowF - (frame.tF || tNowF));
+  frame.tF = tNowF;
+  const dfdt = playing && frame.fPrev !== undefined ? (frame.fNow - frame.fPrev) / dtF : 0;
+  frame.vf = (frame.vf || 0) + (dfdt - (frame.vf || 0)) * Math.min(1, dtF * 8);
+  const dl = 0.004, slope = playing ? frame.vf : (look(ph + dl) - look((ph - dl + 1) % 1)) / (2 * dl);
   if (!frame.mx) frame.mx = {};
-  if (!frame.mx[S.shape]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 0.5) / 400 + 0.0025) - look(i / 400 + 0.0025 - 0.0025)) * 400); frame.mx[S.shape] = m || 1; }
-  const sqRaw = Math.min(1, Math.abs(slope) / frame.mx[S.shape]), sq = playing ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
+  // vitesse de fréquence maximale du geste (Hz/s) pour régler le serrement
+  const key = S.shape + S.rate + S.flo + S.fhi;
+  if (!frame.mx[key]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 1) / 400) - look(i / 400)) * 400); frame.mx[key] = (m || 1) * Math.abs(S.fhi - S.flo || 1) * S.rate / CYC[S.shape]; }
+  const sqRaw = Math.min(1, Math.abs(slope) / (playing ? frame.mx[key] : 1) * (playing ? 1 : 0)), sq = playing ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
   const now = performance.now() / 1000;
   const sx = 22, sw = W * 0.6 - 30, sy = H * 0.5, sr = Math.min(22, H * 0.11);
-  const rx = sx + sr * 0.8 + (1 - e) * (sw * 0.55);
+  // position de l'anneau = fréquence entendue (haut = vers le bout), avec une
+  // marge pour la dérive ; elle suit donc aussi l'effort et la dérive lente
+  const fLo = Math.min(S.flo, S.fhi) - 20, fHi = Math.max(S.flo, S.fhi) + 20;
+  const pos = Math.max(0, Math.min(1, (f - fLo) / (fHi - fLo)));
+  const rx = sx + sr * 0.8 + (1 - pos) * (sw * 0.62);
   const hist = frame.h || (frame.h = []);
   if (playing) hist.push({ t: now, x: rx, sq, dir: Math.sign(slope) });
   while (hist.length && hist[0].t < now - 1.4) hist.shift();
@@ -462,7 +512,7 @@ function frame() {
   // anneau : serre et brille selon le serrement et le moment fort
   // l'anneau brille selon l'intensité réellement jouée (Profondeur)
   const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / (clock.r && playing ? Math.max(clock.r, S.rate * 0.7) : S.rate), 0.9));
-  const amp = 1 - dEff * (1 - e);
+  const amp = aHeard !== null ? aHeard : 1 - dEff * (1 - e);
   const tight = Math.max(sq, 0.6 * e * (playing ? 1 : 0.5));
   g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
   g.lineWidth = 5 + 8 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 26 * tight) * amp : 0;
@@ -489,7 +539,7 @@ function frame() {
   g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, gy + gh * (1 - e), 4, 0, 7); g.fill();
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
   g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
-  g.textAlign = 'center'; g.fillText('un cycle', gx + gw / 2, H - 6);
+  g.textAlign = 'center'; g.fillText(CYC[S.shape] > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
   // variations : ce qui est joué maintenant
   const vh = $('variHint');
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
