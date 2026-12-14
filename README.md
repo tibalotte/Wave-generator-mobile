@@ -2,6 +2,14 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.35: never lose track of a setting, lighter screen
+
+- **Models reset everything** except intensity, the audio output and the name of *Mes réglages*. Stereo and *Garder la présence au repos* are now reset too.
+- **Modified settings are marked**: every setting that differs from the chosen model gets an orange dot in front of its name, and its panel title gets one too (handy on a phone, where panels are closed). Under the model, a line lists them ("3 réglages modifiés : …") with a **↺ Revenir au modèle** button.
+- **Explanations hidden by default**: the help texts under the settings are hidden; the **? Explications** button (top right) shows them again. Live states (fades) stay visible.
+- **⇅ Inverser les deux fréquences** (Fréquences panel): swaps the rest and strong-moment frequencies in one click, gliding. Used with *Fréquence en aller-retour* at 100 %, it gives the mirror effect (e.g. 580 → 680 halfway down → 580 at the bottom → 680 halfway up → 580).
+- The cycle graph always puts the higher frequency at the top, even when the two are swapped.
+
 ## Version 2.34: honest round-trip hint
 
 - Below 100 %, the *Fréquence en aller-retour* hint now gives the real values: how low the frequency goes during the descent and how high it comes back at rest (the bump). At 100 % it goes all the way to *Fréquence au repos* halfway and back to *Fréquence au moment fort* at rest.

@@ -35,6 +35,16 @@ canvas{display:block;width:100%}
 .tog{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;cursor:pointer;font-size:.84rem}
 .tog input{width:18px;height:18px;accent-color:var(--acc);cursor:pointer}
 .hint{color:var(--soft);font-size:.78rem;margin-top:4px;line-height:1.4}
+/* explications masquées par défaut (bouton « ? » en haut) ; seuls les états en direct restent */
+body:not(.help) .hint:not(#volHint){display:none}
+/* réglages qui ne sont plus ceux du modèle : point orange devant le nom */
+.ctl.mod>.row .name::before,.ctl.mod>label.tog>span::before{content:'● ';color:var(--hold)}
+details.panel.mod .ptitle::after{content:' ●';color:var(--hold)}
+#modList{font-size:.8rem;margin-top:8px;color:var(--hold);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#modList[hidden]{display:none}
+#modList .small{min-height:32px;color:var(--ink)}
+#helpBtn{min-height:30px;padding:0 10px}
+body.help #helpBtn{background:var(--acc);border-color:var(--acc)}
 .hint.warn{color:var(--hold)}
 .mine{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center}
 .small{min-height:40px;padding:0 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;cursor:pointer}
@@ -110,7 +120,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 <div class="app">
 <header>
   <div class="brand"><h1>Wave Generator</h1><span id="ver"></span></div>
-  <div class="keys"><span><kbd>Espace</kbd> Démarrer / Stop</span><span><kbd>F</kbd> Figer</span><span><kbd>↑</kbd><kbd>↓</kbd> Intensité</span></div>
+  <div style="display:flex;gap:14px;align-items:center"><div class="keys"><span><kbd>Espace</kbd> Démarrer / Stop</span><span><kbd>F</kbd> Figer</span><span><kbd>↑</kbd><kbd>↓</kbd> Intensité</span></div><button type="button" class="small" id="helpBtn" aria-pressed="false">? Explications</button></div>
 </header>
 <div class="layout">
 
@@ -124,6 +134,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <button type="button" data-v="v161">1.61</button>
     </div>
     <div class="hint" id="shapeHint"></div>
+    <div id="modList" hidden><span id="modTxt"></span><button type="button" class="small" id="modReset">↺ Revenir au modèle</button></div>
     <div class="row" style="margin-top:12px"><label class="name" for="mine">Mes réglages</label><span class="val" id="mineVal"></span></div>
     <div class="mine">
       <select id="mine"><option value="">— choisir —</option></select>
@@ -171,7 +182,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <details class="panel" id="pShape">
       <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
-        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) remet tous les réglages à ses valeurs (sauf l'intensité et la sortie audio) ; ensuite tu ajustes librement.</div>
+        <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) remet tous les réglages à ses valeurs (sauf l'intensité, la sortie audio et le nom de Mes réglages) ; ensuite tu ajustes librement.</div>
         <div class="octWrap"><canvas id="oct" aria-label="Courbe jouée, et mouvement de la tête et des pieds pendant un cycle"></canvas>
 </div>
         <div class="hint" id="octHint"></div>
@@ -332,6 +343,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="row"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
           <input type="range" id="fhi" min="300" max="1000" step="5">
         </div>
+        <div class="ctl"><button type="button" class="small" id="fswap">⇅ Inverser les deux fréquences</button></div>
         <div class="ctl">
           <div class="row"><label class="name" for="fold">Fréquence en aller-retour</label><span class="val" id="foldVal"></span></div>
           <input type="range" id="fold" min="0" max="100" step="5">
@@ -358,7 +370,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.34';
+const APP_VERSION = '2.35';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -460,7 +472,7 @@ const HINT = {
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
 // fréquences, sa profondeur et son rythme). L'intensité et la sortie audio
 // ne bougent pas. Tout arrive en douceur (le moteur fait glisser chaque valeur).
-const KEEP = ['vol', 'sink', 'mineName', 'st', 'keepRest', 'rest'];
+const KEEP = ['vol', 'sink', 'mineName'];
 const ZW = { all: [1, 0, 0, 0], fort: [0, 1, 0, 0], bas: [0, 0, 1, 0], mvt: [0, 0, 0, 1] };
 const fullModel = m => Object.assign({}, DEF, MODELS[m], m === 'v161' ? PRESET161 : {}, { shape: m });
 const isModel = () => { const f = fullModel(S.shape); return Object.keys(f).every(k => KEEP.includes(k) || S[k] === f[k]); };
@@ -803,6 +815,20 @@ function sync() {
   const NM = { pieuvre: 'Pieuvre', succion: 'Succion', baleine: 'Baleine', v161: '1.61' };
   $('shapeVal').textContent = NM[S.shape] + (isModel() ? '' : ' (ajusté)');
   $('shapeHint').textContent = HINT[S.shape];
+  // ce qui diffère du modèle : point orange sur chaque réglage, liste sous le modèle
+  { const f = fullModel(S.shape), names = [];
+    document.querySelectorAll('.ctl.mod, details.panel.mod').forEach(x => x.classList.remove('mod'));
+    for (const k of Object.keys(f)) {
+      if (KEEP.includes(k) || k === 'shape' || S[k] === f[k]) continue;
+      const el = document.getElementById(k), c = el && el.closest('.ctl');
+      if (!c) continue;
+      c.classList.add('mod'); const pn = c.closest('details.panel'); if (pn) pn.classList.add('mod');
+      const lb = c.querySelector('label.name, label.tog > span'); const t = lb ? lb.textContent.replace(/^Texture : /, '').split(' (')[0].split(' :')[0] : k;
+      const t2 = t.charAt(0).toUpperCase() + t.slice(1); if (!names.includes(t2)) names.push(t2);
+    }
+    $('modList').hidden = !names.length;
+    $('modTxt').textContent = names.length ? '● ' + names.length + (names.length > 1 ? ' réglages modifiés : ' : ' réglage modifié : ') + names.join(', ') : '';
+  }
   $('dscVal').textContent = S.dsc + ' % du mouvement';
   $('htVal').textContent = S.ht ? S.ht + ' % du cycle' : 'aucune';
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
@@ -860,7 +886,7 @@ function sync() {
   let uMin = 1; for (let i = 0; i <= 200; i++) uMin = Math.min(uMin, fuS(i / 200));
   const fAt = u => Math.round(S.flo + (S.fhi - S.flo) * u);
   $('foldHint').textContent = !S.fold ? 'La fréquence suit le geste : moment fort → repos.'
-    : S.fold === 100 ? `La fréquence part de ${S.fhi} Hz au moment fort, touche ${S.flo} Hz au milieu de la descente, revient à ${S.fhi} Hz au repos, puis refait l'aller-retour en remontant. Le milieu suit la forme de la courbe. Le geste (intensité, anneau) ne change pas.`
+    : S.fold === 100 ? `La fréquence part de ${S.fhi} Hz au moment fort, atteint ${S.flo} Hz au milieu de la descente, revient à ${S.fhi} Hz au point bas, puis refait l'aller-retour en remontant (${S.fhi} → ${S.flo} → ${S.fhi}). Effet miroir : pour l'autre sens, utilise « Inverser les deux fréquences ». Le milieu suit la forme de la courbe. Le geste (intensité, anneau) ne change pas.`
     : `À ${S.fold} % : la fréquence descend jusqu'à environ ${fAt(uMin)} Hz pendant la descente, puis remonte à ${fAt(fuS(0))} Hz au repos (la bosse). À 100 %, elle toucherait ${S.flo} Hz à mi-descente et reviendrait à ${S.fhi} Hz au repos. Le geste (intensité, anneau) ne change pas.`;
   const dCap = S.vol > S.rest ? 100 * (1 - (S.rest / S.vol) ** 2) : 0;
   $('restHint').textContent = (S.vol <= S.rest
@@ -919,6 +945,11 @@ $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); 
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('st').addEventListener('change', e => { S.st = e.target.checked; changed(); });
+$('modReset').addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(S.shape), keep); S.mineName = ''; frame.mx = null; sendTab(); changed(); });
+const setHelp = h => { document.body.classList.toggle('help', h); $('helpBtn').setAttribute('aria-pressed', String(h)); try { localStorage.setItem('wg2help', h ? '1' : ''); } catch (e) {} };
+$('helpBtn').addEventListener('click', () => setHelp(!document.body.classList.contains('help')));
+try { setHelp(localStorage.getItem('wg2help') === '1'); } catch (e) {}
+$('fswap').addEventListener('click', () => { [S.flo, S.fhi] = [S.fhi, S.flo]; changed(); });
 $('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; changed(); });
 for (const k of ['biteW', 'grainW']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
@@ -1083,11 +1114,13 @@ function frame() {
   // ampleur selon le rythme : le geste joué est plus court quand c'est rapide
   const Am = anim && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
   g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
-  for (let i = 0; i <= 100; i++) { const y = gy + gh * Am * (1 - fu(look(i / 100))); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
+  // fréquence : toujours la plus aiguë en haut (même si les deux sont inversées)
+  const inv = S.fhi < S.flo, fy = u => gy + gh * (inv ? 1 - Am * (1 - u) : Am * (1 - u));
+  for (let i = 0; i <= 100; i++) { const y = fy(fu(look(i / 100))); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
   g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, gy + gh * Am * (1 - fu(e)), 4, 0, 7); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, fy(fu(e)), 4, 0, 7); g.fill();
   g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
-  g.fillText(S.fhi + ' Hz', gx + 4, gy + 13); g.fillText(S.flo + ' Hz', gx + 4, gy + gh - 4);
+  g.fillText(Math.max(S.fhi, S.flo) + ' Hz', gx + 4, gy + 13); g.fillText(Math.min(S.fhi, S.flo) + ' Hz', gx + 4, gy + gh - 4);
   g.textAlign = 'center'; g.fillText(cyc() > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
   // variations : ce qui est joué maintenant
   const vh = $('variHint');
