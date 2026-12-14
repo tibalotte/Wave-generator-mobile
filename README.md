@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.30: presence at rest
+
+- **Garder la présence au repos** (Fréquences et profondeur panel, off by default): sets a floor, *Le repos ne descend pas sous* (5–60 % of intensity, default 15 %). The dip of the curve never takes the rest level below it. At low intensity the dip shrinks; at or below the floor there is no dip at all and only the frequency moves. As intensity rises, the dip gets back to its set depth. Set the floor where you can barely feel the signal.
+- The hint shows whether the dip is limited at the current intensity. The option and its floor are kept when choosing a model, like intensity. Changes glide over about 2.5 s.
+
 ## Version 2.29: where textures apply, panel order
 
 - **Où, le mordant / Où, le grain**: each texture can apply *Partout* (everywhere), *Au moment fort* (full at the top, fading on the way down), *Au point bas* (full at rest, to add presence there) or *En mouvement* (full in the middle of the descent and the rise, smooth at the top and bottom). The zone follows the played curve, so it adapts to every shape setting (holds, hésitation, stops, décalage, alternance, stereo). Changing the zone glides over about 2.5 s. Defaults: mordant at the strong moment, grain everywhere. The old "le mordant suit le geste" switch is converted automatically.
