@@ -50,6 +50,22 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
     <button type="button" data-v="succion">Succion</button>
   </div>
   <div class="hint" id="shapeHint"></div>
+  <div id="octo">
+    <div class="row" style="margin-top:16px"><span class="name">Onde</span></div>
+    <div class="seg" id="wave">
+      <button type="button" data-v="tete">Tête → pieds</button>
+      <button type="button" data-v="pieds">Pieds → tête</button>
+    </div>
+    <div class="row" style="margin-top:16px"><span class="name">Poussée</span></div>
+    <div class="seg" id="push">
+      <button type="button" data-v="tete">De la tête</button>
+      <button type="button" data-v="pieds">Des pieds</button>
+    </div>
+    <div class="hint" id="octoHint"></div>
+    <div class="row" style="margin-top:16px"><label class="name" for="lag">Pieuvre ↔ Serpent</label><span class="val" id="lagVal"></span></div>
+    <input type="range" id="lag" min="10" max="90" step="5">
+    <div class="ends"><span>D'un bloc</span><span>Onde le long du corps</span></div>
+  </div>
 </div>
 
 <div class="ctl">
@@ -85,11 +101,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <script>
 {
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20 };
+const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -97,14 +113,19 @@ const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } cat
 // ---------- Formes d'impulsion (0 = repos, 1 = moment fort) ----------
 const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
 const N = 1024;
-// Pieuvre : nage à réaction. Le corps se serre par une onde (du manteau vers
-// les bras, décalage 35 % du cycle, serrage sur 30 % du cycle) ; chaque
-// serrage pousse vers le bout, puis le corps glisse doucement en arrière en
-// se remplissant. La courbe est la position obtenue.
+// Pieuvre / serpent : le corps (tête = 0, pieds = 1) se serre par une onde
+// qui part d'un bout et va vers l'autre (« Onde »), avec un décalage entre la
+// tête et les pieds (« Pieuvre ↔ Serpent » : presque d'un bloc comme une
+// pieuvre, ou une onde qui parcourt tout le corps comme un serpent). Chaque
+// serrage pousse vers le bout, surtout là où la « Poussée » est forte (tête
+// ou pieds) ; le corps glisse ensuite doucement en arrière en se relâchant.
+// La courbe est la position obtenue.
 function pieuvreTab() {
-  const a = 0.3, lag = 0.35, M = 4 * N;
-  const C = (s, ph) => { let u = ph - lag * s; u -= Math.floor(u); return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a)); };
-  const SS = [0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1], w = s => s < 0.45 ? 1 : 0.45, W = SS.reduce((q, s) => q + w(s), 0);
+  const a = 0.3, lag = S.lag / 100, M = 4 * N;
+  const C = (s, ph) => { const d = S.wave === 'tete' ? s : 1 - s; let u = ph - lag * d; u -= Math.floor(u); return u < a ? sm(u / a) : 1 - sm((u - a) / (1 - a)); };
+  const SS = []; for (let k = 0; k <= 20; k++) SS.push(k / 20);
+  const w = s => 0.15 + 0.85 * (1 - sm(S.push === 'tete' ? s : 1 - s));
+  const W = SS.reduce((q, s) => q + w(s), 0);
   const cb = ph => SS.reduce((q, s) => q + w(s) * C(s, ph), 0) / W;
   const T = [], G = [];
   for (let i = 0; i < M; i++) { const ph = i / M; T.push(Math.max(0, (cb(ph + 0.5 / M) - cb(ph - 0.5 / M)) * M)); G.push((1 - cb(ph)) ** 2 + 0.05); }
@@ -116,8 +137,7 @@ function pieuvreTab() {
   const t = new Float32Array(N);
   for (let i = 0; i < N; i++) t[i] = (P[(i * 4 + im) % M] - mn) / (mx - mn);
   roundTab(t, 0.06);
-  // le retournement au fond est rapide (la poussée part vite) : on le rend
-  // rond comme en haut, en adoucissant les deux extrémités (pente nulle).
+  // les retournements sont ronds en bas comme en haut (pente nulle)
   for (let i = 0; i < N; i++) t[i] = t[i] * t[i] * (3 - 2 * t[i]);
   return t;
 }
@@ -151,7 +171,7 @@ function succionTab() {
   }
   return roundTab(t, 0.04);
 }
-const TABS = { pieuvre: pieuvreTab(), succion: succionTab() };
+const TABS = { pieuvre: null, succion: null };
 const HINT = {
   pieuvre: 'Serrage rapide qui pousse vers le bout, puis retour lent et souple.',
   succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.'
@@ -205,6 +225,7 @@ let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0 
 const params = () => ({ vol: (S.vol / 100) ** 2, rate: S.rate, flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0 });
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 function sendTab() { send({ tab: TABS[S.shape].slice() }); }
+TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab();
 async function initAudio() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -259,7 +280,13 @@ function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
   $('shapeVal').textContent = S.shape === 'pieuvre' ? 'pieuvre' : 'succion';
   $('shapeHint').textContent = HINT[S.shape];
-  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth']) { $(k).value = S[k]; fill($(k)); }
+  $('octo').hidden = S.shape !== 'pieuvre';
+  for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
+  $('octoHint').textContent = S.wave === S.push
+    ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
+    : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
+  $('lagVal').textContent = S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux';
+  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth', 'lag']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   $('rateVal').textContent = S.rate.toFixed(2).replace('.', ',') + ' /s';
   $('floVal').textContent = S.flo + ' Hz';
@@ -268,6 +295,10 @@ function sync() {
 }
 function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; sendTab(); changed(); }));
+function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
+for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
+let lagT = null;
+$('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
 for (const k of ['rate', 'flo', 'fhi', 'depth']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 // Intensité : pas de saut brusque. Un toucher loin du bouton est refusé ;
 // − / + avancent de 1 %, et plus vite si on garde le doigt dessus.
