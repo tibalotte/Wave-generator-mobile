@@ -2,6 +2,16 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.39: the softness of 1.61
+
+Recording both versions showed three differences: v2.38 dipped twice as deep (rest at 50 % of the peak vs 79 %), moved the frequency with every gesture, and had sharper corners. Fixes:
+
+- **Fixed depth**: the dip played is the dip set, whatever the pace (it used to grow up to ×2.3 at slow paces). *Plus rapide = geste plus court* now only shortens the frequency travel.
+- **Steady frequency by default**: models now use nearly equal frequencies (590/600 Hz; 1.61: 640/650 Hz). A wider frequency span is still available in *Le son*.
+- **Rounder corners**: the played curve is smoothed over about 6 % of the cycle (was 2 %), so starts and arrivals blend.
+
+Measured with default settings: rest/peak 0.78 (v1.61: 0.79), envelope changes slightly slower than v1.61, no clicks.
+
 ## Older version kept online
 
 - **v1.61** (presence at the bottom: the carrier gets lower as the stroke goes down) is served unchanged at https://tibalotte.github.io/Wave-generator-mobile/v161/. It keeps its own saved settings, separate from the current app.
