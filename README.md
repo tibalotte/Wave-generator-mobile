@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.31: the ring drawing
+
+- **Position of the ring on the rod** = position in the cycle (the played gesture): strong moment toward *bout*, rest toward *fond*. The travel gets shorter when the pace speeds up (*Plus rapide = geste plus court*).
+- **Diameter of the ring** = heard frequency: the higher the frequency, the more it closes; the lower, the more it opens. The rod dips slightly under it when it is closed.
+- **Grain** makes the ring shiver, with a faint halo, according to the grain amount and its zone in the cycle.
+
 ## Version 2.30: presence at rest
 
 - **Garder la présence au repos** (Fréquences et profondeur panel, off by default): sets a floor, *Le repos ne descend pas sous* (5–60 % of intensity, default 15 %). The dip of the curve never takes the rest level below it. At low intensity the dip shrinks; at or below the floor there is no dip at all and only the frequency moves. As intensity rises, the dip gets back to its set depth. Set the floor where you can barely feel the signal.
