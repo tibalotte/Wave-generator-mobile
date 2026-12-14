@@ -2,7 +2,7 @@
 <html lang="fr"><head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#0e3a48">
+    <meta name="theme-color" content="#0f1115">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -12,19 +12,21 @@
 
         :root {
             /* Marque */
-            --brand:        #0e5366;
-            --brand-deep:   #0a1e26;
-            --bg:           #07171d;
-            --surface:      #0f2630;
-            --surface-2:    rgba(255,255,255,0.05);
-            --line:         rgba(255,255,255,0.10);
+            /* v1.79 : une seule allure pour toute l'app (celle du mode simple) */
+            --brand:        #4f8cff;
+            --brand-deep:   #0f1115;
+            --bg:           #0f1115;
+            --surface:      #181c23;
+            --surface-2:    #222833;
+            --line:         #2c3442;
             --on-brand:     #ffffff;
-            --ink:          #d8e8ed;
-            --ink-soft:     #7ea0ab;
-            --ink-mute:     #4a6570;
-            --go:           #1f9d57;
-            --stop:         #c8372f;
-            --hold:         #b8860b;
+            --ink:          #eef1f6;
+            --ink-soft:     #8b95a7;
+            --ink-mute:     #5d6778;
+            --go:           #4f8cff;
+            --stop:         #e5484d;
+            --hold:         #f5a623;
+            --accent:       #4f8cff;
             --focus:        #ffd24a;
             --radius:       16px;
         }
@@ -829,6 +831,43 @@
             .acc.collapsed .section-title.acc-toggle,
             .acc.collapsed .sweep-header.acc-toggle { margin-bottom: 12px; }
         }
+        /* ================================================================
+           v1.79 : même allure partout que le mode simple : fond sombre neutre,
+           cartes #181c23, accent bleu, titres en petites majuscules.
+           ================================================================ */
+        .app { background: var(--bg); }
+        .app-header { background: rgba(15,17,21,0.96); border-bottom: 1px solid var(--line); }
+        .scope-canvas, .vu-canvas, .curve-canvas { background: #12151b; border-color: var(--line); }
+        .card { border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+        .section-title { color: var(--ink); letter-spacing: 0.06em; }
+        .grp-title { color: var(--ink-soft) !important; }
+        .wave-btn, .seg-btn, .preset-btn, .curve-preset-btn, .knob-btn, .hs-btn {
+            background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-soft); border-radius: 10px; }
+        .wave-btn[aria-pressed="true"], .seg-btn[aria-pressed="true"], .preset-btn.preset-active {
+            background: var(--accent); border-color: var(--accent); color: #fff; }
+        .knob-btn, .hs-btn { color: var(--ink); }
+        .preset-btn { color: var(--ink); }
+        .btn-save-preset { background: var(--accent); border-color: var(--accent); }
+        .btn-play { background: var(--accent); border-color: var(--accent); }
+        .btn-play.active { background: var(--stop); border-color: var(--stop); }
+        .btn-hold { background: var(--surface-2); border-color: var(--line); }
+        .btn-hold.active { background: var(--hold); border-color: var(--hold); color: #111; }
+        .toggle-ios { background: #3a4252; border-color: transparent; }
+        .toggle-ios:checked { background: var(--accent); }
+        .simple-open-btn { background: var(--accent); border: none; border-radius: 12px; font-weight: 600; }
+        /* curseurs : piste fine, partie active bleue, bouton clair cerclé de bleu */
+        .hs-range::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+            background: linear-gradient(to right, var(--accent) var(--hs-fill, 50%), var(--surface-2) var(--hs-fill, 50%)); }
+        .hs-range::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; background: #eef1f6; border: 2px solid var(--accent); }
+        .hs-range::-moz-range-track { height: 6px; background: var(--surface-2); }
+        .hs-range::-moz-range-progress { height: 6px; background: var(--accent); }
+        .hs-range::-moz-range-thumb { width: 24px; height: 24px; background: #eef1f6; border: 2px solid var(--accent); }
+        .knob-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 99px;
+            background: linear-gradient(to right, var(--thumb-color, var(--accent)) var(--fill-pct, 0%), var(--surface-2) var(--fill-pct, 0%)); }
+        .knob-slider::-webkit-slider-thumb { width: 24px; height: 24px; margin-top: -9px; background: #eef1f6; border: 2px solid var(--thumb-color, var(--accent)); }
+        .knob-slider::-moz-range-track { height: 6px; background: var(--surface-2); }
+        .knob-slider::-moz-range-thumb { width: 24px; height: 24px; background: #eef1f6; border: 2px solid var(--thumb-color, var(--accent)); }
+        select, .preset-name-input { background: var(--surface-2); border: 1px solid var(--line); }
     </style>
 </head>
 
@@ -3207,23 +3246,23 @@ function makeCurveEditor(canvas, opts) {
             if (opts.fillBase) {   // au-dessus du zéro en vert, en dessous en orange
                 cx.save(); cx.beginPath(); cx.rect(0, 0, w, by); cx.clip();
                 cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
-                cx.fillStyle = 'rgba(31,157,87,0.32)'; cx.fill(); cx.restore();
+                cx.fillStyle = 'rgba(79,140,255,0.32)'; cx.fill(); cx.restore();
                 cx.save(); cx.beginPath(); cx.rect(0, by, w, h - by); cx.clip();
                 cx.beginPath(); cx.moveTo(p0c.x, by); cx.lineTo(p0c.x, p0c.y); bez(cx, pts, w, h); cx.lineTo(lc.x, by); cx.closePath();
                 cx.fillStyle = opts.fillBelow || 'rgba(255,150,60,0.3)'; cx.fill(); cx.restore();
             } else {
                 const g = cx.createLinearGradient(0,0,0,h);
-                g.addColorStop(0, 'rgba(31,157,87,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+                g.addColorStop(0, 'rgba(79,140,255,0.3)'); g.addColorStop(1, 'rgba(0,0,0,0)');
                 cx.fillStyle = g; cx.fill();
             }
             cx.beginPath(); cx.moveTo(p0c.x, p0c.y); bez(cx, pts, w, h);                         // ligne
-            cx.strokeStyle = '#1f9d57'; cx.lineWidth = 2.5; cx.stroke();
+            cx.strokeStyle = '#4f8cff'; cx.lineWidth = 2.5; cx.stroke();
         }
         if (opts.overlay) opts.overlay(cx, w, h);
         pts.forEach((pt, idx) => {                                                             // points
             const c = pt2cv(pt,w,h);
             cx.beginPath(); cx.arc(c.x, c.y, 9, 0, 2*Math.PI);
-            cx.fillStyle = idx === ed.dragIdx ? '#fff' : '#1f9d57';
+            cx.fillStyle = idx === ed.dragIdx ? '#fff' : '#4f8cff';
             cx.fill(); cx.strokeStyle = 'rgba(255,255,255,0.6)'; cx.lineWidth = 1.5; cx.stroke();
         });
         cx.restore();
@@ -3413,10 +3452,10 @@ function initCurvePresets() {
 }
 
 const knobsDef = [
-    { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#0f6b7a', fmt: v => Math.round(v)+' Hz',          group:'main' },
-    { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#9c5e16', fmt: v => Math.round(v)+' %',           group:'main' },
-    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#245fa6', fmt: v => (+v).toFixed(1)+' Hz',        group:'env' },
-    { id:'depth',   label:'Profondeur',  min:0,   max:100,  step:1,    color:'#1f7a4d', fmt: v => Math.round(v)+' %',           group:'env' },
+    { id:'freq',    label:'Fréquence', min:50,  max:1200, step:10,   color:'#4f8cff', fmt: v => Math.round(v)+' Hz',          group:'main' },
+    { id:'volume',  label:'Volume',    min:0,   max:100,  step:1,    color:'#4f8cff', fmt: v => Math.round(v)+' %',           group:'main' },
+    { id:'rythm',   label:'Rythme',    min:0,   max:5,    step:0.05, color:'#4f8cff', fmt: v => (+v).toFixed(1)+' Hz',        group:'env' },
+    { id:'depth',   label:'Profondeur',  min:0,   max:100,  step:1,    color:'#4f8cff', fmt: v => Math.round(v)+' %',           group:'env' },
 ];
 const knobRefs = {};
 
@@ -5254,7 +5293,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.78';
+const APP_VERSION = '1.79';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
