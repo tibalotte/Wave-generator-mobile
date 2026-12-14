@@ -3698,7 +3698,9 @@ function vvValues(x) {
     const lo = Math.min(state.vvSlow, state.vvFast), hi = Math.max(state.vvSlow, state.vvFast);
     const xc = Math.max(0, Math.min(1, x));
     return {
-        rythm: Math.max(0.12, Math.min(1.5, lo * Math.pow(hi / lo, x))),
+        // limite douce (tanh) : près des bornes le hasard est adouci, jamais
+        // écrasé (une butée nette rendait le rythme parfaitement régulier)
+        rythm: Math.max(0.1, Math.min(1.6, lo * Math.pow(hi / lo, 0.5 + 0.85 * Math.tanh((x - 0.5) / 0.85)))),
         depth: state.vvDepthSlow + (state.vvDepthFast - state.vvDepthSlow) * xc
     };
 }
@@ -3715,10 +3717,15 @@ function tickVaEtVient(ts, dt) {
     // ampleur (v1.64 : avant, il était écrasé aux extrêmes et le rythme
     // devenait parfaitement régulier). ±100 % = ±0,6 de plage, soit environ
     // ×0,43 / ×2,3 sur le rythme avec les réglages par défaut.
-    const trT = vvTrendNow() / 100;
+    // v1.65 : l'Allure et la Montée de la séance s'additionnent sans plafond
+    // commun. Avant, leur somme était bornée à ±100 % : au début de la séance
+    // (montée à −65 %), pousser l'Allure vers le lent ne changeait rien, et
+    // vers le rapide à peine. L'Allure garde maintenant tout son effet.
+    const trT = state.vvTrend / 100;
     if (vv.tr === null) vv.tr = trT;
     vv.tr += (trT - vv.tr) * Math.min(1, dt / 2);
-    vv.xe = xr + 0.6 * vv.tr;
+    const arcTr = state.vvArcOn ? vvArcTrend(vv.arcT) / 100 : 0;
+    vv.xe = xr + 0.7 * vv.tr + 0.3 * arcTr;
     vv.x = Math.max(0, Math.min(1, vv.xe));
     const held = vvEvents(ts, dt);
     // fréquence selon l'allure (le coup profond compte comme lent)
@@ -5094,7 +5101,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.64';
+const APP_VERSION = '1.65';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
