@@ -28,7 +28,7 @@ h1{margin:0;font-size:1.05rem;font-weight:600}
 .val{font-size:.88rem;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 canvas{display:block;width:100%}
 #viz{height:170px;border-radius:var(--r);background:var(--sf);border:1px solid var(--line)}
-#oct{height:130px;margin-top:10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+#oct{height:130px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--soft);font:inherit;font-size:.84rem;font-weight:500;padding:9px 6px;min-height:40px;border-radius:7px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
@@ -56,11 +56,12 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;bac
 .sess{background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .sbar{position:relative;height:4px;background:var(--sf2);border-radius:99px;margin-bottom:6px}
 .sdot{position:absolute;top:50%;left:0;width:11px;height:11px;border-radius:50%;background:var(--acc);transform:translate(-50%,-50%)}
-details.panel{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+details.panel{background:var(--sf);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;overflow:clip}
+.octWrap{position:sticky;top:0;z-index:5;background:var(--sf);padding:6px 0 4px;margin-top:-6px}
 details.panel summary{list-style:none;padding:13px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;user-select:none}
 details.panel summary::-webkit-details-marker{display:none}
 .ptitle{font-size:.8rem;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
-.meta{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--soft)}
+.meta{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--soft);white-space:nowrap}
 .chev{transition:transform .2s}
 details.panel[open] .chev{transform:rotate(90deg)}
 .pbody{padding:12px 14px 14px;border-top:1px solid var(--line)}
@@ -212,21 +213,29 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <summary><span class="ptitle">Forme de l'impulsion</span><span class="meta"><span id="mShape"></span><span class="chev">▸</span></span></summary>
       <div class="pbody">
         <div class="hint" style="margin:0 0 12px">Un modèle (Pieuvre, Succion, Baleine, 1.61) place ces curseurs ; ensuite tu ajustes librement.</div>
-        <div class="sub">Le mouvement</div>
+        <div class="octWrap"><canvas id="oct" aria-label="Courbe jouée, et mouvement de la tête et des pieds pendant un cycle"></canvas>
+</div>
+        <div class="hint" id="octHint"></div>
+        <div class="sub" style="margin-top:12px">Le mouvement</div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
+          <input type="range" id="ht" min="0" max="50" step="1">
+          <div class="ends"><span>Aucune</span><span>Longue</span></div>
+        </div>
         <div class="ctl">
           <div class="row"><label class="name" for="dsc">Descente</label><span class="val" id="dscVal"></span></div>
           <input type="range" id="dsc" min="20" max="85" step="1">
           <div class="ends"><span>Courte, remontée longue</span><span>Longue, remontée courte</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="ed">Élan de la descente</label><span class="val" id="edVal"></span></div>
-          <input type="range" id="ed" min="-100" max="100" step="5">
-          <div class="ends"><span>Fort au départ</span><span>Fort à l'arrivée</span></div>
+          <div class="row"><label class="name" for="dA">Descente : départ</label><span class="val" id="dAVal"></span></div>
+          <input type="range" id="dA" min="0" max="100" step="5">
+          <div class="ends"><span>Doux</span><span>Fort</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="ht">Tenue en haut</label><span class="val" id="htVal"></span></div>
-          <input type="range" id="ht" min="0" max="50" step="1">
-          <div class="ends"><span>Aucune</span><span>Longue</span></div>
+          <div class="row"><label class="name" for="dB">Descente : arrivée au fond</label><span class="val" id="dBVal"></span></div>
+          <input type="range" id="dB" min="0" max="100" step="5">
+          <div class="ends"><span>Doux</span><span>Fort</span></div>
         </div>
         <div class="ctl">
           <div class="row"><label class="name" for="hb">Tenue au fond</label><span class="val" id="hbVal"></span></div>
@@ -234,16 +243,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ends"><span>Aucune</span><span>Longue</span></div>
         </div>
         <div class="ctl">
-          <div class="row"><label class="name" for="el">Élan de la remontée</label><span class="val" id="elVal"></span></div>
-          <input type="range" id="el" min="-100" max="100" step="5">
-          <div class="ends"><span>Fort au départ</span><span>Fort à l'arrivée</span></div>
+          <div class="row"><label class="name" for="rA">Remontée : départ</label><span class="val" id="rAVal"></span></div>
+          <input type="range" id="rA" min="0" max="100" step="5">
+          <div class="ends"><span>Doux</span><span>Fort</span></div>
+        </div>
+        <div class="ctl">
+          <div class="row"><label class="name" for="rB">Remontée : arrivée en haut</label><span class="val" id="rBVal"></span></div>
+          <input type="range" id="rB" min="0" max="100" step="5">
+          <div class="ends"><span>Doux</span><span>Fort</span></div>
         </div>
         <div class="ctl">
           <div class="row"><label class="name" for="lag">Décalage de l'onde</label><span class="val" id="lagVal"></span></div>
           <input type="range" id="lag" min="0" max="90" step="5">
           <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
-          <canvas id="oct" aria-label="Mouvement de la tête et des pieds pendant un cycle"></canvas>
-          <div class="hint" id="octHint"></div>
         </div>
         <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
         <div class="sub" style="margin-top:16px">Le creux</div>
@@ -309,7 +321,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.19';
+const APP_VERSION = '2.20';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -327,15 +339,16 @@ S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
-  pieuvre: { ed: 0, dsc: 62, ht: 35, hb: 7, el: -30, lag: 0, alt: false },
-  succion: { ed: 0, dsc: 42, ht: 12, hb: 15, el: 10, lag: 0, alt: false },
-  baleine: { ed: 0, dsc: 62, ht: 0, hb: 0, el: 0, lag: 0, alt: false },
-  v161: { ed: 0, dsc: 26, ht: 19, hb: 4, el: -90, lag: 0, alt: true }
+  pieuvre: { dsc: 62, ht: 35, hb: 11, dA: 0, dB: 60, rA: 0, rB: 20, lag: 0, alt: false },
+  succion: { dsc: 39, ht: 15, hb: 18, dA: 0, dB: 20, rA: 0, rB: 20, lag: 0, alt: false },
+  baleine: { dsc: 62, ht: 0, hb: 0, dA: 0, dB: 0, rA: 0, rB: 0, lag: 0, alt: false },
+  v161: { dsc: 23, ht: 16, hb: 7, dA: 0, dB: 20, rA: 100, rB: 0, lag: 0, alt: true }
 };
-const MKEYS = ['ed', 'dsc', 'ht', 'hb', 'el', 'lag', 'alt'];
+const MKEYS = ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag', 'alt'];
 if (!MODELS[S.shape]) S.shape = 'pieuvre';
-if (S.dsc === undefined) Object.assign(S, MODELS[S.shape]);   // ancienne version : on part du modèle choisi
-S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); S.el = num(S.el, 0, -100, 100); S.ed = num(S.ed, 0, -100, 100);
+if (S.dsc === undefined || S.dA === undefined) Object.assign(S, MODELS[S.shape]);   // ancienne version : on part du modèle choisi
+S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); for (const k of ['dA', 'dB', 'rA', 'rB']) S[k] = num(S[k], 0, 0, 100);
+delete S.el; delete S.ed;
 S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt;
 delete S.wave; delete S.push; delete S.pf; delete S.desc;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
@@ -344,17 +357,20 @@ const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } cat
 const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (u * 6 - 15) + 10);
 const N = 1024;
 // La forme : un seul geste réglable, phase 0 = milieu de la tenue en haut.
-// tenue en haut → descente → tenue au fond → remontée ; chaque mouvement a
-// son élan (fort au départ, régulier ou fort à l'arrivée) → tenue en haut. Chaque passage
-// part et arrive avec une pente nulle : jamais de V ni d'angle.
-const ss3 = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+// tenue en haut → descente → tenue au fond → remontée → tenue en haut.
+// Chaque mouvement a son départ et son arrivée, doux ou forts, réglés à part
+// (courbe d'Hermite : la vitesse au départ et à l'arrivée, de 0 = doux à
+// 2,5 = fort). Un léger arrondi final garde les retournements ronds même
+// quand un départ ou une arrivée est fort : jamais de V.
+const herm = (x, m0, m1) => { x = Math.max(0, Math.min(1, x)); const x2 = x * x, x3 = x2 * x; return 3 * x2 - 2 * x3 + m0 * (x3 - 2 * x2 + x) + m1 * (x3 - x2); };
+const slope = v => 2.5 * v / 100;
 function gesture(u) {
-  const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M, R = M - D, p = Math.pow(2, S.el / 100), pd = Math.pow(2, S.ed / 100);
+  const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M, R = M - D;
   u -= Math.floor(u);
   if (u < ht / 2) return 1; u -= ht / 2;
-  if (u < D) return 1 - ss3(Math.pow(u / D, pd)); u -= D;
+  if (u < D) return 1 - herm(u / D, slope(S.dA), slope(S.dB)); u -= D;
   if (u < hb) return 0; u -= hb;
-  if (u < R) return ss3(Math.pow(u / R, p));
+  if (u < R) return herm(u / R, slope(S.rA), slope(S.rB));
   return 1;
 }
 // Décalage de l'onde : le corps (tête = 0 … pieds = 1) fait le même geste,
@@ -376,7 +392,7 @@ function bodyTab() {
   waveRot = im / N;      // le sommet du geste joué revient à la phase 0
   const o = new Float32Array(N);
   for (let i = 0; i < N; i++) o[i] = (t[(i + im) % N] - mn) / (mx - mn || 1);
-  return o;
+  return roundTab(o, 0.02);
 }
 // Arrondit les retournements (jamais de V ni d'angle) : 3 passes de moyenne
 // glissante circulaire (≈ courbe en cloche), puis remise à l'échelle 0 … 1.
@@ -570,7 +586,7 @@ function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m);
 // côtés, hauteur). Même pipeline pour tous les modèles.
 const playCache = {};
 function playTab() {
-  const key = [S.dsc, S.ed, S.ht, S.hb, S.el, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
+  const key = [S.dsc, S.ht, S.hb, S.dA, S.dB, S.rA, S.rB, S.lag, S.alt, S.soft, S.vh, S.vc].join(':');
   if (playCache.key !== key) {
     const b = bodyTab(), c = cyc();
     const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < 0.5 ? 2 * u : 2 - 2 * u) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
@@ -702,15 +718,14 @@ function sync() {
   $('dscVal').textContent = S.dsc + ' % du mouvement';
   $('htVal').textContent = S.ht ? S.ht + ' % du cycle' : 'aucune';
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
-  const elT = v => Math.abs(v) < 10 ? 'régulier' : v < 0 ? 'fort au départ' : 'fort à l\'arrivée';
-  $('elVal').textContent = elT(S.el); $('edVal').textContent = elT(S.ed);
+  for (const k of ['dA', 'dB', 'rA', 'rB']) $(k + 'Val').textContent = S[k] < 15 ? 'doux' : S[k] > 65 ? 'fort' : S[k] > 35 ? 'moyen' : 'plutôt doux';
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
   $('alt').checked = S.alt;
   $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté') + ' · creux ' + (S.soft < 30 ? 'étroit' : S.soft > 65 ? 'large' : 'moyen');
   $('octHint').textContent = S.lag
-    ? 'Orange : la tête ; bleu : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
-    : 'Tout le corps bouge d\'un bloc : la tête et les pieds sont confondus. Monte le décalage pour qu\'une onde parcoure le corps.';
-  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ed', 'ht', 'hb', 'el', 'amp']) { $(k).value = S[k]; fill($(k)); }
+    ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
+    : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
+  for (const k of ['vol', 'rlo', 'rhi', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %';
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -749,7 +764,7 @@ document.querySelectorAll('#shape button').forEach(b => b.addEventListener('clic
 document.querySelectorAll('#mode button').forEach(b => b.addEventListener('click', () => { S.mode = b.dataset.v; changed(); }));
 let shapeT = 0;
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
-for (const k of ['soft', 'vh', 'vc', 'dsc', 'ed', 'ht', 'hb', 'el', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
+for (const k of ['soft', 'vh', 'vc', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
 for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'rman', 'trend', 'rampDur', 'stops', 'deep', 'amp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
@@ -906,27 +921,32 @@ function frame() {
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
   else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' % · ampleur ' + Math.round((clock.A || 1) * 100) + ' %';
   else vh.textContent = 'Petits écarts à chaque cycle ; la fréquence et l\'effort dérivent lentement.';
-  // le corps : geste de la tête (orange) et des pieds (bleu), sur un geste
+  // Forme de l'impulsion : la courbe réellement jouée (bleu épais), mise à
+  // jour à chaque réglage ; avec un décalage, la tête (orange) et les pieds
+  // (gris) dont elle est la somme.
   if ($('oct').clientWidth > 0) {
     const oc = $('oct'), og = oc.getContext('2d'), OW = oc.clientWidth, OH = oc.clientHeight;
     if (oc.width !== Math.round(OW * d)) { oc.width = Math.round(OW * d); oc.height = Math.round(OH * d); }
     og.setTransform(d, 0, 0, d, 0, 0); og.clearRect(0, 0, OW, OH);
     const pl = 8, pt = 16, w = OW - 16, hh = OH - 34;
     og.strokeStyle = '#2c3442'; og.lineWidth = 1; og.strokeRect(pl, pt, w, hh);
-    // position dans le geste (en alternance, l'aller puis le retour du même geste)
-    const gp = cyc() > 1 ? (ph < 0.5 ? 2 * ph : 2 - 2 * ph) : ph;
-    const segs = S.lag ? [[1, '#4f8cff', 'pieds'], [0, '#ff8a5c', 'tête']] : [[0, '#ff8a5c', 'tout le corps']];
-    segs.forEach(([sp, col, lab]) => {
-      og.strokeStyle = col; og.lineWidth = 2.5; og.beginPath();
+    const two = cyc() > 1;
+    if (S.lag) [[1, 'rgba(180,190,205,.55)', 'pieds'], [0, '#ff8a5c', 'tête']].forEach(([sp, col, lab]) => {
+      og.strokeStyle = col; og.lineWidth = 1.5; og.beginPath();
       let best = -1, bu = 0;
-      for (let i = 0; i <= 160; i++) { const u = i / 160, c = gesture(u + waveRot - S.lag / 100 * sp); if (c > best + 1e-6) { best = c; bu = u; } const y = pt + hh * (1 - c); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y); }
-      og.stroke();
-      og.fillStyle = col; og.font = '600 12px system-ui'; og.textAlign = 'center';
+      for (let i = 0; i <= 200; i++) {
+        const u = i / 200, gu = two ? (u < 0.5 ? 2 * u : 2 - 2 * u) : u, c = gesture(gu + waveRot - S.lag / 100 * sp);
+        if (c > best + 1e-6) { best = c; bu = u; } const y = pt + hh * (1 - c); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y);
+      }
+      og.stroke(); og.fillStyle = col; og.font = '600 12px system-ui'; og.textAlign = 'center';
       og.fillText(lab, pl + Math.max(30, Math.min(w - 30, w * bu)), pt - 4);
     });
-    og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * gp, pt); og.lineTo(pl + w * gp, pt + hh); og.stroke();
+    og.strokeStyle = '#4f8cff'; og.lineWidth = 3; og.beginPath();
+    for (let i = 0; i <= 200; i++) { const y = pt + hh * (1 - look(i / 200)); i ? og.lineTo(pl + w * i / 200, y) : og.moveTo(pl, y); }
+    og.stroke();
+    og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
     og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('fort', pl + 4, pt + 13);
-    og.fillText('repos', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText('un geste →', pl + w, OH - 4);
+    og.fillText('repos', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText(two ? 'deux impulsions →' : 'un cycle →', pl + w, OH - 4);
   }
   // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
   const rh = $('rateHint'), live = playing && clock.mode;

@@ -25,18 +25,19 @@ New in v2.13 (all off by default except Automatique, so the sound is unchanged u
 
 - **Modèle** (v2.18; before, *Impulsion* with four separate pulse shapes): Pieuvre, Succion, Baleine and 1.61 are now starting points of one adjustable gesture. Choosing one sets the *Le mouvement* sliders (1.61 also sets 520 → 650 Hz, depth 16 %, rhythm 0.4–0.6 Hz); then everything can be adjusted, and the name shows « (ajusté) ». The model values were fitted to the v2.17 curves (RMS difference 1–2 %), so each model sounds as before:
 
-  | Model | Descente | Tenue en haut | Tenue au fond | Élan | Alternance |
-  |---|---|---|---|---|---|
-  | Pieuvre | 62 % | 35 % | 7 % | −30 | no |
-  | Succion | 42 % | 12 % | 15 % | +10 | no |
-  | Baleine | 62 % | 0 | 0 | 0 | no |
-  | 1.61 | 26 % | 19 % | 4 % | −90 | yes |
+  | Model | Tenue en haut | Descente | Descente départ / arrivée | Tenue au fond | Remontée départ / arrivée | Alternance |
+  |---|---|---|---|---|---|---|
+  | Pieuvre | 35 % | 62 % | 0 / 60 | 11 % | 0 / 20 | no |
+  | Succion | 15 % | 39 % | 0 / 20 | 18 % | 0 / 20 | no |
+  | Baleine | 0 | 62 % | 0 / 0 | 0 | 0 / 0 | no |
+  | 1.61 | 16 % | 23 % | 0 / 20 | 7 % | 100 / 0 | yes |
 
-- **Forme de l'impulsion — Le mouvement** (v2.18), for every model. The gesture: hold at the top → descent → hold at the bottom → climb → hold at the top; every segment starts and ends with zero slope (never a V).
+  (v2.20 values, refitted to the v2.17 curves: RMS difference 0.7–1.6 %.)
+
+- **Forme de l'impulsion — Le mouvement** (v2.18), for every model. Since v2.20 the panel's graph, at its top and kept in view while scrolling, shows the curve actually played (blue), updated with every setting of the panel (creux included); with a wave delay it also shows the head (orange) and feet (grey). The gesture: hold at the top → descent → hold at the bottom → climb → hold at the top; every segment starts and ends with zero slope (never a V).
   - *Descente*: share of the moving time spent going down (20–85 %); the climb gets the rest.
   - *Tenue en haut* (0–50 % of the cycle) and *Tenue au fond* (0–30 %).
-  - *Élan de la remontée* (−100 … +100): strong at the start of the climb, even, or strong at the arrival (power 2^(x/100) on the climb's time).
-  - *Élan de la descente* (v2.19, same scale): the same for the descent. 0 in every model, so the models sound as before.
+  - *Descente : départ / arrivée au fond* and *Remontée : départ / arrivée en haut* (v2.20, each 0–100, Doux → Fort; replaces the two *Élan* sliders of v2.18–2.19): the start and the end of each movement are set separately, so every combination exists (soft–soft, strong–soft, soft–strong, strong–strong). Each movement is a cubic Hermite curve whose start and end speeds go from 0 (soft) to 2.5 (strong); a light final rounding (2 % of the cycle) keeps the turnarounds round even when a start or an end is strong.
   - *Décalage de l'onde* (0–90 %, now for every model): the body (head … feet) makes the same gesture, each part a bit later, head weighted most; what is played is the sum, from all at once (0) to a wave running along the body (snake). A graph shows the head (orange) and feet (blue) gestures and the playing position. It replaces the v2.1–2.17 octopus-only settings (*Onde*, *Poussée*, *Décalage*).
   - *Alternance*: the gesture, then the same played backwards (two pulses per table), as in 1.61.
   - The v2.13 *Descente* stretch and the Baleine-only descent are replaced by *Descente* above.
