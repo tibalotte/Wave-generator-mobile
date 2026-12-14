@@ -19,7 +19,7 @@ canvas{display:block;width:100%;height:190px;border-radius:16px;background:#1215
 .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
 .name{font-size:13px;font-weight:650;letter-spacing:.06em;color:var(--soft);text-transform:uppercase}
 .val{font-weight:600}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:4px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:4px}
 .seg button{min-height:44px;border:0;border-radius:8px;background:transparent;color:var(--soft);font:inherit;font-weight:500}
 .seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:650}
 .hint{color:var(--soft);font-size:14px;margin-top:6px}
@@ -48,8 +48,14 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
   <div class="seg" id="shape">
     <button type="button" data-v="pieuvre">Pieuvre</button>
     <button type="button" data-v="succion">Succion</button>
+    <button type="button" data-v="baleine">Baleine</button>
   </div>
   <div class="hint" id="shapeHint"></div>
+  <div id="bal">
+    <div class="row" style="margin-top:16px"><label class="name" for="down">Descente</label><span class="val" id="downVal"></span></div>
+    <input type="range" id="down" min="50" max="80" step="2">
+    <div class="ends"><span>Égale à la remontée</span><span>Très longue</span></div>
+  </div>
   <div id="octo">
     <div class="row" style="margin-top:16px"><span class="name">Onde</span></div>
     <div class="seg" id="wave">
@@ -117,11 +123,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
 
 <script>
 {
-const APP_VERSION = '2.4';
+const APP_VERSION = '2.5';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
-const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, arcMin: 0 };
+const DEF = { shape: 'pieuvre', vol: 30, rate: 0.5, flo: 550, fhi: 600, depth: 20, wave: 'tete', push: 'tete', lag: 35, hes: 20, vari: 30, arcMin: 0, down: 62 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -188,10 +194,23 @@ function succionTab() {
   }
   return roundTab(t, 0.04);
 }
-const TABS = { pieuvre: null, succion: null };
+const TABS = { pieuvre: null, succion: null, baleine: null };
+// Baleine : une ondulation ronde et régulière, sans plateau ni chute. La
+// descente est longue et égale (part « Descente » du cycle), la remontée plus
+// courte ; chaque moitié est une demi-onde (cosinus) : vitesse nulle en haut
+// et en bas, puis elle augmente et diminue en douceur.
+function baleineTab() {
+  const t = new Float32Array(N), dn = S.down / 100;
+  for (let i = 0; i < N; i++) {
+    const u = i / N, w = u < dn ? 0.5 * u / dn : 0.5 + 0.5 * (u - dn) / (1 - dn);
+    t[i] = 0.5 + 0.5 * Math.cos(2 * Math.PI * w);
+  }
+  return t;
+}
 const HINT = {
   pieuvre: 'Serrage rapide qui pousse vers le bout, puis retour lent et souple.',
-  succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.'
+  succion: 'Descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
+  baleine: 'Ondulation ronde et régulière : longue descente égale, remontée plus courte, jamais de chute.'
 };
 
 // ---------- Moteur audio ----------
@@ -214,8 +233,9 @@ function dspSource() {
     newCycle() {
       const p = this.p, rnd = () => Math.random() * 2 - 1;
       this.c.rm = 1 + p.vari * 0.07 * rnd();       // durée du cycle : ± 7 %
-      this.c.dm = 1 + p.vari * 0.15 * rnd();       // creux : ± 15 % de la profondeur
-      this.c.fm = 1 + p.vari * 0.10 * rnd();       // écart de fréquence : ± 10 %
+      // effort du mouvement (sa puissance) : ± 15 %, le même pour le creux et
+      // l'écart de fréquence ; le rythme, lui, varie à part
+      this.c.dm = this.c.fm = 1 + p.vari * 0.15 * rnd();
       // hésitation au repos avant la poussée : plus ou moins longue, parfois presque rien
       this.c.hk = p.hes * (Math.random() < 0.15 ? 0.3 : 1) * (1.5 + 6.5 * Math.random());
     }
@@ -252,7 +272,7 @@ function dspSource() {
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = p.rate * this.dR * this.s.rm * arcRate; this.base = base;
         this.d += (Math.min(0.6, p.depth * Math.pow(0.5 / base, 0.9) * this.s.dm * this.dD) - this.d) * k;
-        const ft = p.flo + this.fo + (p.fhi - p.flo) * this.s.fm * e;
+        const ft = p.flo + this.fo + (p.fhi - p.flo) * this.s.fm * this.dD * e;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         const s = Math.sin(2 * Math.PI * this.cph) * this.v * (1 - this.d * (1 - e));
@@ -285,7 +305,7 @@ const params = () => ({ vol: (S.vol / 100) ** 2, rate: S.rate, flo: S.flo, fhi: 
   hes: S.hes / 100, vari: S.vari / 100, arcMin: S.arcMin });
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 function sendTab() { send({ tab: TABS[S.shape].slice() }); }
-TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab();
+TABS.pieuvre = pieuvreTab(); TABS.succion = succionTab(); TABS.baleine = baleineTab();
 async function initAudio() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -338,7 +358,9 @@ const $ = id => document.getElementById(id);
 function fill(r) { const p = (r.value - r.min) / (r.max - r.min) * 100; r.style.setProperty('--p', p + '%'); }
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
-  $('shapeVal').textContent = S.shape === 'pieuvre' ? 'pieuvre' : 'succion';
+  $('shapeVal').textContent = S.shape;
+  $('bal').hidden = S.shape !== 'baleine';
+  $('downVal').textContent = S.down + ' % du cycle';
   $('shapeHint').textContent = HINT[S.shape];
   $('octo').hidden = S.shape !== 'pieuvre';
   for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S[k])));
@@ -346,7 +368,7 @@ function sync() {
     ? 'La partie qui pousse se serre en premier : la poussée part fort, puis s\'étire.'
     : 'La partie qui pousse se serre en dernier : ça part doucement et finit fort.';
   $('lagVal').textContent = S.lag < 30 ? 'pieuvre' : S.lag > 65 ? 'serpent' : 'entre les deux';
-  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'arcMin']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rate', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'arcMin', 'down']) { $(k).value = S[k]; fill($(k)); }
   $('volVal').textContent = S.vol + ' %';
   $('rateVal').textContent = S.rate.toFixed(2).replace('.', ',') + ' /s';
   $('floVal').textContent = S.flo + ' Hz';
@@ -364,7 +386,8 @@ function changed() { save(); sync(); send({ p: params() }); }
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { S.shape = b.dataset.v; sendTab(); changed(); }));
 function rebuild() { TABS.pieuvre = pieuvreTab(); frame.mx = null; if (S.shape === 'pieuvre') sendTab(); }
 for (const k of ['wave', 'push']) document.querySelectorAll('#' + k + ' button').forEach(b => b.addEventListener('click', () => { S[k] = b.dataset.v; rebuild(); changed(); }));
-let lagT = null;
+let lagT = null, downT = null;
+$('down').addEventListener('input', e => { S.down = +e.target.value; changed(); clearTimeout(downT); downT = setTimeout(() => { TABS.baleine = baleineTab(); frame.mx = null; if (S.shape === 'baleine') sendTab(); }, 100); });
 $('lag').addEventListener('input', e => { S.lag = +e.target.value; changed(); clearTimeout(lagT); lagT = setTimeout(rebuild, 120); });
 for (const k of ['rate', 'flo', 'fhi', 'depth', 'hes', 'vari', 'arcMin']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 // Intensité : pas de saut brusque. Un toucher loin du bouton est refusé ;
