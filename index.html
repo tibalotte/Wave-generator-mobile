@@ -390,7 +390,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.37';
+const APP_VERSION = '2.38';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -1079,7 +1079,13 @@ function frame() {
   // moins l'anneau descend vers le fond ; 60 % de profondeur = toute la tige
   const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / (playing && clock.base ? clock.base : rMid()), 1.5 * S.amp / 100));
   const dNow = anim && clock.d != null ? clock.d : dEff;
-  const pos = Math.max(0, Math.min(1, 1 - dNow * (1 - e) / 0.6));
+  // (v2.38) deux choses envoient l'anneau vers le fond : la baisse d'intensité
+  // (60 % de creux = toute la tige) et la baisse de fréquence sous la plus
+  // aiguë des deux (150 Hz plus bas = toute la tige). Elles se combinent sans
+  // dépasser le fond ; aigu et fort = au bout.
+  const aDrop = Math.max(0, Math.min(1, dNow * (1 - e) / 0.6));
+  const fDrop = Math.max(0, Math.min(1, (Math.max(S.flo, S.fhi) - f) / 150));
+  const pos = (1 - aDrop) * (1 - fDrop);
   // diamètre de l'anneau = fréquence entendue : plus elle monte, plus il se
   // referme ; plus elle descend, plus il s'ouvre (marge pour la dérive)
   const fLo = Math.min(S.flo, S.fhi) - 20, fHi = Math.max(S.flo, S.fhi) + 20;
