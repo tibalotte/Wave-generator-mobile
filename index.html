@@ -352,7 +352,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.31';
+const APP_VERSION = '2.32';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -968,19 +968,26 @@ function frame() {
     e = L(A.e, B.e); f = L(A.f, B.f); aHeard = L(A.a, B.a); ampHeard = A.A != null ? L(A.A, B.A) : 1;
     frame.fPrev = frame.fNow; frame.fNow = f;
   }
+  // pas de son (arrêté et fondu terminé, ou intensité à 0) : le dessin ne bouge pas
+  const heard = S.vol > 0 && (playing || (clock.g || 0) > 0.002), anim = playing && heard;
+  if (!heard) {
+    if (frame.phHold == null) frame.phHold = ph;
+    ph = frame.phHold; e = look(ph); f = S.flo + (S.fhi - S.flo) * e; aHeard = null; ampHeard = 1; frame.fPrev = frame.fNow = undefined;
+  } else frame.phHold = null;
   // Serrement : plus l'impulsion change vite (la fréquence monte ou descend
   // vite), plus l'anneau serre. Le sens du mouvement donne le côté du sillage.
   // vitesse de la fréquence entendue (Hz par seconde), lissée
   const tNowF = performance.now() / 1000, dtF = Math.max(1e-3, tNowF - (frame.tF || tNowF));
   frame.tF = tNowF;
-  const dfdt = playing && frame.fPrev !== undefined ? (frame.fNow - frame.fPrev) / dtF : 0;
+  const dfdt = anim && frame.fPrev !== undefined ? (frame.fNow - frame.fPrev) / dtF : 0;
   frame.vf = (frame.vf || 0) + (dfdt - (frame.vf || 0)) * Math.min(1, dtF * 8);
-  const dl = 0.004, slope = playing ? frame.vf : (look(ph + dl) - look((ph - dl + 1) % 1)) / (2 * dl);
+  const dl = 0.004, slope = anim ? frame.vf : (look(ph + dl) - look((ph - dl + 1) % 1)) / (2 * dl);
   if (!frame.mx) frame.mx = {};
   // vitesse de fréquence maximale du geste (Hz/s) pour régler le serrement
-  const rNow = playing && clock.base ? clock.base : rMid(), key = S.shape + rNow.toFixed(2) + S.flo + S.fhi;
+  if (!playing) frame.rHold = null;
+  const rNow = anim && clock.base ? (frame.rHold = clock.base) : frame.rHold || rMid(), key = S.shape + rNow.toFixed(2) + S.flo + S.fhi;
   if (!frame.mx[key]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 1) / 400) - look(i / 400)) * 400); frame.mx[key] = (m || 1) * Math.abs(S.fhi - S.flo || 1) * rNow / cyc(); }
-  const sqRaw = Math.min(1, Math.abs(slope) / (playing ? frame.mx[key] : 1) * (playing ? 1 : 0)), sq = playing ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
+  const sqRaw = Math.min(1, Math.abs(slope) / (anim ? frame.mx[key] : 1) * (anim ? 1 : 0)), sq = anim ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
   const now = performance.now() / 1000;
   const sx = 22, sw = W * 0.6 - 30, sy = H * 0.5, sr = Math.min(22, H * 0.11);
   // position de l'anneau = position dans le cycle (le geste joué) : moment
@@ -993,10 +1000,10 @@ function frame() {
   const fz = fHi - fLo > 41 ? Math.max(0, Math.min(1, (f - fLo) / (fHi - fLo))) : 0.5;
   // grain : l'anneau frémit, selon la quantité de grain et sa zone dans le cycle
   const zw = ZW[S.grainW], gz = zw[0] + zw[1] * e + zw[2] * (1 - e) + zw[3] * 4 * e * (1 - e);
-  const vib = playing ? (S.grain / 100) * gz : 0, vt = now * 2 * Math.PI * Math.min(S.gfr, 14);
+  const vib = anim ? (S.grain / 100) * gz : 0, vt = now * 2 * Math.PI * Math.min(S.gfr, 14);
   const rx = sx + sr * 0.8 + (1 - pos) * (sw * 0.62);
   const hist = frame.h || (frame.h = []);
-  if (playing) hist.push({ t: now, x: rx, sq, dir: Math.sign(slope) });
+  if (anim) hist.push({ t: now, x: rx, sq, dir: Math.sign(slope) });
   while (hist.length && hist[0].t < now - 1.4) hist.shift();
   // tige : elle se creuse un peu sous l'anneau quand il serre
   const sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
@@ -1037,7 +1044,7 @@ function frame() {
     for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(rx - jx, sy, 6 + 4 * (1 - tight) + 2 * vib, sr * (1.5 - 0.45 * tight) + s2 * 4 * vib, 0, 0, 7); g.stroke(); }
   }
   g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
-  g.lineWidth = 5 + 6 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 22 * tight) * amp : 0;
+  g.lineWidth = 5 + 6 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = anim ? (4 + 22 * tight) * amp : 0;
   g.beginPath(); g.ellipse(rx + jx, sy, 6 + 4 * (1 - tight), sr * (1.5 - 0.45 * tight) + jr, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
   g.fillStyle = '#8b95a7'; g.font = '600 12px system-ui'; g.textAlign = 'left';
   g.fillText('bout', sx, sy + sr + 22); g.textAlign = 'right'; g.fillText('fond', sx + sw, sy + sr + 22);
@@ -1056,7 +1063,7 @@ function frame() {
     g.fillText('intensité', gx + gw - 4, gy + gh * dg * 0.5 + 4);
   }
   // ampleur selon le rythme : le geste joué est plus court quand c'est rapide
-  const Am = playing && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
+  const Am = anim && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
   g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
   for (let i = 0; i <= 100; i++) { const y = gy + gh * Am * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
   g.stroke();

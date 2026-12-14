@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.32: no sound, no motion
+
+- When nothing is heard (stopped and the fade-out finished, or intensity at 0), the drawing stays still: the ring, the cycle dot and the curves freeze where they are. It moves again as soon as sound comes back (including during the fade-in and fade-out). Settings changes are still redrawn.
+
 ## Version 2.31: the ring drawing
 
 - **Position of the ring on the rod** = position in the cycle (the played gesture): strong moment toward *bout*, rest toward *fond*. The travel gets shorter when the pace speeds up (*Plus rapide = geste plus court*).
