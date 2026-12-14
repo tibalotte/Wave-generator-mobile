@@ -1778,6 +1778,9 @@ function loadState() {
     // v1.75 : les deux anciennes (fond en V) deviennent la courbe amortie.
     if (sameCurve(state.customCurve, CURVE_PIEUVRE_INV_V1) || sameCurve(state.customCurve, CURVE_PIEUVRE_INV_V2))
         state.customCurve = normalizeCurve(JSON.parse(JSON.stringify(CURVE_PIEUVRE_INV)));
+    // v1.78 : la Variation › Courbe bouge chaque point au hasard ; sur la courbe
+    // amortie (26 points) elle faisait des bosses (double sommet) : coupée.
+    if (state.vvOn && sameCurve(state.customCurve, CURVE_PIEUVRE_INV)) state.varCurveOn = false;
     state.curveEnabled = true;
     state.varRatioOn = state.varAttackOn = state.varDetenteOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
@@ -3106,9 +3109,14 @@ function buildSpongeTab() {
     for (let i = 0; i < N; i++) { rmin = Math.min(rmin, raw[i]); rmax = Math.max(rmax, raw[i]); omin = Math.min(omin, out[i]); omax = Math.max(omax, out[i]); }
     const k = omax - omin > 1e-6 ? (rmax - rmin) / (omax - omin) : 1;
     for (let i = 0; i < N; i++) out[i] = Math.max(0, Math.min(1, rmin + (out[i] - omin) * k));
-    // mélange : à faible réglage on garde surtout la courbe d'origine
+    // mélange : à faible réglage on garde surtout la courbe d'origine.
+    // v1.78 : le ressort n'agit que sous le haut (smoothstep 0,55 → 0,95) :
+    // le moment fort reste un plateau net, sans affaissement ni double sommet.
     const m = Math.min(1, s * 1.6);
-    for (let i = 0; i < N; i++) out[i] = raw[i] + (out[i] - raw[i]) * m;
+    for (let i = 0; i < N; i++) {
+        const q = Math.max(0, Math.min(1, (raw[i] - 0.55) / 0.4)), top = q * q * (3 - 2 * q);
+        out[i] = raw[i] + (out[i] - raw[i]) * m * (1 - top);
+    }
     return out;
 }
 function sampleEnv(ph) {
@@ -4591,13 +4599,13 @@ function setSimpleSens(k) {
 // Profondeur et la sortie (mono / stéréo) ne changent pas.
 const LEVELS = {
     1: { hint: 'Pieuvre inversée, le rythme varie doucement, la profondeur suit. Rien d’autre.',
-         set: { envAlt: false, vvSwapOn: false, vvFlipOn: false, vvPauseOn: false, vvDeepOn: false, vvArcOn: false,
+         set: { envAlt: false, vvSwapOn: false, vvFlipOn: false, vvPauseOn: false, vvDeepOn: false, vvArcOn: false, varCurveOn: false,
                 varEndOn: false, varFreqOn: false, varShapeOn: false, vvRandom: 50 } },
     2: { hint: 'Niveau 1 + Alternance Pieuvre ⇄ Succion + un arrêt au moment fort de temps en temps.',
-         set: { envAlt: true, vvSwapOn: false, vvFlipOn: false, vvPauseOn: true, vvPauseRate: 1.5, vvDeepOn: false, vvArcOn: false,
+         set: { envAlt: true, vvSwapOn: false, vvFlipOn: false, vvPauseOn: true, vvPauseRate: 1.5, vvDeepOn: false, vvArcOn: false, varCurveOn: false,
                 varEndOn: false, varFreqOn: true, varFreqDepth: 10, varShapeOn: true, varShapeDepth: 10, vvRandom: 60 } },
     3: { hint: 'Niveau 2 + coups profonds, montée sur la séance et retournement Pieuvre inversée ↕ Pieuvre.',
-         set: { envAlt: true, vvSwapOn: false, vvFlipOn: true, vvFlipArc: true, vvPauseOn: true, vvPauseRate: 2,
+         set: { envAlt: true, vvSwapOn: false, vvFlipOn: true, vvFlipArc: true, vvPauseOn: true, vvPauseRate: 2, varCurveOn: false,
                 vvDeepOn: true, vvDeepRate: 2, vvArcOn: true, vvArcMin: 8, varEndOn: true, varEndDepth: 30,
                 varFreqOn: true, varFreqDepth: 10, varShapeOn: true, varShapeDepth: 10, vvRandom: 60 } },
 };
@@ -5246,7 +5254,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.77';
+const APP_VERSION = '1.78';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
