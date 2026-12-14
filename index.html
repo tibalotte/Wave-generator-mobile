@@ -845,6 +845,11 @@
                 <input type="range" class="hs-range" id="spBot" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Ça s'efface</span><span>Ça reste</span></div>
             </div>
+            <div class="sp-ctl">
+                <div class="sp-row1"><label class="sp-name" for="spFreqPace">Fréquence selon l'allure</label><span class="sp-val" id="spFreqPaceVal"></span></div>
+                <input type="range" class="hs-range" id="spFreqPace" min="0" max="100" step="5">
+                <div class="sp-ends"><span>Fixe</span><span>Lent = plein · rapide = fin</span></div>
+            </div>
         <details class="sp-more" id="spMore">
             <summary>Réglages du niveau</summary>
             <div class="sp-more-body">
@@ -1046,6 +1051,11 @@
                         </div>
                         <div class="grp-title">Sensation</div>
                         <div class="vv-line">
+                            <label for="vvFreqPace">Fréquence selon l'allure</label>
+                            <input type="range" class="hs-range" id="vvFreqPace" min="0" max="100" step="5">
+                            <span class="hs-val" id="vvFreqPaceVal"></span>
+                        </div>
+                        <div class="vv-line">
                             <label for="vvBot">Présence au fond</label>
                             <input type="range" class="hs-range" id="vvBot" min="0" max="100" step="5">
                             <span class="hs-val" id="vvBotVal"></span>
@@ -1121,7 +1131,7 @@
                             <span class="hs-val" id="vvArcAmtVal"></span>
                         </div>
                         <div class="vv-now" id="vvNow" aria-live="off"></div>
-                        <div class="curve-hint">Le rythme accélère ou ralentit un peu au hasard ; la profondeur suit : plus c'est lent, plus c'est profond. − / + : penche vers plus lent ou plus rapide, sans arrêter le hasard. Remplace Variation › Rythme et Profondeur.<br>Tout se fait en douceur, sans à-coup. Imprévu : 0 = l'allure suit seulement la tendance, tout à fait prévisible. Arrêts : le mouvement ralentit jusqu'à s'arrêter en haut du cycle (moment fort), puis repart ; Fréquence = arrêts par minute, Douceur = temps pour ralentir et repartir. Montée : la tendance va seule de lent à rapide, puis revient au calme ; − / + s'y ajoute. Courbe selon l'allure : courbe dessinée quand c'est lent, son miroir quand c'est rapide (plutôt avec l'Alternance coupée). Coup profond : on glisse vers un cycle lent et plus profond, puis on revient ; Intensité = profondeur en plus. Présence au fond : en descendant, la fréquence devient plus grave pour qu'il reste de la sensation en bas, même quand l'intensité baisse.</div>
+                        <div class="curve-hint">Le rythme accélère ou ralentit un peu au hasard ; la profondeur suit : plus c'est lent, plus c'est profond. − / + : penche vers plus lent ou plus rapide, sans arrêter le hasard. Remplace Variation › Rythme et Profondeur.<br>Tout se fait en douceur, sans à-coup. Imprévu : 0 = l'allure suit seulement la tendance, tout à fait prévisible. Arrêts : le mouvement ralentit jusqu'à s'arrêter en haut du cycle (moment fort), puis repart ; Fréquence = arrêts par minute, Douceur = temps pour ralentir et repartir. Montée : la tendance va seule de lent à rapide, puis revient au calme ; − / + s'y ajoute. Courbe selon l'allure : courbe dessinée quand c'est lent, son miroir quand c'est rapide (plutôt avec l'Alternance coupée). Coup profond : on glisse vers un cycle lent et plus profond, puis on revient ; Intensité = profondeur en plus. Fréquence selon l'allure : lent et profond = un peu plus grave (plein), rapide = un peu plus aigu (fin), en glissant sur quelques secondes ; le volume baisse d'autant quand c'est plus grave, pour que l'intensité ressentie ne monte pas. Présence au fond : en descendant, la fréquence devient plus grave pour qu'il reste de la sensation en bas, même quand l'intensité baisse.</div>
                     </div>
             </div>
         </section>
@@ -1611,7 +1621,7 @@ const defaultState = {
     vvPauseOn: false, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
     vvArcOn: false, vvArcMin: 8, vvArcAmt: 65,
     vvSwapOn: false,
-    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0,
+    vvDeepOn: false, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5, vvBot: 0, vvFreqPace: 0,
     vvFlipOn: false, vvFlipSec: 90, vvFlipArc: false,
     // Position stéréo liée au geste (v1.53)
     stFollow: false, stAmt: 80, stInvert: false,
@@ -1675,6 +1685,7 @@ function loadState() {
     state.vvDeepAmt    = Math.max(0, Math.min(100, state.vvDeepAmt ?? 30));
     state.vvDeepLen    = Math.max(2, Math.min(12, state.vvDeepLen ?? 5));
     state.vvBot        = Math.max(0, Math.min(100, state.vvBot ?? (state.vvOn ? 50 : 0)));
+    state.vvFreqPace   = Math.max(0, Math.min(100, state.vvFreqPace ?? (state.vvOn ? 40 : 0)));
     state.vvFlipSec    = Math.max(30, Math.min(300, state.vvFlipSec ?? 90));
     state.stAmt        = Math.max(10, Math.min(100, state.stAmt ?? 80));
     state.stFollow = !!state.stFollow; state.stInvert = !!state.stInvert;
@@ -1783,7 +1794,7 @@ const BUILTIN_PRESETS = [
         varRythmOn: false, varDepthOn: false, varFreqOn: true, varFreqDepth: 10,
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
-        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50,
+        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50, vvFreqPace: 40,
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
@@ -1798,7 +1809,7 @@ const BUILTIN_PRESETS = [
         varRythmOn: false, varDepthOn: false, varFreqOn: true, varFreqDepth: 10,
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
-        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50,
+        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50, vvFreqPace: 40,
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvSwapOn: false, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
@@ -1812,7 +1823,7 @@ const BUILTIN_PRESETS = [
         varRythmOn: false, varDepthOn: false, varFreqOn: true, varFreqDepth: 10,
         varCurveOn: false, varShapeOn: true, varShapeDepth: 10,
         varEndOn: true, varEndDepth: 30,
-        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50,
+        vvOn: true, vvTrend: 0, vvSlow: 0.25, vvFast: 1.0, vvDepthSlow: 28, vvDepthFast: 8, vvChange: 6, vvBot: 50, vvFreqPace: 40,
         vvRandom: 60, vvPauseOn: true, vvPauseRate: 2, vvPauseLen: 2.5, vvPauseApproach: 2.5,
         vvArcOn: true, vvArcMin: 8, vvArcAmt: 65, vvSwapOn: true, vvDeepOn: true, vvDeepRate: 2, vvDeepAmt: 30, vvDeepLen: 5,
         panActive: true, panRate: 0.3, panDepth: 5, panRatio: 70,
@@ -1851,6 +1862,7 @@ function applyPreset(ps, name) {
     if (ps.vvOn === undefined) state.vvOn = false;
     ['vvPauseOn', 'vvArcOn', 'vvSwapOn', 'vvDeepOn', 'vvFlipOn', 'vvFlipArc'].forEach(k => { if (ps[k] === undefined) state[k] = false; });
     if (ps.vvBot === undefined) state.vvBot = 0;
+    if (ps.vvFreqPace === undefined) state.vvFreqPace = 0;
     if (ps.varEndOn === undefined) state.varEndOn = false;
     ['ratio','attack','detente','halfCurve1','halfCurve2','attackCurve','detenteCurve'].forEach(k => delete state[k]);
     VAR_PARAMS.forEach(k => { delete targets[k]; });
@@ -2202,17 +2214,34 @@ function wantWorklet() {
 // le volume baisse mais la porteuse devient plus grave, ce qui se sent plus
 // fort à intensité égale ; au fond la sensation change de caractère au lieu de
 // disparaître. Écart proportionnel à la profondeur (référence 20 %).
+// Fréquence selon l'allure (Va-et-vient) : lent et profond = un peu plus
+// grave (plein), rapide et léger = un peu plus aigu (fin). Jusqu'à ±20 % à
+// 100 %, sans sortir de 450–800 Hz (ni de la fréquence réglée si elle est
+// hors de cette plage). vv.fk glisse sur ~3 s.
+function paceFreq() {
+    const f = state.freq, k = (vv && state.vvOn && state.varActive && vv.fk) || 0;
+    if (!k) return f;
+    return Math.max(Math.min(f, 450), Math.min(Math.max(f, 800), f * (1 + k)));
+}
+// Une porteuse plus grave se sent plus fort : quand l'allure la fait
+// descendre, le volume baisse d'autant (≈ √(f/f0)) pour que l'intensité
+// ressentie ne monte pas. Présence au fond n'est pas compensée (c'est son but).
+function paceVolComp() {
+    const k = (vv && state.vvOn && state.varActive && vv.fk) || 0;
+    return k < 0 ? Math.sqrt(paceFreq() / state.freq) : 1;
+}
 function carrierFS() {
     if (state.sweepActive) {
         const sw = (state.sweepHi - state.sweepLo) / 2;
         return { cf: (state.sweepLo + state.sweepHi) / 2, sw: state.invertSweep ? -sw : sw, on: true };
     }
+    const f0 = paceFreq();
     if (state.vvBot > 0) {
         const k = Math.min(0.6, state.vvBot / 100 * 0.5 * Math.min(1.6, state.depth / 20));
-        const drop = state.freq * k;
-        return { cf: state.freq - drop / 2, sw: drop / 2, on: true };
+        const drop = f0 * k;
+        return { cf: f0 - drop / 2, sw: drop / 2, on: true };
     }
-    return { cf: state.freq, sw: 0, on: false };
+    return { cf: f0, sw: 0, on: false };
 }
 let wgLastP = null, wgLastSend = 0, wgTimer = null;
 function wgParams() {
@@ -2222,7 +2251,7 @@ function wgParams() {
     const mult = panSyncMult();
     const cfs = carrierFS(), sw = cfs.sw;
     const p = {
-        vol: state.playing ? state.volume / 100 : 0,
+        vol: state.playing ? Math.round(state.volume / 100 * paceVolComp() * 1e4) / 1e4 : 0,
         cf: Math.round(cfs.cf * 10) / 10,
         a0: 1 - depth / 2, a1: depth / 2,
         sw, dbl: !!(state.doubleSweep && state.sweepActive),
@@ -2767,7 +2796,7 @@ function updateAudioParams() {
     if (engine === 'worklet') { applyCarrierShape(0); wgParams(); return; }
     const now = ctx.currentTime;
 
-    setParam('master', masterG.gain, state.playing ? state.volume / 100 : 0, now);
+    setParam('master', masterG.gain, state.playing ? state.volume / 100 * paceVolComp() : 0, now);
     if (modOsc) setLfoRate(modClock, modOsc, state.hold ? 0 : modRateHz());
 
     applyCarrierShape(0);
@@ -3541,7 +3570,7 @@ function tickVariation(ts) {
 //   rythme     = lent × (rapide / lent)^x  (progression perçue régulière)
 //   profondeur = au plus lent → au plus rapide, linéaire en x
 // Tout ce qui suit est progressif : aucun changement d'un coup.
-var vv = { t: 0, p: null, x: 0.5, tr: null, shown: 0, mul: 1,
+var vv = { t: 0, p: null, x: 0.5, tr: null, fk: 0, fkSent: 0, shown: 0, mul: 1,
     // arrêt : 'idle' | 'decel' | 'hold' | 'accel'
     pause: 'idle', pT0: 0, pT: 1, pEnd: 0, pauseNext: 0,
     arcT: 0, flipT: 0, flip: 0,
@@ -3575,7 +3604,7 @@ function vvSetMul(m) {
     if (audioInit) updateAudioParams();
 }
 function vvReset() {
-    vv.p = null; vv.t = 0; vv.tr = null; vv.arcT = 0; vv.flipT = 0; vv.flip = 0;
+    vv.p = null; vv.t = 0; vv.tr = null; vv.fk = 0; vv.fkSent = 0; vv.arcT = 0; vv.flipT = 0; vv.flip = 0;
     vv.pauseNext = vv.deepNext = 0;
     vv.pause = 'idle'; vv.deep = false; vv.deepAmt = 0;
     vvSetMul(1);
@@ -3685,6 +3714,11 @@ function tickVaEtVient(ts, dt) {
     const tr = vv.tr;
     vv.x = Math.max(0, Math.min(1, 0.5 + 0.48 * tr + (xr - 0.5) * (1 - 0.55 * Math.abs(tr))));
     const held = vvEvents(ts, dt);
+    // fréquence selon l'allure (le coup profond compte comme lent)
+    const xe = vv.x * (1 - vv.deepAmt);
+    const fkT = state.vvFreqPace / 100 * 0.2 * (2 * xe - 1);
+    vv.fk += (fkT - vv.fk) * Math.min(1, dt / 3);
+    if (Math.abs(vv.fk - vv.fkSent) > 0.002) { vv.fkSent = vv.fk; if (audioInit) updateAudioParams(); }
     const v = vvValues(vv.x);
     if (vv.deepAmt > 0) {
         const lo = Math.min(state.vvSlow, state.vvFast);
@@ -3889,6 +3923,7 @@ const VV_SLIDERS = [
     { id: 'vvDepthFast', key: 'vvDepthFast', fmt: v => `${v} %`,     parse: parseInt },
     { id: 'vvChange',    key: 'vvChange',    fmt: v => `~${v} s`,    parse: parseInt },
     { id: 'vvBot',       key: 'vvBot',       fmt: v => +v === 0 ? 'aucune' : `${v} %`, parse: parseInt },
+    { id: 'vvFreqPace',  key: 'vvFreqPace',  fmt: v => +v === 0 ? 'fixe' : `±${Math.round(v / 5)} %`, parse: parseInt },
     { id: 'vvRandom',    key: 'vvRandom',    fmt: v => +v === 0 ? 'aucun' : `${v} %`, parse: parseInt },
     { id: 'vvPauseRate', key: 'vvPauseRate', fmt: v => `${String(v).replace('.', ',')} /min`, parse: parseFloat },
     { id: 'vvPauseLen',  key: 'vvPauseLen',  fmt: v => `~${String(v).replace('.', ',')} s`, parse: parseFloat },
@@ -4312,6 +4347,8 @@ const SIMPLE_CTLS = [
     // profondeur au plus lent ; au plus rapide = 30 % de celle-ci
     { id: 'spDepth', get: () => state.vvDepthSlow, set: v => { state.vvDepthSlow = v; state.vvDepthFast = Math.round(v * 0.3); },
       fmt: v => `jusqu'à ${v} %` },
+    { id: 'spFreqPace', get: () => state.vvFreqPace, set: v => { state.vvFreqPace = v; },
+      fmt: v => v === 0 ? 'fixe' : `±${Math.round(v / 5)} %` },
     { id: 'spBot', get: () => state.vvBot, set: v => { state.vvBot = v; if (audioInit) updateAudioParams(); },
       fmt: v => v === 0 ? 'aucune' : `${v} %` },
     { id: 'spRandom', get: () => state.vvRandom, set: v => { state.vvRandom = v; },
@@ -4486,7 +4523,7 @@ function vizSample(now) {
     // intensité égale, une porteuse plus grave se sent plus fort (≈ (f0/f)^0,5)
     const cfs = carrierFS(), f = Math.max(30, cfs.cf + cfs.sw * (env * 2 - 1));
     const fTop = Math.max(30, cfs.cf + Math.abs(cfs.sw));
-    const pr = Math.min(1.25, a * Math.sqrt(fTop / f));
+    const pr = Math.min(1.25, a * paceVolComp() * Math.sqrt(fTop / f) * Math.sqrt(state.freq / Math.max(30, paceFreq())));
     vizHist.push({ t: now / 1000, a, env, d, tag, f, pr });
     while (vizHist.length && vizHist[0].t < now / 1000 - VIZ_SPAN - 0.5) vizHist.shift();
 }
@@ -5050,7 +5087,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.62';
+const APP_VERSION = '1.63';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
