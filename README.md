@@ -2,6 +2,14 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.28: carrier texture
+
+Two settings in the Fréquences et profondeur panel. Both are off by default, and choosing a model resets them.
+
+- **Texture : mordant** (*Lisse → Mordant*): rounds the sine toward a square with soft corners (soft saturation). The peak stays the same, but harmonics are added, so the sensation is more present and has more bite. *Le mordant suit le geste* (on by default) makes it full at the strong moment and smooth at rest; off, it is constant.
+- **Texture : grain** (*Aucun → Marqué*): a gentle fast pulse of the amplitude (up to 60 % dip) that gives a shimmer or tingle. *Finesse du grain* goes from 5 Hz (slow, undulating) to 40 Hz (fine, shivering). The peak is unchanged; the average level is a bit lower.
+- Every texture change glides in over about 2.5 s. The panel summary shows "texture" when one is active.
+
 ## Version 2.27: session waves
 
 - **Vagues de séance** (Pilotage du rythme panel, *Aucune → Marquées*, off by default): over several minutes the effort (depth of the pulse and frequency span) slowly rises, then recedes, like waves. At 100 % the effort goes from ×0.5 to ×1.5; at 50 %, from ×0.75 to ×1.25. Intensity (volume) is never touched.
