@@ -12,6 +12,7 @@ The page follows the layout mock-up: a **pilot column** (Impulsion, the shaft-an
 
 New in v2.13 (all off by default except Automatique, so the sound is unchanged until you touch them):
 - **Manuel / Automatique**: Manuel = one fixed pace (glided to slowly); Automatique = the plateau-and-glide range (bar with the current pace).
+- **Pace changes by hand** (v2.16): moving the manual pace or a range bound so the current pace falls outside it glides there in 4.5 s (smootherstep), e.g. 1 → 0.1 Hz in 4.5 s instead of about a minute; also while Figé. Automatic plateaus and glides keep their slow timing.
 - **Figer**: freezes the automatic pace (and the session clock) where it is.
 - **Tendance** (−50 … +50): new plateaus lean toward the slow or the fast end of the range.
 - **Montée sur la séance** (5–45 min): the pace window moves from the slow end (Calme) to the fast end (Sommet, at 70 % of the session) then partly back (Retour); a dot shows the progress.
