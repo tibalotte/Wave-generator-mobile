@@ -145,7 +145,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <div id="modList" hidden><span id="modTxt"></span><button type="button" class="small" id="modReset">↺ Revenir au modèle</button></div>
   </div>
 
-  <canvas id="viz" aria-label="Anneau qui glisse sur la tige selon la position dans le cycle ; son diamètre suit la fréquence, il frémit avec le grain ; et forme du cycle"></canvas>
+  <canvas id="viz" aria-label="Anneau sur la tige : sa course suit l’intensité jouée, sa couleur et son diamètre la fréquence, il frémit avec le grain ; à droite, l’intensité sur un cycle, colorée selon la fréquence"></canvas>
 
   <div class="ctl" id="volCtl">
     <div class="row"><label class="name" for="vol">Intensité</label><span class="val" id="volVal"></span></div>
@@ -390,7 +390,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.36';
+const APP_VERSION = '2.37';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -1075,7 +1075,11 @@ function frame() {
   // position de l'anneau = position dans le cycle (le geste joué) : moment
   // fort vers le bout, repos vers le fond ; le geste raccourcit quand le
   // rythme accélère (« Plus rapide = geste plus court »)
-  const pos = Math.max(0, Math.min(1, 1 - ampHeard * (1 - e)));
+  // (v2.37) la course suit l'intensité jouée : plus la profondeur est faible,
+  // moins l'anneau descend vers le fond ; 60 % de profondeur = toute la tige
+  const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / (playing && clock.base ? clock.base : rMid()), 1.5 * S.amp / 100));
+  const dNow = anim && clock.d != null ? clock.d : dEff;
+  const pos = Math.max(0, Math.min(1, 1 - dNow * (1 - e) / 0.6));
   // diamètre de l'anneau = fréquence entendue : plus elle monte, plus il se
   // referme ; plus elle descend, plus il s'ouvre (marge pour la dérive)
   const fLo = Math.min(S.flo, S.fhi) - 20, fHi = Math.max(S.flo, S.fhi) + 20;
@@ -1117,16 +1121,18 @@ function frame() {
   }
   // anneau : serre et brille selon le serrement et le moment fort
   // l'anneau brille selon l'intensité réellement jouée (Profondeur)
-  const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 1.5 * S.amp / 100));
   const amp = aHeard !== null ? aHeard : 1 - dEff * (1 - e);
   const tight = fz;
+  // couleur = fréquence : grave = bleu, aigu = orangé (même échelle que la courbe du cycle)
+  const fMin = Math.min(S.flo, S.fhi), fMax = Math.max(S.flo, S.fhi);
+  const fcol = (hz, a) => { const c = fMax > fMin ? Math.max(0, Math.min(1, (hz - fMin) / (fMax - fMin))) : 0.5; return `rgba(${79 + 176 * c | 0},${140 + 30 * c | 0},${255 - 175 * c | 0},${a})`; };
   const jx = vib * 3 * Math.sin(vt), jr = vib * 0.07 * sr * Math.sin(vt * 1.7 + 1);
   if (vib > 0.02) {   // halo de vibration autour de l'anneau
     g.strokeStyle = `rgba(150,200,255,${0.35 * vib})`; g.lineWidth = 2;
     for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(rx - jx, sy, 6 + 4 * (1 - tight) + 2 * vib, sr * (1.5 - 0.45 * tight) + s2 * 4 * vib, 0, 0, 7); g.stroke(); }
   }
-  g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
-  g.lineWidth = 5 + 6 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = anim ? (4 + 22 * tight) * amp : 0;
+  g.strokeStyle = fcol(f, 0.3 + 0.7 * amp);
+  g.lineWidth = 4 + 7 * amp; g.shadowColor = fcol(f, 1); g.shadowBlur = anim ? (4 + 22 * tight) * amp : 0;
   g.beginPath(); g.ellipse(rx + jx, sy, 6 + 4 * (1 - tight), sr * (1.5 - 0.45 * tight) + jr, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
   g.fillStyle = '#8b95a7'; g.font = '600 12px system-ui'; g.textAlign = 'left';
   g.fillText('bout', sx, sy + sr + 22); g.textAlign = 'right'; g.fillText('fond', sx + sw, sy + sr + 22);
@@ -1135,25 +1141,22 @@ function frame() {
   // forme du cycle, avec le point qui avance
   const gx = W * 0.64, gw = W * 0.36 - 12, gy = 18, gh = H - 40;
   g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, gy, gw, gh);
-  // intensité (Profondeur) : courbe claire en pointillés, même échelle haut = plein
-  if (S.depth > 0) {
-    const dg = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 1.5 * S.amp / 100));
-    g.strokeStyle = 'rgba(169,196,255,.75)'; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath();
-    for (let i = 0; i <= 100; i++) { const y = gy + gh * dg * (1 - look(i / 100)); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
-    g.stroke(); g.setLineDash([]);
-    g.fillStyle = 'rgba(169,196,255,.9)'; g.font = '11px system-ui'; g.textAlign = 'right';
-    g.fillText('intensité', gx + gw - 4, gy + gh * dg * 0.5 + 4);
-  }
-  // ampleur selon le rythme : le geste joué est plus court quand c'est rapide
+  // la courbe = l'intensité jouée sur un cycle (la Profondeur fait remonter
+  // le bas : à 0 elle est plate) ; sa couleur et son épaisseur = la fréquence
+  // (grave = bleu et fin, aigu = orange et épais)
   const Am = anim && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
-  g.strokeStyle = '#4f8cff'; g.lineWidth = 2; g.beginPath();
-  // fréquence : toujours la plus aiguë en haut (même si les deux sont inversées)
-  const inv = S.fhi < S.flo, fy = u => gy + gh * (inv ? 1 - Am * (1 - u) : Am * (1 - u));
-  for (let i = 0; i <= 100; i++) { const y = fy(fu(look(i / 100))); i ? g.lineTo(gx + gw * i / 100, y) : g.moveTo(gx, y); }
-  g.stroke();
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, fy(fu(e)), 4, 0, 7); g.fill();
-  g.fillStyle = '#8b95a7'; g.font = '12px system-ui'; g.textAlign = 'left';
-  g.fillText(Math.max(S.fhi, S.flo) + ' Hz', gx + 4, gy + 13); g.fillText(Math.min(S.fhi, S.flo) + ' Hz', gx + 4, gy + gh - 4);
+  const ay = x => gy + 6 + (gh - 12) * dNow * (1 - x) / 0.6;
+  const hzAt = x => S.flo + (S.fhi - S.flo) * (1 - Am * (1 - fu(x)));
+  g.lineCap = 'round';
+  for (let i = 0; i < 100; i++) {
+    const e0 = look(i / 100), e1 = look((i + 1) / 100), hz = hzAt((e0 + e1) / 2);
+    const c = fMax > fMin ? (hz - fMin) / (fMax - fMin) : 0.5;
+    g.strokeStyle = fcol(hz, 1); g.lineWidth = 1.5 + 4.5 * Math.max(0, Math.min(1, c));
+    g.beginPath(); g.moveTo(gx + gw * i / 100, ay(e0)); g.lineTo(gx + gw * (i + 1) / 100, ay(e1)); g.stroke();
+  }
+  g.lineCap = 'butt';
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, ay(e), 4, 0, 7); g.fill();
+  g.fillStyle = '#8b95a7'; g.font = '12px system-ui';
   g.textAlign = 'center'; g.fillText(cyc() > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
   // variations : ce qui est joué maintenant
   const vh = $('variHint');

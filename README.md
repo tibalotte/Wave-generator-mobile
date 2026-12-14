@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.37: drawing shows intensity, colour shows frequency
+
+- **Small cycle graph** = the intensity actually played over one cycle. *Profondeur* lifts the bottom: at 0 the line is flat, at 60 % it uses the full height. The Hz labels are gone. The **colour and thickness** of the line show the frequency at each moment: low = blue and thin, high = warm orange and thick. *Fréquence en aller-retour* shows as orange coming back at the bottom.
+- **Ring**: its travel along the rod follows the played intensity (low depth = short travel; 0 = it stays at *bout*). Its **colour** and diameter follow the frequency (same blue → orange scale); its thickness and glow follow the intensity; it still shivers with the grain.
+
 ## Version 2.36: simpler screen, phone first
 
 - **Main screen = essentials**: Modèle (with the list of modified settings and *Revenir au modèle*), Rythme (slowest / fastest), **Profondeur** (moved here) and *Mes réglages* on one line.
