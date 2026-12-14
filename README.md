@@ -25,6 +25,8 @@ Version 2.0 starts over from a clean base. Everything from 1.x (variations, leve
 - **Fréquence au repos / au moment fort**: the carrier frequency at the bottom and at the top of the pulse (default 550 → 600 Hz).
 - **Profondeur** (v2.4): how much the amplitude dips at rest, set for 0.5 pulse/s (0–60 %). It adjusts itself to the pace: depth × (0.5 / rhythm)^0.9, never above 60 %, so faster means shallower and the sensation never drops out. The ring dims with the played amplitude and the cycle graph shows the intensity curve (dashed).
 
+- **Sortie audio** (v2.10, computer browsers): picks the output device (e.g. the Stereostim box instead of the speakers). The choice is saved and applied even if made before Démarrer; if that device is unplugged, sound goes to the default output and comes back when it is plugged in again. Device names only appear after a one-time microphone permission (button *Afficher le nom des sorties*); the microphone is released immediately. Hidden where the browser can't route Web Audio (iPhone, Firefox).
+
 Both channels get the same signal. Since v2.8, frequency and depth changes made by hand glide in over about 2.5 s and intensity over 0.3 s; switching pulse shape crossfades over 0.4 s.
 
 ### Display

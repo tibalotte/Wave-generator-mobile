@@ -32,10 +32,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;heigh
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--sf2)}
 input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--acc)}
 input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--acc)}
-button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #a9c4ff;outline-offset:2px}
 .bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));background:rgba(15,17,21,.94);border-top:1px solid var(--line)}
 #play{display:block;width:100%;max-width:528px;margin:0 auto;min-height:56px;border:0;border-radius:14px;background:var(--acc);color:#fff;font:inherit;font-size:19px;font-weight:650}
 #play.on{background:var(--stop)}
+select{width:100%;min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit}
+.small{margin-top:8px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--sf);color:var(--ink);font:inherit;font-size:14px}
 </style>
 </head>
 <body>
@@ -120,12 +122,19 @@ button:focus-visible,input:focus-visible{outline:2px solid #a9c4ff;outline-offse
   <div class="hint" id="depthHint"></div>
   <div class="ends"><span>Fréquence seule</span><span>Creux marqué</span></div>
 </div>
+
+<div class="ctl" id="sinkBox" hidden>
+  <div class="row"><label class="name" for="sink">Sortie audio</label></div>
+  <select id="sink"><option value="">Sortie par défaut du système</option></select>
+  <button type="button" id="sinkNames" class="small" hidden>Afficher le nom des sorties</button>
+  <div class="hint" id="sinkHint"></div>
+</div>
 </main>
 <div class="bar"><button type="button" id="play">▶ Démarrer</button></div>
 
 <script>
 {
-const APP_VERSION = '2.9';
+const APP_VERSION = '2.10';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -374,7 +383,52 @@ async function initAudio() {
     sp.onaudioprocess = ev => { const st = gen.run(ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1)); st.t = ctx.currentTime; clock = st; reports.push(st); if (reports.length > 64) reports.shift(); };
     sp.connect(ctx.destination); node = null; window._wgsp = sp;
   }
+  applySink();
   sendTab();
+}
+
+// ---------- Sortie audio (navigateur d'ordinateur) ----------
+// Liste des sorties ; le choix est gardé et appliqué au contexte audio, même
+// s'il est fait avant le premier Démarrer. Les noms des sorties ne sont donnés
+// par le navigateur qu'après une autorisation micro : on la demande une seule
+// fois, sur le bouton, et on relâche le micro aussitôt.
+const md = navigator.mediaDevices;
+const canSink = !!(md && md.enumerateDevices) && typeof (window.AudioContext && AudioContext.prototype.setSinkId) === 'function';
+function applySink() {
+  if (!ctx || !canSink) return;
+  const id = S.sink || '';
+  if ((ctx.sinkId || '') === id) return;
+  ctx.setSinkId(id).then(() => { document.getElementById('sinkHint').textContent = ''; })
+    .catch(() => { document.getElementById('sinkHint').textContent = 'Cette sortie n\'est pas disponible, le son reste sur la sortie par défaut.'; });
+}
+function fillSinks() {
+  const sel = document.getElementById('sink');
+  return md.enumerateDevices().then(list => {
+    const outs = list.filter(d => d.kind === 'audiooutput' && d.deviceId && d.deviceId !== 'default');
+    while (sel.options.length > 1) sel.remove(1);
+    outs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.text = d.label || 'Sortie ' + (i + 1); sel.appendChild(o); });
+    const has = outs.some(d => d.deviceId === S.sink);
+    sel.value = has ? S.sink : '';
+    if (S.sink && !has) document.getElementById('sinkHint').textContent = 'La sortie choisie est débranchée : son sur la sortie par défaut.';
+    else document.getElementById('sinkHint').textContent = '';
+    document.getElementById('sinkNames').hidden = list.some(d => d.kind === 'audiooutput' && d.label);
+    applySinkOrDefault(has);
+  });
+}
+function applySinkOrDefault(has) {
+  if (!ctx || !canSink) return;
+  const id = has ? S.sink : '';
+  if ((ctx.sinkId || '') !== id) ctx.setSinkId(id).catch(() => {});
+}
+if (canSink) {
+  document.getElementById('sinkBox').hidden = false;
+  fillSinks().catch(() => {});
+  document.getElementById('sink').addEventListener('change', e => { S.sink = e.target.value; save(); applySink(); });
+  document.getElementById('sinkNames').addEventListener('click', () => {
+    md.getUserMedia({ audio: true }).then(st => { st.getTracks().forEach(t => t.stop()); return fillSinks(); })
+      .catch(() => { document.getElementById('sinkHint').textContent = 'Autorisation refusée : les sorties restent numérotées.'; });
+  });
+  if (md.addEventListener) md.addEventListener('devicechange', () => fillSinks().catch(() => {}));
 }
 
 // iPhone : lecture même avec le bouton silencieux, écran gardé allumé
