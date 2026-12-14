@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.23: duplicates removed
+
+- *Le creux* (Largeur, Hauteur, Forme des côtés, v2.11–2.22) is removed: Hauteur did the same as Fréquence au repos + Profondeur, Forme des côtés and Largeur the same as the hold and start/end sliders. A light fixed rounding (2 % of the cycle) still keeps every turnaround round. The models were refitted to sound as in v2.22 (RMS difference 1–2 %): Pieuvre 25 / 54 / 5–40 / 11 / 0–10, Succion 5 / 41 / 15–0 / 19 / 0–0, Baleine 0 / 59 / 10–0 / 11 / 0–5, 1.61 7 / 24 / 30–65 / 16 / 90–0 + Alternance (Tenue en haut / Descente / descent start–end / Tenue au fond / climb start–end).
+- *Ampleur selon le rythme* and the automatic depth scaling are merged into one setting, **Plus rapide = geste plus court** (0–100 %, default 60 %): frequency span × (0.25 / pace)^(1.2 × k), never below 25 %, and depth × (0.5 / pace)^(1.5 × k), at most 60 % (k = 60 % gives the previous behaviour). At 0 the gesture stays the same at any pace.
+- The *Manuel / Automatique* choice is removed: *Le plus lent* and *Le plus rapide* sit under Rythme in the pilot column; equal values = constant pace (old manual settings are converted). The panel is renamed *Pilotage du rythme*.
+
 ## Version 2.0: back to basics
 
 Version 2.0 starts over from a clean base. Everything from 1.x (variations, levels, events, stereo modes, curve editor) was removed. Features will be added back one at a time.
