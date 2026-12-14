@@ -5101,7 +5101,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.70';
+const APP_VERSION = '1.71';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
@@ -5235,4 +5235,19 @@ window.addEventListener('load', () => {
 </script>
 
 
+<!-- sélecteur de version (v1.71) : essayer les versions qui ont précédé -->
+<select id="verPick" aria-label="Version de l'application" style="position:fixed;left:8px;bottom:8px;z-index:99999;max-width:62vw;font-size:12px;padding:4px 6px;border-radius:8px;background:rgba(20,10,20,.85);color:#f3dfe6;border:1px solid rgba(240,180,200,.35);opacity:.85"><option value="index.html" selected>1.71 · base 1.65 (actuelle)</option><option value="versions/v1.63.html">1.63 · la texture suit l’allure</option><option value="versions/v1.61.html">1.61 · présence au fond</option><option value="versions/v1.59.html">1.59 · descente ressentie, avant la présence au fond</option></select>
+<script>
+document.getElementById('verPick').addEventListener('change', e => {
+    // arrêter le son avant de changer de page (le moteur Android continuerait sinon)
+    try { if (state.playing) togglePlay(); } catch (err) {}
+    const go = e.target.value + '#vv'; setTimeout(() => { location.href = go; }, 150);
+});
+// arrivée depuis le sélecteur : le préréglage Va-et-vient de CETTE version
+window.addEventListener('load', () => setTimeout(() => {
+    if (location.hash !== '#vv') return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try { const ps = BUILTIN_PRESETS.find(p => p.name === 'Va-et-vient'); if (ps) { applyPreset(ps.state, ps.name); if (typeof saveState === 'function') saveState(); } } catch (err) {}
+}, 400));
+</script>
 </body></html>

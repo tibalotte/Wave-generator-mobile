@@ -24,6 +24,7 @@ import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.WebViewClient;
 
 /**
  * Application Android : l'interface est la page index.html (copiée dans les
@@ -108,6 +109,7 @@ public class MainActivity extends Activity {
         // la page reste active même cachée (écran éteint) pour la Variation
         if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
         web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient());   // liens internes (sélecteur de version) : restent dans l'app
         web.addJavascriptInterface(new Bridge(), "AndroidAudio");
         web.loadUrl("file:///android_asset/index.html");
         setContentView(web);
