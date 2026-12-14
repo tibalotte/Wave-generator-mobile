@@ -966,7 +966,18 @@
                     <button type="button" class="seg-btn" data-v="bout">Du bout</button>
                 </div>
                 <div class="sp-hint" id="spOctoFromHint"></div>
-                <div class="sp-row1" style="margin-top:12px"><span class="sp-name">Serrage</span></div>
+            </div>
+        </div>
+        <div class="sp-ctl">
+            <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
+            <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
+            <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
+        </div>
+        <details class="sp-more" id="spMore">
+            <summary>Plus de réglages</summary>
+            <div class="sp-more-body">
+            <div class="sp-ctl" id="spOctoMore" hidden>
+                <div class="sp-row1"><span class="sp-name">Serrage de la pieuvre</span></div>
                 <div class="seg-row seg-row-2" id="spOctoRhy" role="group" aria-label="Durée du serrage">
                     <button type="button" class="seg-btn" data-v="30">Serre vite</button>
                     <button type="button" class="seg-btn" data-v="70">Serre lentement</button>
@@ -975,30 +986,21 @@
                 <input type="range" class="hs-range" id="spOctoLag" min="0" max="100" step="5">
                 <div class="sp-ends"><span>Tout d'un bloc</span><span>Onde lente</span></div>
             </div>
-        </div>
-        <div class="sp-ctl">
-            <div class="sp-row1"><label class="sp-name" for="spDepth">Profondeur</label><span class="sp-val" id="spDepthVal"></span></div>
-            <input type="range" class="hs-range" id="spDepth" min="5" max="60" step="1">
-            <div class="sp-ends"><span>Légère</span><span>Profonde</span></div>
-        </div>
-        <div class="sp-ctl">
-            <div class="sp-row1"><span class="sp-name">Sortie</span><span class="sp-val" id="spOutVal"></span></div>
-            <div class="seg-row seg-row-2" id="spOut" role="group" aria-label="Sortie mono ou stéréo">
-                <button type="button" class="seg-btn" data-out="mono">Mono</button>
-                <button type="button" class="seg-btn" data-out="stereo">Stéréo</button>
-            </div>
-            <div id="spStBox" class="sp-indent" hidden>
-                <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
-                <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
-                <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
-                <div class="sp-hint" id="spStOcto" hidden>Mouvement pieuvre : l'onde passe d'une électrode à l'autre.</div>
-                <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
-            </div>
-        </div>
-        <details class="sp-more" id="spMore">
-            <summary>Réglages du niveau</summary>
-            <div class="sp-more-body">
             <div class="sp-ctl">
+                <div class="sp-row1"><span class="sp-name">Sortie</span><span class="sp-val" id="spOutVal"></span></div>
+                <div class="seg-row seg-row-2" id="spOut" role="group" aria-label="Sortie mono ou stéréo">
+                    <button type="button" class="seg-btn" data-out="mono">Mono</button>
+                    <button type="button" class="seg-btn" data-out="stereo">Stéréo</button>
+                </div>
+                <div id="spStBox" class="sp-indent" hidden>
+                    <div class="sp-row1"><label class="sp-name" for="spSt">Mouvement stéréo</label><span class="sp-val" id="spStVal"></span></div>
+                    <input type="range" class="hs-range" id="spSt" min="0" max="100" step="5">
+                    <div class="sp-ends"><span>Aucun</span><span>Gland ↔ base</span></div>
+                    <div class="sp-hint" id="spStOcto" hidden>Mouvement pieuvre : l'onde passe d'une électrode à l'autre.</div>
+                    <button type="button" class="sp-full" id="spStInv" style="width:100%;margin-top:10px"></button>
+                </div>
+            </div>
+            <div class="sp-ctl" id="spSensCtl">
                 <div class="sp-row1"><span class="sp-name">Forme de sensation</span><span class="sp-val" id="spSensVal"></span></div>
                 <div class="seg-row seg-row-3" id="spSens" role="group" aria-label="Forme de sensation">
                     <button type="button" class="seg-btn" data-sens="pieuvre" aria-label="Montée : la même courbe à chaque cycle">Montée</button>
@@ -4832,6 +4834,8 @@ function syncSimpleOcto() {
     pr('spOctoRhy', b => +b.dataset.v === state.octoRhy);
     document.getElementById('spOctoBox').hidden = !on;
     document.getElementById('spStOcto').hidden = !on;
+    document.getElementById('spOctoMore').hidden = !on;
+    document.getElementById('spSensCtl').hidden = on;
     document.getElementById('spOctoVal').textContent = on ? { av: 'avance', rec: 'recule', ar: 'aller-retour' }[state.octoDir] : '';
     document.getElementById('spOctoFromHint').textContent = state.octoFrom === 'fond'
         ? "L'onde part du fond et se termine au bout : forte poussée, puis elle s'étire."
@@ -5516,7 +5520,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.83';
+const APP_VERSION = '1.84';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
