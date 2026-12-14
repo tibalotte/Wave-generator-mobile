@@ -696,7 +696,7 @@
         .lux .mp-row:last-child { border-bottom: 0; }
         .lux .mp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
         #mpPol .seg-btn[aria-pressed="true"], #spPol .seg-btn[aria-pressed="true"] {
-            background: linear-gradient(135deg, #c86f8c, #9b4a73); border-color: #e7a3b8; color: #fff;
+            background: linear-gradient(135deg, #c86f8c, #9b4a73); border-color: #e7a3b8; color: #fff !important; opacity: 1;
         }
         .lux .mp-lbl { font-weight: 650; color: #fbeeee; font-size: 0.98rem; }
         .lux .mp-head label { font-weight: 650; color: #fbeeee; font-size: 0.98rem; }
@@ -898,8 +898,9 @@
                 <div class="sp-ends"><span>Ça s'efface</span><span>Ça reste</span></div>
             </div>
             <div class="sp-ctl">
-                <div class="sp-row1"><span class="sp-name">Pousse ou aspire</span><span class="sp-val" id="spPolVal"></span></div>
-                <div class="seg-row seg-row-2" id="spPol" role="group" aria-label="Sens de l'onde asymétrique">
+                <div class="sp-row1"><span class="sp-name">Onde : origine, pousse ou aspire</span><span class="sp-val" id="spPolVal"></span></div>
+                <div class="seg-row seg-row-3" id="spPol" role="group" aria-label="Onde d'origine, ou sens de l'onde asymétrique">
+                        <button type="button" class="seg-btn" data-pol="0">Origine</button>
                     <button type="button" class="seg-btn" data-pol="1">Pousse</button>
                     <button type="button" class="seg-btn" data-pol="-1">Aspire</button>
                 </div>
@@ -998,10 +999,11 @@
                 <div class="grp-sub">Ce que l’on sent sous l’anneau : enveloppant ou piquant, présent jusqu’en bas.</div>
                 <div id="mpSens"></div>
                 <div class="grp-title">Pousser ou aspirer</div>
-                <div class="grp-sub">À essayer pendant que ça joue : l’onde asymétrique donne un sens au courant.</div>
+                <div class="grp-sub">« Origine » = le son habituel. « Pousse » et « Aspire » rendent l’onde asymétrique, puis choisissent quelle électrode reçoit le pic. À l’oreille, Pousse et Aspire sonnent pareil (on n’entend pas le sens d’un courant), c’est sur la peau que ça change.</div>
                 <div class="mp-row">
                     <div class="mp-head"><span class="mp-lbl">Sens</span><span class="hs-val" id="mpPolVal"></span></div>
-                    <div class="seg-row seg-row-2" id="mpPol" role="group" aria-label="Sens de l'onde asymétrique">
+                    <div class="seg-row seg-row-3" id="mpPol" role="group" aria-label="Onde d'origine, ou sens de l'onde asymétrique">
+                        <button type="button" class="seg-btn" data-pol="0">Origine</button>
                         <button type="button" class="seg-btn" data-pol="1">Pousse</button>
                         <button type="button" class="seg-btn" data-pol="-1">Aspire</button>
                     </div>
@@ -4669,7 +4671,7 @@ const MAIN_CTLS = [
       set: v => { mpEnsureVv(); state.varEndOn = v >= 5; if (v >= 5) state.varEndDepth = v; },
       fmt: v => v === 0 ? 'non' : `≤ ${v} pts` },
     { box: 'mpAsp', id: 'mpAsym', label: 'Onde', min: 0, max: 100, step: 5, ends: ['Symétrique (sans sens)', 'Très asymétrique'],
-      get: () => state.asym, set: v => { state.asym = v; if (audioInit) updateAudioParams(); },
+      get: () => state.asym, set: v => { state.asym = v; if (audioInit) updateAudioParams(); syncAsymPol(); },
       fmt: v => v === 0 ? 'symétrique' : `asymétrique ${v} %` },
     { box: 'mpAsp', id: 'mpRise', label: 'Moment fort', min: 0, max: 100, step: 5, ends: ['Tenu en haut', 'En remontant'],
       get: () => state.vvRise, set: v => { state.vvRise = v; updateModBuffer(); if (audioInit) { updatePanBuffer(); updateAudioParams(); } },
@@ -4697,13 +4699,17 @@ function mpSync(c, force) {
 }
 function syncMain() { MAIN_CTLS.forEach(c => mpSync(c)); syncAsymPol(); }
 function syncAsymPol() {
-    document.querySelectorAll('#mpPol .seg-btn, #spPol .seg-btn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pol === state.asymPol ? 'true' : 'false'));
-    const t = state.asym === 0 ? 'sans effet si l’onde est symétrique' : state.asymPol === 1 ? 'pousse' : 'aspire';
+    const cur = state.asym === 0 ? 0 : state.asymPol;
+    document.querySelectorAll('#mpPol .seg-btn, #spPol .seg-btn').forEach(b => b.setAttribute('aria-pressed', +b.dataset.pol === cur ? 'true' : 'false'));
+    const t = cur === 0 ? 'son d’origine' : cur === 1 ? 'pousse' : 'aspire';
     ['mpPolVal', 'spPolVal'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = t; });
 }
 function setAsymPol(v) {
-    state.asymPol = v === -1 ? -1 : 1;
-    if (state.asym === 0) state.asym = 50;          // sans asymétrie, le sens ne change rien
+    if (v === 0) state.asym = 0;                    // retour au son d'origine (onde symétrique)
+    else {
+        state.asymPol = v === -1 ? -1 : 1;
+        if (state.asym === 0) state.asym = 50;      // sans asymétrie, le sens ne change rien
+    }
     if (audioInit) updateAudioParams();
     saveState(); syncMain();
     if (simpleOpen) SIMPLE_CTLS.forEach(simpleSyncCtl);
@@ -5609,7 +5615,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.68';
+const APP_VERSION = '1.69';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
