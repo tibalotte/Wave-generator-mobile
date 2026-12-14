@@ -133,7 +133,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
     <div class="hint" id="mineHint"></div>
   </div>
 
-  <canvas id="viz" aria-label="Anneau qui glisse sur la tige au rythme de l'impulsion, et forme du cycle"></canvas>
+  <canvas id="viz" aria-label="Anneau qui glisse sur la tige selon la position dans le cycle ; son diamètre suit la fréquence, il frémit avec le grain ; et forme du cycle"></canvas>
 
   <div class="ctl">
     <div class="row"><label class="name" for="vol">Intensité</label><span class="val" id="volVal"></span></div>
@@ -352,7 +352,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.30';
+const APP_VERSION = '2.31';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -956,7 +956,7 @@ function frame() {
   // Ce qui est dessiné = ce qu'on entend : les valeurs réellement jouées par
   // le moteur (fréquence, intensité, position dans le geste), prises au
   // moment où le son sort du haut-parleur (latence de sortie comprise).
-  let ph = clock.ph, e = look(ph), f = S.flo + (S.fhi - S.flo) * e, aHeard = null;
+  let ph = clock.ph, e = look(ph), f = S.flo + (S.fhi - S.flo) * e, aHeard = null, ampHeard = 1;
   if (playing && ctx && reports.length > 1) {
     const tq = ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
     let j = reports.length - 1; while (j > 0 && reports[j].t > tq) j--;
@@ -965,7 +965,7 @@ function frame() {
     const L = (x, y) => x + (y - x) * k;
     let dph = B.ph - A.ph; if (dph < -0.5) dph += 1;
     ph = A.ph + dph * k; ph -= Math.floor(ph);
-    e = L(A.e, B.e); f = L(A.f, B.f); aHeard = L(A.a, B.a);
+    e = L(A.e, B.e); f = L(A.f, B.f); aHeard = L(A.a, B.a); ampHeard = A.A != null ? L(A.A, B.A) : 1;
     frame.fPrev = frame.fNow; frame.fNow = f;
   }
   // Serrement : plus l'impulsion change vite (la fréquence monte ou descend
@@ -983,10 +983,17 @@ function frame() {
   const sqRaw = Math.min(1, Math.abs(slope) / (playing ? frame.mx[key] : 1) * (playing ? 1 : 0)), sq = playing ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
   const now = performance.now() / 1000;
   const sx = 22, sw = W * 0.6 - 30, sy = H * 0.5, sr = Math.min(22, H * 0.11);
-  // position de l'anneau = fréquence entendue (haut = vers le bout), avec une
-  // marge pour la dérive ; elle suit donc aussi l'effort et la dérive lente
+  // position de l'anneau = position dans le cycle (le geste joué) : moment
+  // fort vers le bout, repos vers le fond ; le geste raccourcit quand le
+  // rythme accélère (« Plus rapide = geste plus court »)
+  const pos = Math.max(0, Math.min(1, 1 - ampHeard * (1 - e)));
+  // diamètre de l'anneau = fréquence entendue : plus elle monte, plus il se
+  // referme ; plus elle descend, plus il s'ouvre (marge pour la dérive)
   const fLo = Math.min(S.flo, S.fhi) - 20, fHi = Math.max(S.flo, S.fhi) + 20;
-  const pos = Math.max(0, Math.min(1, (f - fLo) / (fHi - fLo)));
+  const fz = fHi - fLo > 41 ? Math.max(0, Math.min(1, (f - fLo) / (fHi - fLo))) : 0.5;
+  // grain : l'anneau frémit, selon la quantité de grain et sa zone dans le cycle
+  const zw = ZW[S.grainW], gz = zw[0] + zw[1] * e + zw[2] * (1 - e) + zw[3] * 4 * e * (1 - e);
+  const vib = playing ? (S.grain / 100) * gz : 0, vt = now * 2 * Math.PI * Math.min(S.gfr, 14);
   const rx = sx + sr * 0.8 + (1 - pos) * (sw * 0.62);
   const hist = frame.h || (frame.h = []);
   if (playing) hist.push({ t: now, x: rx, sq, dir: Math.sign(slope) });
@@ -994,7 +1001,7 @@ function frame() {
   // tige : elle se creuse un peu sous l'anneau quand il serre
   const sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
   sg.addColorStop(0, '#5a6b7d'); sg.addColorStop(0.4, '#b9c7d6'); sg.addColorStop(1, '#3b4855');
-  const rad = x => sr * (1 - 0.16 * sq * Math.exp(-(((x - rx) / (sr * 1.1)) ** 2)));
+  const rad = x => sr * (1 - 0.16 * fz * Math.exp(-(((x - rx) / (sr * 1.1)) ** 2)));
   g.fillStyle = sg; g.beginPath();
   for (let k = 0; k <= 60; k++) { const x = sx + sr + (sw - sr) * k / 60; const y = sy - rad(x); k ? g.lineTo(x, y) : g.moveTo(x, y); }
   g.lineTo(sx + sw, sy + sr);
@@ -1023,10 +1030,15 @@ function frame() {
   // l'anneau brille selon l'intensité réellement jouée (Profondeur)
   const dEff = Math.min(0.6, (S.depth / 100) * Math.pow(0.5 / rNow, 1.5 * S.amp / 100));
   const amp = aHeard !== null ? aHeard : 1 - dEff * (1 - e);
-  const tight = Math.max(sq, 0.6 * e * (playing ? 1 : 0.5));
+  const tight = fz;
+  const jx = vib * 3 * Math.sin(vt), jr = vib * 0.07 * sr * Math.sin(vt * 1.7 + 1);
+  if (vib > 0.02) {   // halo de vibration autour de l'anneau
+    g.strokeStyle = `rgba(150,200,255,${0.35 * vib})`; g.lineWidth = 2;
+    for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(rx - jx, sy, 6 + 4 * (1 - tight) + 2 * vib, sr * (1.5 - 0.45 * tight) + s2 * 4 * vib, 0, 0, 7); g.stroke(); }
+  }
   g.strokeStyle = `rgba(${79 + 120 * tight | 0},${140 + 80 * tight | 0},255,${0.2 + 0.8 * amp})`;
-  g.lineWidth = 5 + 8 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 26 * tight) * amp : 0;
-  g.beginPath(); g.ellipse(rx, sy, 6 + 4 * (1 - tight), sr * (1.38 - 0.3 * tight), 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+  g.lineWidth = 5 + 6 * tight; g.shadowColor = '#4f8cff'; g.shadowBlur = playing ? (4 + 22 * tight) * amp : 0;
+  g.beginPath(); g.ellipse(rx + jx, sy, 6 + 4 * (1 - tight), sr * (1.5 - 0.45 * tight) + jr, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
   g.fillStyle = '#8b95a7'; g.font = '600 12px system-ui'; g.textAlign = 'left';
   g.fillText('bout', sx, sy + sr + 22); g.textAlign = 'right'; g.fillText('fond', sx + sw, sy + sr + 22);
   g.textAlign = 'center'; g.fillStyle = '#cfe0ff'; g.font = '600 13px system-ui';
