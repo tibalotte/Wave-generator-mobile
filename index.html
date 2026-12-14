@@ -4899,7 +4899,7 @@ function initSimplePage() {
 // arrêts (plateau en haut) et les coups profonds (creux lents et larges).
 const VIZ_SPAN = 10;                       // secondes affichées
 const vizHist = [];                        // { t, a, tag }
-let vizCanvas = null, vizLastT = 0, vizShimmer = 0, vizShimmerT = 0;
+let vizCanvas = null, vizLastT = 0, vizShimmer = 0, vizShimmerT = 0, vizSide = 1, vizSideT = 0;
 function vizSample(now) {
     if (!state.playing) return;
     const env = sampleEnv(currentPhaseIntegrator), d = state.depth / 100;
@@ -5040,10 +5040,21 @@ function drawVarViz(cv) {
     // Son rayon suit le serrage de chaque partie, avec le décalage de l'onde :
     // on voit l'étranglement se déplacer le long du corps, comme la vague qui
     // propulse la pieuvre. Plus c'est serré, plus c'est lumineux.
-    const SN = 22, sk = [];
+    // v1.86 : le corps traîne derrière l'anneau, comme un sillage : vers la
+    // base quand l'anneau monte vers le bout, vers le bout quand il redescend.
+    // On voit ainsi dans quel sens se fait le serrage (en montant ou en
+    // descendant) et où il a lieu (au fond ou au bout de la tige).
+    if (octo) {
+        let vs = 0;
+        for (let i = vizHist.length - 1; i > 0 && vizHist[i].t > tNowV - 0.12; i--) vs += vizHist[i].env - vizHist[i - 1].env;
+        const tgt = vs > 0.002 ? 1 : vs < -0.002 ? -1 : vizSide >= 0 ? 1 : -1;
+        const tv2 = performance.now() / 1000, k2 = Math.min(1, (tv2 - (vizSideT || tv2)) * 5);
+        vizSide += (tgt - vizSide) * k2; vizSideT = tv2;
+    }
+    const SN = 22, sk = [], side = vizSide;
     if (octo) for (let k = 0; k <= SN; k++) {
-        const sp = k / SN, x = xr + sp * SL;
-        if (x > L - R * 0.4) break;
+        const sp = k / SN, x = xr + side * sp * SL;
+        if (x > L - R * 0.4 || x < R * 0.2) break;
         const c = octoSq(sp);
         sk.push({ sp, x, c, r: R * (1.08 + 0.42 * (1 - c) * (1 - 0.35 * sp)) });
     }
@@ -5557,7 +5568,7 @@ function initAccordion() {
 
 // Version affichée à droite du titre « Porteuse ». = numéro de la pull request
 // qui l'a mise en ligne : permet de vérifier que le téléphone a la dernière version.
-const APP_VERSION = '1.85';
+const APP_VERSION = '1.86';
 
 // iPhone : par défaut, l'audio Web est « ambiant » et le bouton silencieux le
 // coupe complètement. Safari 17+ : navigator.audioSession.type = 'playback'.
