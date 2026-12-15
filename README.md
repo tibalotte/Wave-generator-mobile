@@ -2,6 +2,14 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.40: the 1.61 model reproduces your 1.61
+
+Recording the 1.61 page with the settings actually used (Va-et-vient 0.25–1 /s, depth 28 → 8 %, *Présence au fond* 50 %, 650 Hz, volume 100 %, custom curve) showed that its softness comes from a **light dip (≈15 %)** with a **large frequency drop at the bottom (≈620 → 500 Hz)**, and from a **lower output level**: at 100 %, v2 was about twice as strong (+6 dB).
+
+- **Volume like 1.61**: linear, and 100 % now gives the same level as 1.61 at 100 %. Intensity values from before feel different: re-adjust by ear.
+- **1.61 model** = your 1.61: curve fitted to your custom curve (long hold at the strong moment, fast descent, slow rise; 1.8 % RMS), 500/620 Hz, depth 15 %, pace 0.25–1 /s, no hésitation, light variations, no *geste plus court*.
+- Measured: level, dip (rest at 85–86 % of the peak) and frequency (≈500–620 Hz, following the intensity) match the 1.61 recording.
+
 ## Version 2.39: the softness of 1.61
 
 Recording both versions showed three differences: v2.38 dipped twice as deep (rest at 50 % of the peak vs 79 %), moved the frequency with every gesture, and had sharper corners. Fixes:
