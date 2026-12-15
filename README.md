@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.42: balance
+
+- **Balance gauche ↔ droite** (*Stéréo et sortie*, −100 … +100 %, step 2): lowers one channel to even out the two outputs. The side you move toward keeps its full strength and the other one is reduced (at +30 %, left is at 70 %). It works in mono and in stereo, glides in over 0.3 s, and is kept when choosing a model, like intensity.
+
 ## Version 2.41: lips and tongue
 
 New in *Le mouvement*, under *Lèvres et langue*. Both are off by default, so the models are unchanged.
