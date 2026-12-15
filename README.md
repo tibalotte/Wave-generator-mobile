@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.47: the pair (out and back) and handles on the drawing
+
+- **Entre-deux** (shown when *Alternance* is on, 25–75 %): where the strong moment between the two movements sits in the pair. Earlier means a quick first movement and a slower return; at 50 % both last the same.
+- **Arc de la paire** (0–100 %): intensity and frequency rise to the entre-deux and fall back, weakest at the start and end of the pair (down to 65 % intensity at 100 %). At 100 % the frequency follows the arc (rest → strong → rest) instead of each movement. Both use smooth half-cosines with no corner, and both glide in.
+- **Handles on the movement drawing**: drag the white dot to move the bottom (descent shorter or longer), the bars to lengthen the holds at the top and at the bottom, and the orange dot to move the entre-deux. The sliders follow, and the sound changes gently as with the sliders. Horizontal drags only, so the page still scrolls on a phone.
+
 ## Version 2.46: the gesture slows down for the squeeze
 
 - When a squeeze is due (decided at the start of the cycle), the gesture slows down gently as it nears the bottom. The lips close at the lowest point, then the gesture lifts off again gently. The slowdown is a smooth bell around the bottom, sized to the squeeze duration: the time spent near the bottom is roughly 2–4× longer than usual.
