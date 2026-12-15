@@ -184,6 +184,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
       <button type="button" class="small" id="mineDel" aria-label="Supprimer ce réglage">Supprimer</button>
     </div>
     <div class="hint" id="mineHint"></div>
+    <button type="button" class="small" id="exportBtn" style="margin-top:8px">⇩ Exporter les réglages (fichier)</button>
   </div>
 
   <div class="sess" id="sess">
@@ -447,7 +448,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.50';
+const APP_VERSION = '2.51';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -1115,6 +1116,15 @@ function sync() {
     : `À ${S.vol} % d'intensité, le creux n'est pas limité.`) + ` Règle le seuil au niveau où tu sens à peine le signal. Gardé quand tu changes de modèle.`;
 }
 function changed() { save(); sync(); send({ p: params() }); syncMine(); }
+// ---------- Export : les réglages en cours et tout ce que l'appli garde, dans un fichier ----------
+$('exportBtn').addEventListener('click', () => {
+  const store = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('wg2')) continue; try { store[k] = JSON.parse(localStorage.getItem(k)); } catch (e) { store[k] = localStorage.getItem(k); } }
+  const data = { app: 'Wave Generator ' + APP_VERSION, exported: new Date().toISOString(), state: S, params: params(), storage: store };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'wave-generator-' + APP_VERSION + '-reglages-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
 // ---------- Mes réglages ----------
 // Un réglage personnel garde tout (modèle, mouvement, fréquences, rythme,
 // pilotage), sauf l'intensité et la sortie audio, qui ne bougent pas quand on

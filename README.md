@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.51: export the settings
+
+- **⇩ Exporter les réglages (fichier)**, under *Mes réglages*: downloads a JSON file with every current setting, the values sent to the engine and everything the app keeps (saved settings).
+- The archived v1.61 (`/v161/`) gets the same: a **⇩ Exporter** button next to Play / Hold. Its sound engine is unchanged.
+
 ## Version 2.50: frequency from the very top
 
 - **Fréquence dès le haut, régulière jusqu'au fond** (*Le son*, off by default): the frequency no longer follows the gesture curve, whose start is soft. It moves at an even speed from the moment the descent leaves the top until it reaches the bottom, and comes back the same way during the rise. The change glides in and follows shape changes with the same 1.5 s crossfade.
