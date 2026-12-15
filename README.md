@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.43: closer to 1.61, new drawing (contributed version)
+
+- **Model 1.61 drifts like v1.61 did**: the pace takes a new random step about every 6 s and glides smoothly between steps (no long plateaus). Depth follows the pace: 28 % when slow, about 8 % at 1 /s. The rhythm status reads « dérive ».
+- **Model 1.61 settings** follow the v1.61 screenshots: 450–650 Hz, depth 28 %, 0.25–1 /s, alternation on, stops, deep strokes, 10-minute rise, a light bite (10 %).
+- **New drawing**: the ring's place on the rod is only the depth reached, read on a 0–40/60 % ruler. Frequency and intensity change its look (tightness, glow, shimmer), not its place. The right graph now shows the intensity played over the last 10 s, coloured by frequency, with stops (amber) and deep strokes (violet). In stereo, the two electrodes light up with their channel and balance.
+
 ## Version 2.42: balance
 
 - **Balance gauche ↔ droite** (*Stéréo et sortie*, −100 … +100 %, step 2): lowers one channel to even out the two outputs. The side you move toward keeps its full strength and the other one is reduced (at +30 %, left is at 70 %). It works in mono and in stereo, glides in over 0.3 s, and is kept when choosing a model, like intensity.
