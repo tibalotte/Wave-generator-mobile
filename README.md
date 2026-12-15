@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.45: squeeze at the bottom
+
+- **Écrasement au fond** (*Le mouvement*, under Lèvres et langue): now and then, every 3 to 10 cycles at random, the lips close slowly at the lowest point of the gesture. It is a soft sin² press that fills the dip and goes a little past the peak (up to 115 %), a little lower in pitch (−50 Hz), and then lets go. It replaces the lips' release at the bottom for that cycle.
+- **Durée de l'écrasement**: 0.4 to 2 s (default 0.9 s).
+
 ## Version 2.44: model 1.61 back to a pure sine
 
 - Model 1.61 no longer adds bite (pure sine, like v1.61) and no longer alternates the gesture with its mirror. Choose 1.61 again to apply it.
