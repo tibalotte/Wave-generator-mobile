@@ -390,7 +390,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.39';
+const APP_VERSION = '2.40';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -415,7 +415,8 @@ const MODELS = {
   pieuvre: { dsc: 54, ht: 25, hb: 11, dA: 5, dB: 40, rA: 0, rB: 10, lag: 0, alt: false },
   succion: { dsc: 41, ht: 5, hb: 19, dA: 15, dB: 0, rA: 0, rB: 0, lag: 0, alt: false },
   baleine: { dsc: 59, ht: 0, hb: 11, dA: 10, dB: 0, rA: 0, rB: 5, lag: 0, alt: false },
-  v161: { dsc: 24, ht: 7, hb: 16, dA: 30, dB: 65, rA: 90, rB: 0, lag: 0, alt: true }
+  // (v2.40) la courbe de ta 1.61 (longue tenue en haut, descente rapide, remontée lente), RMS 1,8 %
+  v161: { dsc: 20, ht: 30, hb: 2, dA: 0, dB: 44, rA: 42, rB: 0, lag: 0, alt: false }
 };
 const MKEYS = ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag', 'alt'];
 if (!MODELS[S.shape]) S.shape = 'pieuvre';
@@ -481,12 +482,13 @@ function roundTab(t, frac) {
   return t;
 }
 const cyc = () => S.alt ? 2 : 1;
-const PRESET161 = { flo: 640, fhi: 650, depth: 16, rlo: 0.4, rhi: 0.6 };
+// (v2.40) mesuré sur ta 1.61 : creux 15 %, fréquence 620 → 500 Hz au fond (Présence au fond), 0,25–1 /s
+const PRESET161 = { flo: 500, fhi: 620, depth: 15, rlo: 0.25, rhi: 1, amp: 0, hes: 0, vari: 15 };
 const HINT = {
   pieuvre: 'Pieuvre : longue tenue au moment fort, descente puis remontée vers le bout ; le reste est réglable ci-dessous.',
   succion: 'Succion : descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
   baleine: 'Baleine : ondulation ronde et régulière, longue descente, remontée plus courte, sans tenue.',
-  v161: 'Comme la version 1.61 (Va-et-vient), en alternance : le geste, puis le même à l\'envers. Ce modèle remet aussi 520 → 650 Hz, profondeur 16 %, rythme 0,40 à 0,60 Hz.'
+  v161: 'Reproduit ta version 1.61 : longue tenue au moment fort, descente rapide, remontée lente ; creux léger (15 %) et fréquence qui descend de 620 à 500 Hz au fond (présence au fond) ; rythme 0,25 à 1 /s.'
 };
 // Un modèle est un réglage complet : tous les paramètres reviennent à leur
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
@@ -705,10 +707,12 @@ const reports = [];
 let ctx = null, node = null, gen = null, playing = false, clock = { ph: 0, t: 0, r: 0.3 };
 let holding = false;
 const rLo = () => S.rlo, rHi = () => S.rhi;
-const params = () => ({ vol: (S.vol / 100) ** 2, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
+// (v2.40) volume comme la 1.61 : linéaire, et 100 % = le niveau de la 1.61 à 100 %
+const VMAX = 0.48;
+const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
-  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, rfl: S.keepRest ? (S.rest / 100) ** 2 : 0 });
+  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, rfl: S.keepRest ? VMAX * S.rest / 100 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
@@ -913,7 +917,7 @@ function sync() {
   $('foldHint').textContent = !S.fold ? 'La fréquence suit le geste : moment fort → repos.'
     : S.fold === 100 ? `La fréquence part de ${S.fhi} Hz au moment fort, atteint ${S.flo} Hz au milieu de la descente, revient à ${S.fhi} Hz au point bas, puis refait l'aller-retour en remontant (${S.fhi} → ${S.flo} → ${S.fhi}). Effet miroir : pour l'autre sens, utilise « Inverser les deux fréquences ». Le milieu suit la forme de la courbe. Le geste (intensité, anneau) ne change pas.`
     : `À ${S.fold} % : la fréquence descend jusqu'à environ ${fAt(uMin)} Hz pendant la descente, puis remonte à ${fAt(fuS(0))} Hz au repos (la bosse). À 100 %, elle toucherait ${S.flo} Hz à mi-descente et reviendrait à ${S.fhi} Hz au repos. Le geste (intensité, anneau) ne change pas.`;
-  const dCap = S.vol > S.rest ? 100 * (1 - (S.rest / S.vol) ** 2) : 0;
+  const dCap = S.vol > S.rest ? 100 * (1 - S.rest / S.vol) : 0;
   $('restHint').textContent = (S.vol <= S.rest
     ? `Intensité (${S.vol} %) au seuil ou dessous : pas de creux, seule la fréquence bouge.`
     : dCap < Math.min(60, dAt(rLo())) ? `À ${S.vol} % d'intensité, le creux est limité à ${Math.round(dCap)} %. Plus tu montes l'intensité, plus il retrouve sa profondeur réglée.`
