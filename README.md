@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.46: the gesture slows down for the squeeze
+
+- When a squeeze is due (decided at the start of the cycle), the gesture slows down gently as it nears the bottom. The lips close at the lowest point, then the gesture lifts off again gently. The slowdown is a smooth bell around the bottom, sized to the squeeze duration: the time spent near the bottom is roughly 2–4× longer than usual.
+
 ## Version 2.45: squeeze at the bottom
 
 - **Écrasement au fond** (*Le mouvement*, under Lèvres et langue): now and then, every 3 to 10 cycles at random, the lips close slowly at the lowest point of the gesture. It is a soft sin² press that fills the dip and goes a little past the peak (up to 115 %), a little lower in pitch (−50 Hz), and then lets go. It replaces the lips' release at the bottom for that cycle.
