@@ -2,6 +2,14 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.41: lips and tongue
+
+New in *Le mouvement*, under *Lèvres et langue*. Both are off by default, so the models are unchanged.
+
+- **Lèvres** (0–100 %): a soft tap tied to the gesture. At the arrival at the top, the lips close: a brief pressure (up to +30 % intensity and 80 Hz lower). At the arrival at the bottom, the suction lets go: a small dip (up to −50 %, 40 Hz higher), slightly longer. *Où, les lèvres*: both ends, closing only, or release only. *Durée de la tape*: 60–300 ms (default 140).
+- **Langue** (0–100 %): small double flicks at random moments during the strong moment; more frequent and a little stronger as the slider rises.
+- Each tap is a sin² bump (no corners), so no clicks. The ring tightens on a closing tap and opens on a release.
+
 ## Version 2.40: the 1.61 model reproduces your 1.61
 
 Recording the 1.61 page with the settings actually used (Va-et-vient 0.25–1 /s, depth 28 → 8 %, *Présence au fond* 50 %, 650 Hz, volume 100 %, custom curve) showed that its softness comes from a **light dip (≈15 %)** with a **large frequency drop at the bottom (≈620 → 500 Hz)**, and from a **lower output level**: at 100 %, v2 was about twice as strong (+6 dB).
