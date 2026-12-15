@@ -101,7 +101,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   .pilot{display:contents}
   #viz{position:sticky;top:0;z-index:20;box-shadow:0 0 0 6px var(--bg),0 8px 14px 6px var(--bg)}
   .octWrap{position:static;margin-top:0}
-  #volCtl{display:none}   /* l'intensité est dans la barre du bas */
+  #volCtl{display:none}
 }
 @media (min-width:900px){
   body{padding-bottom:24px}
@@ -415,7 +415,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.42';
+const APP_VERSION = '2.43';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -441,7 +441,7 @@ const MODELS = {
   succion: { dsc: 41, ht: 5, hb: 19, dA: 15, dB: 0, rA: 0, rB: 0, lag: 0, alt: false },
   baleine: { dsc: 59, ht: 0, hb: 11, dA: 10, dB: 0, rA: 0, rB: 5, lag: 0, alt: false },
   // (v2.40) la courbe de ta 1.61 (longue tenue en haut, descente rapide, remontée lente), RMS 1,8 %
-  v161: { dsc: 20, ht: 30, hb: 2, dA: 0, dB: 44, rA: 42, rB: 0, lag: 0, alt: false }
+  v161: { dsc: 20, ht: 30, hb: 2, dA: 0, dB: 44, rA: 42, rB: 0, lag: 0, alt: true }
 };
 const MKEYS = ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag', 'alt'];
 if (!MODELS[S.shape]) S.shape = 'pieuvre';
@@ -508,12 +508,19 @@ function roundTab(t, frac) {
 }
 const cyc = () => S.alt ? 2 : 1;
 // (v2.40) mesuré sur ta 1.61 : creux 15 %, fréquence 620 → 500 Hz au fond (Présence au fond), 0,25–1 /s
-const PRESET161 = { flo: 500, fhi: 620, depth: 15, rlo: 0.25, rhi: 1, amp: 0, hes: 0, vari: 15 };
+const PRESET161 = {
+  flo: 450, fhi: 650, depth: 28, rlo: 0.25, rhi: 1,
+  amp: 60, hes: 10, vari: 50,
+  stops: 25, deep: 30,
+  ramp: true, rampDur: 10,
+  waves: 0,
+  bite: 10, biteW: 'all'
+};
 const HINT = {
   pieuvre: 'Pieuvre : longue tenue au moment fort, descente puis remontée vers le bout ; le reste est réglable ci-dessous.',
   succion: 'Succion : descente douce, court arrêt au fond, remontée qui aspire de plus en plus fort.',
   baleine: 'Baleine : ondulation ronde et régulière, longue descente, remontée plus courte, sans tenue.',
-  v161: 'Reproduit ta version 1.61 : longue tenue au moment fort, descente rapide, remontée lente ; creux léger (15 %) et fréquence qui descend de 620 à 500 Hz au fond (présence au fond) ; rythme 0,25 à 1 /s.'
+  v161: 'Reproduit Va-et-vient (v1.61) : dérive continue du rythme (0,25 à 1 /s), profondeur liée à la vitesse (28 % lent → 8 % rapide), alternance Pieuvre ⇄ Succion, arrêts et coups profonds.'
 };
 // Un modèle est un réglage complet : tous les paramètres reviennent à leur
 // valeur par défaut, avec le mouvement du modèle (et, pour 1.61, ses
@@ -532,7 +539,8 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, lips: 0, lipW: 0, lipDur: 0.14, tongue: 0, bal: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, lips: 0, lipW: 0, lipDur: 0.14, tongue: 0, bal: 0, vv: 0 };
+      this.vvP = null; this.vvT = 0; this.vvX = 0.5;
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
       this.taps = []; for (let j = 0; j < 6; j++) this.taps.push({ on: 0, dl: 0, t: 0, dur: 1, sg: 1, f: 0 });
@@ -542,8 +550,8 @@ function dspSource() {
       this.A = 1;
       this.ts = 0; this.sp = 0; this.wlo = 0.2; this.whi = 0.4; this.stopNext = false; this.stopT = 0; this.sf = 1; this.deepNow = false;
       this.rc = 0.2; this.mode = 'hold'; this.mt = 0; this.md = 10; this.r0 = 0.2; this.r1 = 0.2; this.bots = [0.5];
-      this.f = 550; this.d = 0.2; this.v = 0; this.g = 0;   // g : fondu d'entrée / de sortie (0 … 1)
       // naturel : valeurs du cycle en cours (tirées à chaque nouveau cycle) et leurs suiveurs lissés
+      this.f = 550; this.d = 0.2; this.v = 0; this.g = 0;
       this.c = { rm: 1, dm: 1, fm: 1, hk: 0 }; this.dR = 1; this.dD = 1; this.s = { rm: 1, dm: 1, fm: 1 };
       this.arcT = 0; this.arc = 0.5; this.r = 0.5; this.t = 0; this.fo = 0;
       // dérive lente : sommes de sinus lents (30 à 90 s), phases au hasard, toujours lisse
@@ -577,6 +585,27 @@ function dspSource() {
         lo = lo + b0 * 0.6 * a; hi = lo + b0 * 0.4;
       }
       this.wlo = lo; this.whi = hi;
+      if (p.vv) {
+        if (p.hold) return;
+        this.ts += dt;
+        const nextStep = prev => {
+          const mean = 0.5 + 0.42 * (p.trend / 50);
+          return Math.max(0, Math.min(1, prev + (Math.random() * 2 - 1) * 0.36 + (mean - prev) * 0.3));
+        };
+        if (!this.vvP) {
+          const s0 = Math.max(0, Math.min(1, 0.5 + 0.42 * (p.trend / 50)));
+          this.vvP = [s0, s0, nextStep(s0), 0]; this.vvP[3] = nextStep(this.vvP[2]); this.vvT = 0;
+        }
+        this.vvT += dt / 6;
+        while (this.vvT >= 1) { this.vvT -= 1; this.vvP.shift(); this.vvP.push(nextStep(this.vvP[2])); }
+        const [p0, p1, p2, p3] = this.vvP, t = this.vvT, t2 = t * t, t3 = t2 * t;
+        this.vvX = Math.max(0, Math.min(1, 0.5 * (2*p1 + (-p0 + p2)*t + (2*p0 - 5*p1 + 4*p2 - p3)*t2 + (-p0 + 3*p1 - 3*p2 + p3)*t3)));
+        const targetR = lo * Math.pow(hi / Math.max(0.05, lo), this.vvX);
+        this.rc += (targetR - this.rc) * Math.min(1, dt * 1.5);
+        this.rc = Math.min(1, this.rc);
+        this.mode = 'glide'; this.r1 = targetR;
+        return;
+      }
       const band = hi - lo;
       if (p.hold && !this.ug) return;   // figé : le rythme reste où il est (sauf un changement fait à la main)
       this.ts += dt;
@@ -662,11 +691,16 @@ function dspSource() {
         const base = this.rc * this.s.rm; this.base = base;
         // présence au repos : le creux ne fait jamais descendre le repos sous le seuil choisi
         const dMax = q.rfl > 0 ? Math.max(0, 1 - q.rfl / Math.max(1e-6, this.v)) : 1;
-        this.d += (Math.min(0.6, dMax, q.depth * this.s.dm * this.dD * this.W) - this.d) * k;
         // ampleur selon le rythme (comme un poisson ou une pieuvre qui nage) :
         // plus le rythme est rapide, plus le geste est court. Pleine ampleur
         // jusqu'à 0,25 Hz, puis × (0,25 / rythme)^k ; le moment fort reste en haut,
         // c'est le creux qui remonte.
+        let dTarget = q.depth;
+        if (p.vv && p.rhi > p.rlo) {
+          const x = Math.max(0, Math.min(1, Math.log(Math.max(p.rlo, base) / p.rlo) / Math.log(p.rhi / p.rlo)));
+          dTarget = q.depth * (1 - 0.71 * x);
+        }
+        this.d += (Math.min(0.6, dMax, dTarget * this.s.dm * this.dD * this.W) - this.d) * k;
         this.A = Math.max(0.25, Math.min(1, Math.pow(0.25 / Math.max(0.05, base), 1.2 * q.amp)));
         const span = (q.fhi - q.flo) * this.s.fm * this.dD;
         // lèvres : à l'arrivée en haut, les lèvres se referment (pression brève :
@@ -712,7 +746,7 @@ function dspSource() {
         this.eR = eR;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, wv: this.wv, W: this.W, wph: this.wph, lp: this.lp, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, wv: this.wv, W: this.W, wph: this.wph, lp: this.lp, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow, sf: this.sf };
     }
     // une tape : sg = +1 fermeture (pression), −1 relâchement ; dl = délai (s)
     tap(sg, dur, f, dl) { for (const t of this.taps) if (!t.on) { t.on = 1; t.dl = dl || 0; t.t = 0; t.dur = dur; t.sg = sg; t.f = f; return; } }
@@ -744,7 +778,7 @@ function dspSource() {
         }
       }
       // redémarré pendant le fondu de sortie : on reprend où on en est, sans saut
-      if (m.reset && this.g < 0.02) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.wph = 0; this.wlen = 1; this.stopT = 0; this.sf = 1; this.stopNext = false; }
+      if (m.reset && this.g < 0.02) { this.rc = this.r0 = this.r1 = Math.min(this.p.rlo, this.p.rhi); this.mode = 'hold'; this.mt = 0; this.md = 12; this.ts = 0; this.sp = 0; this.wph = 0; this.wlen = 1; this.stopT = 0; this.sf = 1; this.stopNext = false; this.vvP = null; this.vvT = 0; this.vvX = 0.5; }
     }
   }
   return Gen;
@@ -768,7 +802,7 @@ const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
   bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
-  lips: S.lips / 100, lipW: { both: 0, top: 1, bot: 2 }[S.lipW], lipDur: S.lipDur / 1000, tongue: S.tongue / 100, bal: S.bal / 100 });
+  lips: S.lips / 100, lipW: { both: 0, top: 1, bot: 2 }[S.lipW], lipDur: S.lipDur / 1000, tongue: S.tongue / 100, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
@@ -868,7 +902,7 @@ async function start() {
   unlockIOS();
   await initAudio();
   if (ctx.state !== 'running') await ctx.resume();
-  playing = true; send({ p: params(), reset: true }); syncPlay();
+  playing = true; vizHist.length = 0; send({ p: params(), reset: true }); syncPlay();
   try { wake = await navigator.wakeLock.request('screen'); } catch (e) {}
 }
 function stop() {
@@ -1091,6 +1125,9 @@ sync(); syncMine();
 
 // ---------- Dessin ----------
 const cv = $('viz'), g = cv.getContext('2d');
+const VIZ_SPAN = 10;                 // secondes d'historique affichées
+const vizHist = [];                  // { t, a, aR, env, d, f, pr, tag }
+let vizShimmer = 0, vizShimmerT = 0;
 function frame() {
   const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
@@ -1102,6 +1139,7 @@ function frame() {
   // moment où le son sort du haut-parleur (latence de sortie comprise).
   const fu = x => x + (S.fold / 100) * (0.5 + 0.5 * Math.cos(2 * Math.PI * x) - x);
   let ph = clock.ph, e = look(ph), f = S.flo + (S.fhi - S.flo) * fu(e), aHeard = null, ampHeard = 1, lpH = 0;
+  let dHeard = null, foH = 0, eRH = null, stopH = false, deepH = false, sfH = 1;
   if (playing && ctx && reports.length > 1) {
     const tq = ctx.currentTime - (ctx.outputLatency || 0) - (ctx.baseLatency || 0);
     let j = reports.length - 1; while (j > 0 && reports[j].t > tq) j--;
@@ -1111,126 +1149,202 @@ function frame() {
     let dph = B.ph - A.ph; if (dph < -0.5) dph += 1;
     ph = A.ph + dph * k; ph -= Math.floor(ph);
     e = L(A.e, B.e); f = L(A.f, B.f); aHeard = L(A.a, B.a); ampHeard = A.A != null ? L(A.A, B.A) : 1; lpH = L(A.lp || 0, B.lp || 0);
-    frame.fPrev = frame.fNow; frame.fNow = f;
+    dHeard = A.d != null ? L(A.d, B.d) : null; foH = L(A.fo || 0, B.fo || 0);
+    eRH = A.eR != null ? L(A.eR, B.eR) : null; stopH = !!A.stop; deepH = !!A.deep; sfH = A.sf != null ? A.sf : 1;
   }
   // pas de son (arrêté et fondu terminé, ou intensité à 0) : le dessin ne bouge pas
   const heard = S.vol > 0 && (playing || (clock.g || 0) > 0.002), anim = playing && heard;
   if (!heard) {
     if (frame.phHold == null) frame.phHold = ph;
-    ph = frame.phHold; e = look(ph); f = S.flo + (S.fhi - S.flo) * fu(e); aHeard = null; ampHeard = 1; frame.fPrev = frame.fNow = undefined;
+    ph = frame.phHold; e = look(ph); f = S.flo + (S.fhi - S.flo) * fu(e); aHeard = null; ampHeard = 1; dHeard = null; foH = 0; eRH = null; stopH = deepH = false; sfH = 1;
   } else frame.phHold = null;
   // Serrement : plus l'impulsion change vite (la fréquence monte ou descend
   // vite), plus l'anneau serre. Le sens du mouvement donne le côté du sillage.
   // vitesse de la fréquence entendue (Hz par seconde), lissée
-  const tNowF = performance.now() / 1000, dtF = Math.max(1e-3, tNowF - (frame.tF || tNowF));
-  frame.tF = tNowF;
-  const dfdt = anim && frame.fPrev !== undefined ? (frame.fNow - frame.fPrev) / dtF : 0;
-  frame.vf = (frame.vf || 0) + (dfdt - (frame.vf || 0)) * Math.min(1, dtF * 8);
-  const dl = 0.004, slope = anim ? frame.vf : (look(ph + dl) - look((ph - dl + 1) % 1)) / (2 * dl);
-  if (!frame.mx) frame.mx = {};
   // vitesse de fréquence maximale du geste (Hz/s) pour régler le serrement
-  if (!playing) frame.rHold = null;
-  const rNow = anim && clock.base ? (frame.rHold = clock.base) : frame.rHold || rMid(), key = S.shape + rNow.toFixed(2) + S.flo + S.fhi;
-  if (!frame.mx[key]) { let m = 0; for (let i = 0; i < 400; i++) m = Math.max(m, Math.abs(look((i + 1) / 400) - look(i / 400)) * 400); frame.mx[key] = (m || 1) * Math.abs(S.fhi - S.flo || 1) * rNow / cyc(); }
-  const sqRaw = Math.min(1, Math.abs(slope) / (anim ? frame.mx[key] : 1) * (anim ? 1 : 0)), sq = anim ? sqRaw * sqRaw * (3 - 2 * sqRaw) : 0;
-  const now = performance.now() / 1000;
-  const sx = 22, sw = W * 0.6 - 30, sy = H * 0.5, sr = Math.min(22, H * 0.11);
   // position de l'anneau = position dans le cycle (le geste joué) : moment
   // fort vers le bout, repos vers le fond ; le geste raccourcit quand le
   // rythme accélère (« Plus rapide = geste plus court »)
   // (v2.37) la course suit l'intensité jouée : plus la profondeur est faible,
   // moins l'anneau descend vers le fond ; 60 % de profondeur = toute la tige
-  const dEff = Math.min(0.6, S.depth / 100);
-  const dNow = anim && clock.d != null ? clock.d : dEff;
   // (v2.38) deux choses envoient l'anneau vers le fond : la baisse d'intensité
   // (60 % de creux = toute la tige) et la baisse de fréquence sous la plus
   // aiguë des deux (150 Hz plus bas = toute la tige). Elles se combinent sans
   // dépasser le fond ; aigu et fort = au bout.
-  const aDrop = Math.max(0, Math.min(1, dNow * (1 - e) / 0.6));
-  const fDrop = Math.max(0, Math.min(1, (Math.max(S.flo, S.fhi) - f) / 150));
-  const pos = (1 - aDrop) * (1 - fDrop);
   // diamètre de l'anneau = fréquence entendue : plus elle monte, plus il se
   // referme ; plus elle descend, plus il s'ouvre (marge pour la dérive)
-  const fLo = Math.min(S.flo, S.fhi) - 20, fHi = Math.max(S.flo, S.fhi) + 20;
-  const fz = fHi - fLo > 41 ? Math.max(0, Math.min(1, (f - fLo) / (fHi - fLo))) : 0.5;
   // grain : l'anneau frémit, selon la quantité de grain et sa zone dans le cycle
-  const zw = ZW[S.grainW], gz = zw[0] + zw[1] * e + zw[2] * (1 - e) + zw[3] * 4 * e * (1 - e);
-  const vib = anim ? (S.grain / 100) * gz : 0, vt = now * 2 * Math.PI * Math.min(S.gfr, 14);
-  const rx = sx + sr * 0.8 + (1 - pos) * (sw * 0.62);
-  const hist = frame.h || (frame.h = []);
-  if (anim) hist.push({ t: now, x: rx, sq, dir: Math.sign(slope) });
-  while (hist.length && hist[0].t < now - 1.4) hist.shift();
   // tige : elle se creuse un peu sous l'anneau quand il serre
-  const sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
-  sg.addColorStop(0, '#5a6b7d'); sg.addColorStop(0.4, '#b9c7d6'); sg.addColorStop(1, '#3b4855');
-  const rad = x => sr * (1 - 0.16 * fz * Math.exp(-(((x - rx) / (sr * 1.1)) ** 2)));
-  g.fillStyle = sg; g.beginPath();
-  for (let k = 0; k <= 60; k++) { const x = sx + sr + (sw - sr) * k / 60; const y = sy - rad(x); k ? g.lineTo(x, y) : g.moveTo(x, y); }
-  g.lineTo(sx + sw, sy + sr);
-  for (let k = 60; k >= 0; k--) { const x = sx + sr + (sw - sr) * k / 60; g.lineTo(x, sy + rad(x)); }
-  g.arc(sx + sr, sy, sr, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
   // traînée : là où l'anneau vient de passer, la tige garde une lueur
-  for (let i = 0; i < hist.length; i += 2) {
-    const h = hist[i], a = (1 - (now - h.t) / 1.4) * (0.08 + 0.3 * h.sq);
-    g.fillStyle = `rgba(110,170,255,${a})`; g.beginPath(); g.ellipse(h.x, sy, 4, sr * 0.95, 0, 0, 7); g.fill();
+  {
+    // ---------- Tige, anneau et vague des 10 dernières secondes ----------
+    // Même logique que la v1.61 : la position de l'anneau ne dépend QUE du geste
+    // (enveloppe × profondeur, sur une règle en %). La fréquence et l'intensité
+    // ne le déplacent pas : elles changent sa présence (serrage, éclat, frémissement).
+    const now = performance.now() / 1000;
+    const dEff = Math.min(0.6, S.depth / 100);
+    const dNow = anim && dHeard !== null ? dHeard : dEff;
+    const aNow = aHeard !== null ? aHeard : 1 - dNow * (1 - e);
+    const fSafe = Math.max(30, f), fTop = Math.max(30, Math.max(S.flo, S.fhi) + foH);
+    // « présence » ressentie : à intensité égale, une porteuse plus grave se sent plus fort
+    const pr = Math.min(1.25, aNow * Math.sqrt(fTop / fSafe));
+    const pp = Math.max(0, Math.min(1, (pr - 0.5) / 0.6));
+    const fMin = Math.min(S.flo, S.fhi), fMax = Math.max(S.flo, S.fhi);
+    const fcol = (hz, al) => { const c = fMax > fMin ? Math.max(0, Math.min(1, (hz - fMin) / (fMax - fMin))) : 0.5; return `rgba(${79 + 176 * c | 0},${140 + 30 * c | 0},${255 - 175 * c | 0},${al})`; };
+
+    // historique (30 échantillons/s) : ce qu'on entend, pas ce que la page calcule
+    if (anim) {
+      const lh = vizHist[vizHist.length - 1];
+      if (!lh || now - lh.t >= 1 / 30) {
+        const tag = stopH ? 'arret' : sfH < 0.9 ? 'ralenti' : deepH ? 'profond' : '';
+        vizHist.push({ t: now, a: aNow, aR: eRH !== null ? 1 - dNow * (1 - eRH) : aNow, env: e, d: dNow, f, pr, tag });
+        while (vizHist.length && vizHist[0].t < now - VIZ_SPAN - 0.5) vizHist.shift();
+      }
+    }
+    const last = vizHist[vizHist.length - 1];
+
+    // ---- tige graduée en profondeur (%) ----
+    const sx = 22, sw = W * 0.6 - 30, sy = H * 0.42, sr = Math.min(22, H * 0.11);
+    const DMAX = S.depth > 30 ? 60 : 40;
+    const tipX = sx + sr * 0.9, endX = sx + sw - sr * 0.8;
+    const xAt = dep => tipX + Math.max(0, Math.min(1, dep / DMAX)) * (endX - tipX);
+    const pen = (1 - e) * dNow * 100;                 // profondeur atteinte (%)
+    const rx = xAt(pen), xReach = xAt(dNow * 100);
+    const y0 = sy + sr * 1.6 + 14;                    // règle
+    const rad = x => sr * (1 - 0.16 * pp * Math.exp(-(((x - rx) / (sr * 1.1)) ** 2)));
+    const sg = g.createLinearGradient(0, sy - sr, 0, sy + sr);
+    sg.addColorStop(0, '#5a6b7d'); sg.addColorStop(0.4, '#b9c7d6'); sg.addColorStop(1, '#3b4855');
+    g.fillStyle = sg; g.beginPath();
+    for (let k = 0; k <= 60; k++) { const x = sx + sr + (sw - sr) * k / 60; const y = sy - rad(x); k ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.lineTo(sx + sw, sy + sr);
+    for (let k = 60; k >= 0; k--) { const x = sx + sr + (sw - sr) * k / 60; g.lineTo(x, sy + rad(x)); }
+    g.arc(sx + sr, sy, sr, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
+    // graduations sur la tige et lignes de repère vers la règle
+    g.lineWidth = 1;
+    for (let k = 10; k <= DMAX; k += 10) {
+      g.strokeStyle = 'rgba(20,30,40,0.35)'; g.beginPath(); g.moveTo(xAt(k), sy - sr); g.lineTo(xAt(k), sy + sr); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,0.12)'; g.setLineDash([3, 3]);
+      g.beginPath(); g.moveTo(xAt(k), sy + sr); g.lineTo(xAt(k), y0); g.stroke(); g.setLineDash([]);
+    }
+    // règle : 0 → DMAX %, portée du geste (bleu) et position actuelle (triangle)
+    g.strokeStyle = 'rgba(255,255,255,0.4)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(xAt(0), y0); g.lineTo(xAt(DMAX), y0); g.stroke();
+    g.font = '600 9px system-ui'; g.textAlign = 'center'; g.lineWidth = 1;
+    for (let k = 0; k <= DMAX; k += 5) {
+      const big = k % 10 === 0;
+      g.strokeStyle = big ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)';
+      g.beginPath(); g.moveTo(xAt(k), y0); g.lineTo(xAt(k), y0 + (big ? 7 : 4)); g.stroke();
+      if (big) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillText(k + (k === DMAX ? ' %' : ''), xAt(k), y0 + 18); }
+    }
+    g.lineCap = 'round'; g.strokeStyle = 'rgba(56,189,248,0.6)'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(xAt(0), y0); g.lineTo(xReach, y0); g.stroke(); g.lineCap = 'butt';
+    g.fillStyle = '#eef1f6'; g.beginPath(); g.moveTo(rx, y0 - 2); g.lineTo(rx - 5, y0 - 10); g.lineTo(rx + 5, y0 - 10); g.closePath(); g.fill();
+
+    // lueur laissée sur la tige là où l'anneau vient de passer (1,5 s), plus vive si la sensation était forte
+    const TRAIL = 1.5;
+    for (let i = vizHist.length - 1; i >= 0; i -= 2) {
+      const h = vizHist[i], age = now - h.t;
+      if (age > TRAIL) break;
+      const al = Math.max(0, (h.pr - 0.45) / 0.8) * (1 - age / TRAIL) * 0.35;
+      if (al < 0.01) continue;
+      g.strokeStyle = fcol(h.f, al); g.lineWidth = 3;
+      g.beginPath(); g.ellipse(xAt((1 - h.env) * h.d * 100), sy, 3, sr * 1.05, 0, 0, 7); g.stroke();
+    }
+
+    // stéréo : électrode côté tête (G) au bout, côté pieds (D) à la base, allumées selon leur canal
+    if (S.st && anim && eRH !== null) {
+      const gL = S.bal > 0 ? 1 - S.bal / 100 : 1, gR = S.bal < 0 ? 1 + S.bal / 100 : 1;
+      const vL = (1 - dNow * (1 - e)) * gL, vR = (1 - dNow * (1 - eRH)) * gR;
+      const pad = (x, ry, act, lab, v, ax) => {
+        g.shadowColor = `rgba(90,220,255,${0.9 * act})`; g.shadowBlur = 4 + 12 * act;
+        g.strokeStyle = `rgba(${90 + 120 * act | 0},${200 + 50 * act | 0},255,${0.25 + 0.75 * act})`; g.lineWidth = 4 + 3 * act;
+        g.beginPath(); g.ellipse(x, sy, 3, ry, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+        g.font = '700 10px system-ui'; g.textAlign = ax; g.fillStyle = `rgba(150,230,255,${0.45 + 0.55 * act})`;
+        g.fillText(lab + ' ' + Math.round(v * 100) + ' %', ax === 'left' ? sx : sx + sw, 12);
+      };
+      pad(sx + sr * 0.5, sr * 0.85, e * gL, 'G', vL, 'left');
+      pad(sx + sw - sr * 0.4, sr * 1.02, eRH * gR, 'D', vR, 'right');
+    }
+
+    // anneau : serre et brille avec la présence, frémit au rythme de la porteuse
+    const zw = ZW[S.grainW], gz = zw[0] + zw[1] * e + zw[2] * (1 - e) + zw[3] * 4 * e * (1 - e);
+    const vib = anim ? (S.grain / 100) * gz : 0, vt = now * 2 * Math.PI * Math.min(S.gfr, 14);
+    vizShimmer += (anim ? f / 90 : 0) * Math.min(0.1, Math.max(0, now - vizShimmerT)); vizShimmerT = now;
+    const wob = Math.sin(2 * Math.PI * vizShimmer), wAmp = anim ? 0.08 + 0.12 * Math.min(1, Math.max(0, 400 / fSafe - 0.3)) : 0;
+    const jx = vib * 3 * Math.sin(vt), jr = vib * 0.07 * sr * Math.sin(vt * 1.7 + 1);
+    const lpk = anim ? 1 - 0.3 * Math.max(0, lpH) + 0.25 * Math.max(0, -lpH) : 1;
+    const ringRx = 6 + 4 * (1 - pp), ringRy = (sr * (1.55 - 0.3 * pp) + jr) * lpk * (1 + 0.12 * wob * wAmp);
+    const ringW = (4 + 7 * pp) * (1 + wAmp * wob) + (anim && lpH > 0.05 ? 5 * lpH : 0);
+    if (vib > 0.02) {
+      g.strokeStyle = `rgba(150,200,255,${0.35 * vib})`; g.lineWidth = 2;
+      for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(rx - jx, sy, ringRx + 2 * vib, ringRy + s2 * 4 * vib, 0, 0, 7); g.stroke(); }
+    }
+    if (anim) {                                       // ondes qui partent de l'anneau, à la cadence de la porteuse
+      for (let k = 0; k < 3; k++) {
+        const u = (vizShimmer * 0.5 + k / 3) % 1;
+        g.strokeStyle = fcol(f, (1 - u) * 0.35 * (0.3 + 0.7 * pp)); g.lineWidth = 1.5;
+        g.beginPath(); g.ellipse(rx, sy, ringRx + u * sr * 0.9, ringRy + u * sr * 0.55, 0, 0, 7); g.stroke();
+      }
+    }
+    g.strokeStyle = fcol(f, 0.4 + 0.6 * Math.min(1, pr)); g.lineWidth = ringW;
+    g.shadowColor = fcol(f, 1); g.shadowBlur = anim ? (4 + 22 * pp) * (1 + 0.5 * wAmp * wob) : 0;
+    g.beginPath(); g.ellipse(rx + jx, sy, ringRx, ringRy, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
+    g.textAlign = 'center'; g.fillStyle = '#cfe0ff'; g.font = '600 13px system-ui';
+    g.fillText(Math.round(f) + ' Hz', rx, Math.max(24, sy - ringRy - 8));
+
+    // légende de la tige
+    g.font = '600 11px system-ui'; g.fillStyle = '#8b95a7';
+    g.textAlign = 'left'; g.fillText('bout', sx, H - 6);
+    g.textAlign = 'right'; g.fillText('fond', sx + sw, H - 6);
+    g.textAlign = 'center'; g.fillStyle = '#cfe0ff'; g.fillText('profondeur ' + Math.round(pen) + ' %', sx + sw / 2, H - 6);
+
+    // ---- vague : intensité jouée sur les 10 dernières secondes ----
+    const gx = W * 0.64, gw = W * 0.36 - 12, top = 18, bot = H - 22;
+    const aLo = 1 - Math.min(0.7, Math.max(0.25, S.depth / 100 * 1.5));       // échelle liée à la profondeur réglée
+    const yOf = av => bot - Math.max(0, Math.min(1, (av - aLo) / (1 - aLo))) * (bot - top);
+    g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, top, gw, bot - top);
+    g.strokeStyle = 'rgba(255,255,255,0.07)';
+    for (let k = 1; k < VIZ_SPAN; k++) { const x = gx + gw * k / VIZ_SPAN; g.beginPath(); g.moveTo(x, top); g.lineTo(x, bot); g.stroke(); }
+    g.font = '9px system-ui'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.4)';
+    g.fillText('100 %', gx + 3, top + 10); g.fillText(Math.round(aLo * 100) + ' %', gx + 3, bot - 3);
+    if (vizHist.length > 1) {
+      const tNow = last.t, xOf = t => gx + gw * (1 - (tNow - t) / VIZ_SPAN);
+      const pts = vizHist.filter(h => h.t >= tNow - VIZ_SPAN);
+      // bandes : arrêts / ralentis (ambre), coups profonds (violet)
+      let zs = gx, zTag = '';
+      const flush = xe => { if (!zTag) return; g.fillStyle = zTag === 'profond' ? 'rgba(120,90,255,0.18)' : 'rgba(255,200,80,0.15)'; g.fillRect(zs, top, xe - zs, bot - top); };
+      for (const h of pts) { const x = xOf(h.t), tg = h.tag === 'profond' ? 'profond' : h.tag ? 'arret' : ''; if (tg !== zTag) { flush(x); zTag = tg; zs = x; } }
+      flush(gx + gw);
+      const wg = g.createLinearGradient(0, top, 0, bot);
+      wg.addColorStop(0, 'rgba(79,140,255,0.45)'); wg.addColorStop(1, 'rgba(79,140,255,0.05)');
+      g.beginPath(); g.moveTo(xOf(pts[0].t), bot);
+      for (const h of pts) g.lineTo(xOf(h.t), yOf(h.a));
+      g.lineTo(gx + gw, bot); g.closePath(); g.fillStyle = wg; g.fill();
+      if (S.st && S.so) {                              // canal droit (pieds) en pointillé
+        g.setLineDash([4, 3]); g.strokeStyle = 'rgba(169,196,255,0.85)'; g.lineWidth = 1.2; g.beginPath();
+        pts.forEach((h, i) => { const x = xOf(h.t), y = yOf(h.aR); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+        g.stroke(); g.setLineDash([]);
+      }
+      // courbe colorée selon la fréquence (couleur et épaisseur)
+      const stride = Math.max(1, Math.ceil(pts.length / 140)), idx = [];
+      for (let i = 0; i < pts.length; i += stride) idx.push(i);
+      if (idx[idx.length - 1] !== pts.length - 1) idx.push(pts.length - 1);
+      g.lineCap = 'round';
+      for (let j = 1; j < idx.length; j++) {
+        const p0 = pts[idx[j - 1]], p1 = pts[idx[j]], c = fMax > fMin ? Math.max(0, Math.min(1, (p1.f - fMin) / (fMax - fMin))) : 0.5;
+        g.strokeStyle = fcol(p1.f, 1); g.lineWidth = 1.5 + 2.5 * c;
+        g.beginPath(); g.moveTo(xOf(p0.t), yOf(p0.a)); g.lineTo(xOf(p1.t), yOf(p1.a)); g.stroke();
+      }
+      g.lineCap = 'butt';
+      g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw, yOf(last.a), 3.5, 0, 7); g.fill();
+    }
+    g.font = '600 10px system-ui'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.fillText(anim ? fr(clock.base || rMid()) + ' /s · ' + Math.round(dNow * 100) + ' %' : (vizHist.length ? 'arrêté' : 'Play pour voir'), gx, H - 6);
+    g.textAlign = 'right';
+    const tgNow = last && anim ? last.tag : '';
+    if (tgNow) { g.fillStyle = tgNow === 'profond' ? '#b9a6ff' : '#ffd27a'; g.fillText(tgNow === 'profond' ? 'coup profond' : tgNow === 'arret' ? 'arrêt' : 'ralenti', gx + gw, 12); }
+    else { g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillText(VIZ_SPAN + ' s', gx + gw, 12); }
   }
-  // vague : échos de l'anneau derrière lui (côté opposé au mouvement), qui
-  // reprennent le serrement d'il y a un instant : on voit l'onde passer
-  const dir = slope > 0 ? 1 : -1;            // monte vers le bout → sillage vers le fond
-  for (let k = 5; k >= 1; k--) {
-    const tk = now - k * 0.07; let hk = null;
-    for (let i = hist.length - 1; i >= 0; i--) if (hist[i].t <= tk) { hk = hist[i]; break; }
-    if (!hk) continue;
-    const x = rx + dir * k * sr * 0.55;
-    if (x < sx + 4 || x > sx + sw - 4) continue;
-    const q = hk.sq, fa = 1 - k / 6;
-    g.strokeStyle = `rgba(${90 + 120 * q | 0},${150 + 80 * q | 0},255,${(0.15 + 0.55 * q) * fa})`;
-    g.lineWidth = 1.5 + 4 * q * fa;
-    g.beginPath(); g.ellipse(x, sy, 4 + 2 * (1 - q), sr * (1.12 + 0.3 * (1 - q)), 0, 0, 7); g.stroke();
-  }
-  // anneau : serre et brille selon le serrement et le moment fort
-  // l'anneau brille selon l'intensité réellement jouée (Profondeur)
-  const amp = aHeard !== null ? aHeard : 1 - dEff * (1 - e);
-  const tight = fz;
-  // couleur = fréquence : grave = bleu, aigu = orangé (même échelle que la courbe du cycle)
-  const fMin = Math.min(S.flo, S.fhi), fMax = Math.max(S.flo, S.fhi);
-  const fcol = (hz, a) => { const c = fMax > fMin ? Math.max(0, Math.min(1, (hz - fMin) / (fMax - fMin))) : 0.5; return `rgba(${79 + 176 * c | 0},${140 + 30 * c | 0},${255 - 175 * c | 0},${a})`; };
-  const jx = vib * 3 * Math.sin(vt), jr = vib * 0.07 * sr * Math.sin(vt * 1.7 + 1);
-  if (vib > 0.02) {   // halo de vibration autour de l'anneau
-    g.strokeStyle = `rgba(150,200,255,${0.35 * vib})`; g.lineWidth = 2;
-    for (const s2 of [-1, 1]) { g.beginPath(); g.ellipse(rx - jx, sy, 6 + 4 * (1 - tight) + 2 * vib, sr * (1.5 - 0.45 * tight) + s2 * 4 * vib, 0, 0, 7); g.stroke(); }
-  }
-  g.strokeStyle = fcol(f, 0.3 + 0.7 * amp);
-  g.lineWidth = 4 + 7 * amp; g.shadowColor = fcol(f, 1); g.shadowBlur = anim ? (4 + 22 * tight) * amp : 0;
-  // lèvres et langue : l'anneau se serre d'un coup à la fermeture, s'ouvre au relâchement
-  const lpk = anim ? 1 - 0.3 * Math.max(0, lpH) + 0.25 * Math.max(0, -lpH) : 1;
-  if (anim && lpH > 0.05) g.lineWidth += 5 * lpH;
-  g.beginPath(); g.ellipse(rx + jx, sy, 6 + 4 * (1 - tight), (sr * (1.5 - 0.45 * tight) + jr) * lpk, 0, 0, 7); g.stroke(); g.shadowBlur = 0;
-  g.fillStyle = '#8b95a7'; g.font = '600 12px system-ui'; g.textAlign = 'left';
-  g.fillText('bout', sx, sy + sr + 22); g.textAlign = 'right'; g.fillText('fond', sx + sw, sy + sr + 22);
-  g.textAlign = 'center'; g.fillStyle = '#cfe0ff'; g.font = '600 13px system-ui';
-  g.fillText(Math.round(f) + ' Hz', rx, sy - sr * 1.5 - 8);
-  // forme du cycle, avec le point qui avance
-  const gx = W * 0.64, gw = W * 0.36 - 12, gy = 18, gh = H - 40;
-  g.strokeStyle = '#2c3442'; g.lineWidth = 1; g.strokeRect(gx, gy, gw, gh);
-  // la courbe = l'intensité jouée sur un cycle (la Profondeur fait remonter
-  // le bas : à 0 elle est plate) ; sa couleur et son épaisseur = la fréquence
-  // (grave = bleu et fin, aigu = orange et épais)
-  const Am = anim && clock.A ? clock.A : Math.max(0.25, Math.min(1, Math.pow(0.25 / rNow, 1.2 * S.amp / 100)));
-  const ay = x => gy + 6 + (gh - 12) * dNow * (1 - x) / 0.6;
-  const hzAt = x => S.flo + (S.fhi - S.flo) * (1 - Am * (1 - fu(x)));
-  g.lineCap = 'round';
-  for (let i = 0; i < 100; i++) {
-    const e0 = look(i / 100), e1 = look((i + 1) / 100), hz = hzAt((e0 + e1) / 2);
-    const c = fMax > fMin ? (hz - fMin) / (fMax - fMin) : 0.5;
-    g.strokeStyle = fcol(hz, 1); g.lineWidth = 1.5 + 4.5 * Math.max(0, Math.min(1, c));
-    g.beginPath(); g.moveTo(gx + gw * i / 100, ay(e0)); g.lineTo(gx + gw * (i + 1) / 100, ay(e1)); g.stroke();
-  }
-  g.lineCap = 'butt';
-  g.fillStyle = '#fff'; g.beginPath(); g.arc(gx + gw * ph, ay(e), 4, 0, 7); g.fill();
-  g.fillStyle = '#8b95a7'; g.font = '12px system-ui';
-  g.textAlign = 'center'; g.fillText(cyc() > 1 ? 'deux impulsions' : 'un cycle', gx + gw / 2, H - 6);
-  // variations : ce qui est joué maintenant
   const vh = $('variHint');
   if (!S.vari) vh.textContent = 'Aucun écart : chaque cycle est identique.';
   else if (playing && clock.base) vh.textContent = 'Maintenant : ' + Math.round(S.flo + clock.fo) + '–' + Math.round(S.fhi + clock.fo) + ' Hz · profondeur ' + Math.round(clock.d * 100) + ' % · ampleur ' + Math.round((clock.A || 1) * 100) + ' %';
@@ -1284,7 +1398,7 @@ function frame() {
   if (S.waves) $('wavesHint').textContent = live && clock.W != null
     ? 'Vague ' + (holding ? 'figée' : clock.wph < 0.5 ? 'qui monte' : 'qui se retire') + ' · effort ×' + clock.W.toFixed(2)
     : "L'effort (profondeur et ampleur) monte puis se retire, sans toucher l'intensité.";
-  $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : 'paliers';
+  $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : S.shape === 'v161' ? 'dérive' : 'paliers';
   $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
   $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : S.rlo === S.rhi ? fr(S.rlo) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
   if (live && clock.stop) rh.textContent = 'Arrêt au moment fort…';
