@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.49: the release ends as the rise begins
+
+- The lips' release no longer starts at the bottom. It starts during the descent and ends, with the lips closed again, exactly when the rise begins. Its length is still *Durée du relâchement*; if the descent is shorter than that, the release is shortened to fit. On a cycle with a squeeze, the squeeze replaces it.
+
 ## Version 2.48: slow lip release
 
 - **Durée du relâchement (au fond)**: the lips' release at the bottom has its own duration, 0.3 to 3 s (default 1.2 s, was about 0.2–0.4 s). It is a slow, soft dip. The closure at the top keeps its short duration (*Durée de la fermeture*).
