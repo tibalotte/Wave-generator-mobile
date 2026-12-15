@@ -269,7 +269,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="row"><label class="name" for="lips">Lèvres</label><span class="val" id="lipsVal"></span></div>
           <input type="range" id="lips" min="0" max="100" step="5">
           <div class="ends"><span>Aucune</span><span>Marquées</span></div>
-          <div class="hint">Une tape douce accrochée au geste : les lèvres se referment à l'arrivée en haut (pression brève, plus grave), la succion lâche à l'arrivée au fond (un creux qui se fait lentement, en douceur).</div>
+          <div class="hint">Une tape douce accrochée au geste : les lèvres se referment à l'arrivée en haut (pression brève, plus grave), pendant la descente, les lèvres s'ouvrent lentement (un creux en douceur) et sont refermées quand la remontée commence.</div>
         </div>
         <div class="ctl" id="lipWBox"><div class="row"><label class="name" for="lipW">Où, les lèvres</label></div><select id="lipW"><option value="both">Aux deux bouts</option><option value="top">Fermeture en haut seulement</option><option value="bot">Relâchement au fond seulement</option></select></div>
         <div class="ctl" id="lipDurBox">
@@ -445,7 +445,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.48';
+const APP_VERSION = '2.49';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -573,7 +573,7 @@ function dspSource() {
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
       this.taps = []; for (let j = 0; j < 6; j++) this.taps.push({ on: 0, dl: 0, t: 0, dur: 1, sg: 1, f: 0 });
-      this.lTop = 0; this.lBot = 0; this.lp = 0; this.zN = 3; this.zSlow = false; this.zFired = false; this.zK = 0;   // zN : cycles avant le prochain écrasement
+      this.lTop = 0; this.lBot = 0; this.lRel = 0; this.rises = [0.5]; this.lp = 0; this.zN = 3; this.zSlow = false; this.zFired = false; this.zK = 0;   // zN : cycles avant le prochain écrasement
       this.wph = 0; this.wlen = 1; this.W = 1; this.wv = 0;
       this.f2 = 550; this.cph2 = 0;
       this.A = 1;
@@ -753,7 +753,14 @@ function dspSource() {
           if (this.lBot && e <= 0.03) {
             this.lBot = 0;
             if (this.zSlow && !this.zFired) { this.zFired = true; this.tap(2, p.sqDur, p.sq); }
-            else if (p.lips > 0 && p.lipW !== 1) this.tap(-1, p.lipRel, p.lips);
+          }
+          // relâchement : les lèvres s'ouvrent pendant la descente et sont
+          // refermées au moment où la remontée commence (fin calée sur la remontée)
+          if (e > 0.95) this.lRel = 1;
+          if (this.lRel && p.lips > 0 && p.lipW !== 1 && e < 0.9 && this.r > 0) {
+            let tl = 1; for (const rz of this.rises) { const d0 = ((rz - this.mph) % 1 + 1) % 1; if (d0 < tl) tl = d0; }
+            tl /= this.r;   // secondes avant la remontée
+            if (tl <= p.lipRel) { this.lRel = 0; if (!(this.zSlow && !this.zFired)) this.tap(-1, Math.max(0.15, tl), p.lips); }
           }
           if (p.tongue > 0 && e > 0.9 && (i & 63) === 0 && Math.random() < 64 / sr * (0.15 + 1.2 * p.tongue)) {
             const tf = 0.35 + 0.45 * p.tongue; this.tap(1, 0.07, tf); this.tap(1, 0.07, tf * 0.8, 0.11);
@@ -814,6 +821,8 @@ function dspSource() {
         const t = m.tab, n = t.length; this.bots = [];
         for (let i = 0; i < n; i++) { const a = t[(i - 1 + n) % n], b = t[i], c = t[(i + 1) % n]; if (b < a && b <= c && b < 0.3) this.bots.push(i / n); }
         if (!this.bots.length) this.bots = [0.5];
+        // début de chaque remontée : premier point après le fond qui repart vers le haut
+        this.rises = this.bots.map(b => { const i0 = Math.round(b * n) % n, v0 = t[i0]; let j = i0; for (let s2 = 0; s2 < n && t[j % n] <= v0 + 0.03; s2++) j++; return (j % n) / n; });
       }
       if (m.p) {
         const lo0 = Math.min(this.p.rlo, this.p.rhi), hi0 = Math.max(this.p.rlo, this.p.rhi);
