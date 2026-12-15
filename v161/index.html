@@ -805,6 +805,7 @@
                 <button type="button" class="btn-main btn-hold" id="btnHold" aria-pressed="false">
                     <span class="icon" aria-hidden="true">⏸</span><span>Hold</span>
                 </button>
+                <button type="button" id="btnExport" style="font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid #3a4456;background:#1b2230;color:#cfd8e6">⇩ Exporter</button>
             </div>
         </div>
     </header>
@@ -4975,6 +4976,15 @@ function applySelectedSink() {
 
 // --- ACCORDÉON ---
 const ACC_KEY = 'stimgen_v10_accordion';
+// Export des réglages (fichier JSON) : l'état en cours et tout ce que la 1.61 garde
+document.getElementById('btnExport').addEventListener('click', () => {
+    const store = {};
+    for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!k.startsWith('stimgen_')) continue; try { store[k] = JSON.parse(localStorage.getItem(k)); } catch (e) { store[k] = localStorage.getItem(k); } }
+    const data = { app: 'Wave Generator 1.61', exported: new Date().toISOString(), state, storage: store };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a'); a.href = url; a.download = 'wave-generator-1.61-reglages-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+});
 function loadAccState() { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '{}'); } catch(e) { return {}; } }
 function saveAccState(s) { localStorage.setItem(ACC_KEY, JSON.stringify(s)); }
 
