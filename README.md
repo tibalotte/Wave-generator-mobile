@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.44: model 1.61 back to a pure sine
+
+- Model 1.61 no longer adds bite (pure sine, like v1.61) and no longer alternates the gesture with its mirror. Choose 1.61 again to apply it.
+
 ## Version 2.43: closer to 1.61, new drawing (contributed version)
 
 - **Model 1.61 drifts like v1.61 did**: the pace takes a new random step about every 6 s and glides smoothly between steps (no long plateaus). Depth follows the pace: 28 % when slow, about 8 % at 1 /s. The rhythm status reads « dérive ».
