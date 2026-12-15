@@ -2,6 +2,17 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.52: choose where the frequency moves, with a picture
+
+- **Comment la fréquence bouge** (*Le son*): four illustrated cards replace the old slider.
+  - *Suit le geste*: high at the top, low at the bottom; it goes down with the descent and back up with the rise.
+  - *Aller-retour partout*: a round trip (strong → rest → strong) in the descent and again in the rise.
+  - *Aller-retour en descente*: the round trip happens only in the descent; during the rise the frequency stays at the strong value.
+  - *Aller-retour en montée*: the same, only in the rise.
+- **Ampleur de l'aller-retour** (shown for the last three) sets how far the round trip goes.
+- A live graph shows one cycle: the gesture in grey, the frequency in colour (blue = low, orange = high), the descent and rise bands, and a dot that moves with the sound.
+- The cards and the graph use your gesture, so they change when you change the movement. The two rules give the same value at the top and at the bottom, so switching between them never jumps.
+
 ## Version 2.51: export the settings
 
 - **⇩ Exporter les réglages (fichier)**, under *Mes réglages*: downloads a JSON file with every current setting, the values sent to the engine and everything the app keeps (saved settings).
