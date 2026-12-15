@@ -28,7 +28,7 @@ h1{margin:0;font-size:1.05rem;font-weight:600}
 .val{font-size:.88rem;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
 canvas{display:block;width:100%}
 #viz{height:170px;border-radius:var(--r);background:var(--sf);border:1px solid var(--line)}
-#oct{height:130px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+#oct{touch-action:pan-y;height:130px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--soft);font:inherit;font-size:.84rem;font-weight:500;padding:9px 6px;min-height:40px;border-radius:7px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--acc);color:#fff;font-weight:600}
@@ -250,6 +250,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
         <div class="ends"><span>D'un bloc</span><span>Le long du corps (serpent)</span></div>
         </div>
         <div class="ctl"><label class="tog"><span>Alternance : le geste, puis le même à l'envers</span><input type="checkbox" id="alt"></label></div>
+        <div id="pairBox">
+          <div class="ctl">
+            <div class="row"><label class="name" for="jp">Entre-deux</label><span class="val" id="jpVal"></span></div>
+            <input type="range" id="jp" min="25" max="75" step="1">
+            <div class="ends"><span>Aller rapide, retour lent</span><span>Aller lent, retour rapide</span></div>
+            <div class="hint">Le moment fort entre l'aller et le retour. Plus il est tôt, plus le retour prend son temps. Se glisse aussi sur le dessin (point orange).</div>
+          </div>
+          <div class="ctl">
+            <div class="row"><label class="name" for="arc">Arc de la paire</label><span class="val" id="arcVal"></span></div>
+            <input type="range" id="arc" min="0" max="100" step="5">
+            <div class="ends"><span>Aucun</span><span>Marqué</span></div>
+            <div class="hint">L'intensité et la fréquence montent jusqu'à l'entre-deux, puis redescendent : plus faibles au début et à la fin de la paire. À 100 %, la fréquence suit l'arc (repos → moment fort → repos) plutôt que chaque mouvement.</div>
+          </div>
+        </div>
         <div class="sub" style="margin-top:12px">Lèvres et langue</div>
         <div class="ctl">
           <div class="row"><label class="name" for="lips">Lèvres</label><span class="val" id="lipsVal"></span></div>
@@ -426,12 +440,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.46';
+const APP_VERSION = '2.47';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 590, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12, keepRest: false, rest: 15, fold: 0, lips: 0, lipW: 'both', lipDur: 140, tongue: 0, sq: 0, sqDur: 900, bal: 0 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12, keepRest: false, rest: 15, fold: 0, lips: 0, lipW: 'both', lipDur: 140, tongue: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -459,7 +473,7 @@ if (!MODELS[S.shape]) S.shape = 'pieuvre';
 if (S.dsc === undefined || S.dA === undefined || creuxOld) Object.assign(S, MODELS[S.shape]);   // ancienne version : on repart du modèle choisi   // ancienne version : on part du modèle choisi
 S.dsc = num(S.dsc, 62, 20, 85); S.ht = num(S.ht, 0, 0, 50); S.hb = num(S.hb, 0, 0, 30); for (const k of ['dA', 'dB', 'rA', 'rB']) S[k] = num(S[k], 0, 0, 100);
 delete S.el; delete S.ed;
-S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt;
+S.lag = num(S.lag, 0, 0, 90); S.alt = !!S.alt; S.jp = num(S.jp, 50, 25, 75); S.arc = num(S.arc, 0, 0, 100);
 delete S.wave; delete S.push; delete S.pf; delete S.desc;
 const save = () => { try { localStorage.setItem('wg2', JSON.stringify(S)); } catch (e) {} };
 
@@ -549,7 +563,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, lips: 0, lipW: 0, lipDur: 0.14, tongue: 0, sq: 0, sqDur: 0.9, bal: 0, vv: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, lips: 0, lipW: 0, lipDur: 0.14, tongue: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0 };
       this.vvP = null; this.vvT = 0; this.vvX = 0.5;
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
@@ -650,7 +664,7 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr, rfl: p.rfl, fold: p.fold };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc };
       const q = this.q;
       // où s'applique une texture : partout, au moment fort, au point bas ou en mouvement
       // (milieu de la descente et de la montée) ; suit la courbe jouée
@@ -704,7 +718,7 @@ function dspSource() {
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         q.st += (p.st - q.st) * kp; q.so += (p.so - q.so) * kp; q.waves += (p.waves - q.waves) * kp;
-        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp; q.rfl += (p.rfl - q.rfl) * kp; q.fold += (p.fold - q.fold) * kp; q.bal += (p.bal - q.bal) * kv;
+        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp; q.rfl += (p.rfl - q.rfl) * kp; q.fold += (p.fold - q.fold) * kp; q.jp += (p.jp - q.jp) * kp; q.arc += (p.arc - q.arc) * kp; q.bal += (p.bal - q.bal) * kv;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         // présence au repos : le creux ne fait jamais descendre le repos sous le seuil choisi
@@ -752,7 +766,12 @@ function dspSource() {
         // l'écrasement comble le creux et appuie un peu au-delà (jusqu'à 115 %)
         const tAm = 1 + 0.3 * tp - 0.5 * tq, tDf = -80 * tp + 40 * tq - 50 * tz; this.lp = tp - tq + tz;
         const zf = en => en + tz * (1.15 - en);
-        const ft = q.flo + this.fo + span - span * this.A * this.W * (1 - fu(e)) + tDf;
+        // arc de la paire (alternance) : 0 au début et à la fin de la paire, 1 à
+        // l'entre-deux ; l'intensité et la fréquence le suivent selon « Arc »
+        const pa = Math.max(0, Math.min(1, q.arc * (q.cyc - 1))), jq = q.jp;
+        const wA = pa > 0 ? (this.mph < jq ? 0.5 - 0.5 * Math.cos(Math.PI * this.mph / jq) : 0.5 - 0.5 * Math.cos(Math.PI * (1 - this.mph) / (1 - jq))) : 1;
+        const aArc = 1 - 0.35 * pa * (1 - wA), fx = x => (1 - pa) * this.A * this.W * (1 - fu(x)) + pa * (1 - wA);
+        const ft = q.flo + this.fo + span - span * fx(e) + tDf;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         // texture : le mordant arrondit la sinusoïde vers un carré aux coins doux
@@ -760,12 +779,12 @@ function dspSource() {
         // moment fort et s'efface au repos. Le grain fait frémir l'amplitude.
         this.gph += q.gfr / sr; if (this.gph >= 1) this.gph -= 1;
         const gw = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.gph);
-        const s = sh(Math.sin(2 * Math.PI * this.cph), q.bite * zone(q.bz, e)) * (1 - 0.6 * q.grain * zone(q.gz, e) * gw) * this.v * gf * zf(1 - this.d * (1 - e)) * tAm;
+        const s = sh(Math.sin(2 * Math.PI * this.cph), q.bite * zone(q.bz, e)) * (1 - 0.6 * q.grain * zone(q.gz, e) * gw) * this.v * gf * zf(1 - this.d * (1 - e)) * tAm * aArc;
         // canal droit : même calcul avec son propre geste (identique en mono)
-        const ftR = q.flo + this.fo + span - span * this.A * this.W * (1 - fu(eR)) + tDf;
+        const ftR = q.flo + this.fo + span - span * fx(eR) + tDf;
         this.f2 += (ftR - this.f2) * k * 4;
         this.cph2 += this.f2 / sr; if (this.cph2 >= 1) this.cph2 -= 1;
-        const sR = sh(Math.sin(2 * Math.PI * this.cph2), q.bite * zone(q.bz, eR)) * (1 - 0.6 * q.grain * zone(q.gz, eR) * gw) * this.v * gf * zf(1 - this.d * (1 - eR)) * tAm;
+        const sR = sh(Math.sin(2 * Math.PI * this.cph2), q.bite * zone(q.bz, eR)) * (1 - 0.6 * q.grain * zone(q.gz, eR) * gw) * this.v * gf * zf(1 - this.d * (1 - eR)) * tAm * aArc;
         // balance : le côté vers lequel on va garde toute sa force, l'autre baisse
         const gBL = q.bal > 0 ? 1 - q.bal : 1, gBR = q.bal < 0 ? 1 + q.bal : 1;
         L[i] = s * gBL; if (R) R[i] = sR * gBR;
@@ -828,17 +847,19 @@ const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
   bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
-  lips: S.lips / 100, lipW: { both: 0, top: 1, bot: 2 }[S.lipW], lipDur: S.lipDur / 1000, tongue: S.tongue / 100, sq: S.sq / 100, sqDur: S.sqDur / 1000, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
+  lips: S.lips / 100, lipW: { both: 0, top: 1, bot: 2 }[S.lipW], lipDur: S.lipDur / 1000, tongue: S.tongue / 100, jp: S.jp / 100, arc: S.arc / 100, sq: S.sq / 100, sqDur: S.sqDur / 1000, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
 // La table jouée : le geste du corps, en alternance s'il le faut (le geste
 // puis le même à l'envers : deux impulsions). Même pipeline pour tous les modèles.
 const playCache = {};
 function playTab() {
-  const key = [S.dsc, S.ht, S.hb, S.dA, S.dB, S.rA, S.rB, S.lag, S.alt].join(':');
+  const key = [S.dsc, S.ht, S.hb, S.dA, S.dB, S.rA, S.rB, S.lag, S.alt, S.jp].join(':');
   if (playCache.key !== key) {
     const b = bodyTab(), c = cyc();
-    const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < 0.5 ? 2 * u : 2 - 2 * u) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
+    // paire : l'aller occupe « Entre-deux » de la paire, le retour (à l'envers) le reste
+    const jp = S.jp / 100;
+    const t = c === 1 ? b : Float32Array.from({ length: N }, (_, i) => { const u = i / N, x = (u < jp ? u / jp : (1 - u) / (1 - jp)) * N, j = Math.min(N - 1, x | 0), f = x - j; return b[j] + (b[(j + 1) % N] - b[j]) * f; });
     Object.assign(playCache, { key, t });
   }
   return playCache.t;
@@ -988,8 +1009,8 @@ function sync() {
   $('mShape').textContent = NM[S.shape] + (isModel() ? '' : ' ajusté');
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
-    : 'Bleu : la courbe jouée, mise à jour à chaque réglage de ce panneau. Monte le décalage pour voir la tête et les pieds.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold', 'lips', 'lipDur', 'tongue', 'sq', 'sqDur', 'bal']) { $(k).value = S[k]; fill($(k)); }
+    : 'Bleu : la courbe jouée. Glisse les points : le rond blanc déplace le fond, les barres allongent les tenues' + (S.alt ? ', le rond orange déplace l\'entre-deux' : '') + '.';
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold', 'lips', 'lipDur', 'tongue', 'sq', 'sqDur', 'jp', 'arc', 'bal']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = (S.st ? 'Stéréo' : 'Mono') + (S.bal ? ' · bal. ' + (S.bal > 0 ? 'D' : 'G') : '');
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -1029,6 +1050,9 @@ function sync() {
   $('lipWBox').hidden = $('lipDurBox').hidden = !S.lips; $('lipW').value = S.lipW;
   $('balVal').textContent = !S.bal ? 'centre' : S.bal < 0 ? 'gauche (droite −' + (-S.bal) + ' %)' : 'droite (gauche −' + S.bal + ' %)';
   $('tongueVal').textContent = S.tongue ? S.tongue + ' %' : 'jamais';
+  $('pairBox').hidden = !S.alt;
+  $('jpVal').textContent = S.jp === 50 ? 'au milieu' : 'aller ' + S.jp + ' % · retour ' + (100 - S.jp) + ' %' + (S.jp < 50 ? ' (plus lent)' : ' (plus rapide)');
+  $('arcVal').textContent = S.arc ? S.arc + ' %' : 'aucun';
   $('sqVal').textContent = S.sq ? S.sq + ' %' : 'jamais'; $('sqDurVal').textContent = (S.sqDur / 1000).toFixed(1).replace('.', ',') + ' s'; $('sqDurBox').hidden = !S.sq;
   $('foldVal').textContent = S.fold ? S.fold + ' %' : 'non';
   // valeurs réelles selon le pourcentage : le plus bas atteint et le retour au repos
@@ -1089,10 +1113,52 @@ $('mineDel').addEventListener('click', () => {
 });
 document.querySelectorAll('#shape button').forEach(b => b.addEventListener('click', () => { const keep = {}; KEEP.forEach(k => keep[k] = S[k]); Object.assign(S, fullModel(b.dataset.v), keep); S.mineName = ''; frame.mx = null; sendTab(); changed(); }));
 let shapeT = 0;
+// ---------- Poignées sur le dessin du mouvement ----------
+// Rond blanc : le fond du geste (glisser = descente plus courte ou plus longue).
+// Barres : la longueur des tenues (en haut, au fond). Rond orange (alternance) :
+// l'entre-deux. Les curseurs suivent ; le son change en douceur, comme avec eux.
+let octH = [], octDrag = null;
+const octGeo = () => { const ht = S.ht / 100, hb = S.hb / 100, M = 1 - ht - hb, D = S.dsc / 100 * M; return { ht, hb, M, D, c: ht / 2 + D + hb / 2 }; };
+// position dans le geste (0 … 1) → position(s) sur le dessin : une, ou deux en alternance (aller, retour)
+const g2u = g => { g = ((g - waveRot) % 1 + 1) % 1; if (!S.alt) return [g]; const jp = S.jp / 100; return [g * jp, jp + (1 - g) * (1 - jp)]; };
+const u2g = (u, half) => { let g = u; if (S.alt) { const jp = S.jp / 100; g = half ? 1 - (u - jp) / (1 - jp) : u / jp; } return Math.max(0, Math.min(1, g)) + waveRot; };
+function octHandles(pl, pt, w, hh) {
+  const G = octGeo(), out = [], add = (k, g, y) => g2u(g).forEach((u, half) => out.push({ k, half, x: pl + w * u, y }));
+  add('TA', G.ht / 2, pt + 14); add('TB', 1 - G.ht / 2, pt + 14);
+  add('B', G.c, pt + hh); add('BE', G.c + G.hb / 2, pt + hh - 14);
+  if (S.alt) out.push({ k: 'J', half: 0, x: pl + w * S.jp / 100, y: pt });
+  return out;
+}
+function octMove(h, u) {
+  const cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  if (h.k === 'J') S.jp = cl(Math.round(u * 100), 25, 75);
+  else {
+    const G = octGeo(), g = u2g(u, h.half); let ht = G.ht, hb = G.hb, c = G.c;
+    if (h.k === 'B') c = g - Math.floor(g);
+    if (h.k === 'BE') hb = cl(2 * (g - c), 0, 0.3);
+    if (h.k === 'TA') ht = cl(2 * g, 0, 0.5);
+    if (h.k === 'TB') ht = cl(2 * (1 - g), 0, 0.5);
+    S.ht = Math.round(ht * 100); S.hb = Math.round(hb * 100);
+    const M = 1 - S.ht / 100 - S.hb / 100;
+    S.dsc = cl(Math.round((c - S.ht / 200 - S.hb / 200) / M * 100), 20, 85);
+  }
+  changed(); reshape();
+}
+{ const oc = document.getElementById('oct');
+  const pick = ev => { const r = oc.getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top; let best = null, bd = 24;
+    for (const h of octH) { const d = Math.hypot(h.x - x, (h.y - y) * 0.6); if (d < bd) { bd = d; best = h; } } return best; };
+  oc.addEventListener('pointerdown', ev => { const h = pick(ev); if (!h) return; octDrag = h; oc.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+  oc.addEventListener('pointermove', ev => {
+    if (!octDrag) { oc.style.cursor = pick(ev) ? 'ew-resize' : ''; return; }
+    const r = oc.getBoundingClientRect(); octMove(octDrag, Math.max(0, Math.min(1, (ev.clientX - r.left - 8) / (r.width - 16))));
+  });
+  for (const t of ['pointerup', 'pointercancel']) oc.addEventListener(t, () => { octDrag = null; });
+}
 const reshape = () => { clearTimeout(shapeT); shapeT = setTimeout(() => { frame.mx = null; sendTab(); }, 100); };
 for (const k of ['dsc', 'ht', 'hb', 'dA', 'dB', 'rA', 'rB', 'lag']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); reshape(); });
 $('alt').addEventListener('change', e => { S.alt = e.target.checked; changed(); frame.mx = null; sendTab(); });
-for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold', 'lips', 'lipDur', 'tongue', 'sq', 'sqDur', 'bal']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['flo', 'fhi', 'depth', 'hes', 'vari', 'trend', 'rampDur', 'stops', 'deep', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold', 'lips', 'lipDur', 'tongue', 'sq', 'sqDur', 'arc', 'bal']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+$('jp').addEventListener('input', e => { S.jp = +e.target.value; changed(); reshape(); });
 $('ramp').addEventListener('change', e => { S.ramp = e.target.checked; changed(); });
 $('st').addEventListener('change', e => { S.st = e.target.checked; changed(); });
 document.querySelectorAll('.secReset button').forEach(b => b.addEventListener('click', () => {
@@ -1408,6 +1474,20 @@ function frame() {
     og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
     og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('fort', pl + 4, pt + 13);
     og.fillText('repos', pl + 4, pt + hh - 4); og.textAlign = 'right'; og.fillText(two ? 'deux impulsions →' : 'un cycle →', pl + w, OH - 4);
+    // arc de la paire : l'intensité sur la paire (pointillé orangé, en haut)
+    if (two && S.arc) {
+      const jp = S.jp / 100; og.strokeStyle = 'rgba(255,170,80,.8)'; og.lineWidth = 1.5; og.setLineDash([4, 3]); og.beginPath();
+      for (let i = 0; i <= 100; i++) { const u = i / 100, wA = u < jp ? 0.5 - 0.5 * Math.cos(Math.PI * u / jp) : 0.5 - 0.5 * Math.cos(Math.PI * (1 - u) / (1 - jp));
+        const y = pt + hh * 0.35 * S.arc / 100 * (1 - wA); i ? og.lineTo(pl + w * u, y) : og.moveTo(pl, y); }
+      og.stroke(); og.setLineDash([]);
+    }
+    // poignées
+    octH = octHandles(pl, pt, w, hh);
+    for (const h of octH) {
+      og.beginPath();
+      if (h.k === 'B' || h.k === 'J') { og.arc(h.x, h.y, h.k === 'J' ? 7 : 6, 0, 7); og.fillStyle = h.k === 'J' ? '#ffaa50' : '#eef1f6'; og.fill(); og.strokeStyle = '#0e1116'; og.lineWidth = 2; og.stroke(); }
+      else { og.fillStyle = 'rgba(238,241,246,.75)'; og.roundRect ? og.roundRect(h.x - 2.5, h.y - 7, 5, 14, 2.5) : og.rect(h.x - 2.5, h.y - 7, 5, 14); og.fill(); }
+    }
   }
   // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
   const rh = $('rateHint'), live = playing && clock.mode;
