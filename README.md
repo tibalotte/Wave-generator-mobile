@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.50: frequency from the very top
+
+- **Fréquence dès le haut, régulière jusqu'au fond** (*Le son*, off by default): the frequency no longer follows the gesture curve, whose start is soft. It moves at an even speed from the moment the descent leaves the top until it reaches the bottom, and comes back the same way during the rise. The change glides in and follows shape changes with the same 1.5 s crossfade.
+
 ## Version 2.49: the release ends as the rise begins
 
 - The lips' release no longer starts at the bottom. It starts during the descent and ends, with the lips closed again, exactly when the rise begins. Its length is still *Durée du relâchement*; if the descent is shorter than that, the release is shortened to fit. On a cycle with a squeeze, the squeeze replaces it.

@@ -379,6 +379,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
         <div class="ends"><span>Suit le geste</span><span>Aller-retour</span></div>
         <div class="hint" id="foldHint"></div>
         </div>
+        <div class="ctl"><label class="tog"><span>Fréquence dès le haut, régulière jusqu'au fond</span><input type="checkbox" id="flin"></label>
+          <div class="hint">La fréquence change à vitesse égale du début de la descente jusqu'au fond (les lèvres s'ouvrent dès le haut), puis revient de même pendant la remontée. Sans cette option, elle suit la courbe du geste, dont le départ est doux.</div></div>
         <div class="ctl">
         <div class="row"><label class="name" for="amp">Plus rapide = geste plus court</label><span class="val" id="ampVal"></span></div>
         <input type="range" id="amp" min="0" max="100" step="5">
@@ -445,12 +447,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.49';
+const APP_VERSION = '2.50';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 590, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12, keepRest: false, rest: 15, fold: 0, lips: 0, lipW: 'both', lipDur: 140, lipRel: 1200, tongue: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, bite: 0, biteW: 'fort', grain: 0, grainW: 'all', gfr: 12, keepRest: false, flin: false, rest: 15, fold: 0, lips: 0, lipW: 'both', lipDur: 140, lipRel: 1200, tongue: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -463,7 +465,7 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); S.bite = num(S.bite, 0, 0, 100); if ('biteG' in S) { let raw = {}; try { raw = JSON.parse(localStorage.getItem('wg2') || '{}'); } catch (e) {} if (!raw.biteW) S.biteW = S.biteG === false ? 'all' : 'fort'; delete S.biteG; }
-for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 0.5, 40); S.keepRest = !!S.keepRest; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100); S.lips = num(S.lips, 0, 0, 100); S.lipDur = num(S.lipDur, 140, 60, 300); S.lipRel = num(S.lipRel, 1200, 300, 3000); S.tongue = num(S.tongue, 0, 0, 100); S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100); if (!['both', 'top', 'bot'].includes(S.lipW)) S.lipW = 'both'; S.so = num(S.so, 25, -50, 50);
+for (const k of ['biteW', 'grainW']) if (!['all', 'fort', 'bas', 'mvt'].includes(S[k])) S[k] = DEF[k]; S.grain = num(S.grain, 0, 0, 100); S.gfr = num(S.gfr, 12, 0.5, 40); S.keepRest = !!S.keepRest; S.flin = !!S.flin; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100); S.lips = num(S.lips, 0, 0, 100); S.lipDur = num(S.lipDur, 140, 60, 300); S.lipRel = num(S.lipRel, 1200, 300, 3000); S.tongue = num(S.tongue, 0, 0, 100); S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100); if (!['both', 'top', 'bot'].includes(S.lipW)) S.lipW = 'both'; S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -568,7 +570,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, lips: 0, lipW: 0, lipDur: 0.14, lipRel: 1.2, tongue: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, bite: 0, bz: [0, 1, 0, 0], grain: 0, gz: [1, 0, 0, 0], gfr: 12, rfl: 0, fold: 0, flin: 0, lips: 0, lipW: 0, lipDur: 0.14, lipRel: 1.2, tongue: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0 };
       this.vvP = null; this.vvT = 0; this.vvX = 0.5;
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
@@ -669,7 +671,7 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, bite: p.bite, bz: p.bz.slice(), grain: p.grain, gz: p.gz.slice(), gfr: p.gfr, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc, flin: p.flin };
       const q = this.q;
       // où s'applique une texture : partout, au moment fort, au point bas ou en mouvement
       // (milieu de la descente et de la montée) ; suit la courbe jouée
@@ -679,18 +681,23 @@ function dspSource() {
       const zone = (z, e) => z[0] + z[1] * e + z[2] * (1 - e) + z[3] * 4 * e * (1 - e);
       const sh = (x, m) => { if (m < 1e-4) return x; const G = 1 + 6 * m; return Math.tanh(G * x) / Math.tanh(G); };
       for (let i = 0; i < L.length; i++) {
-        let e = 0, eR = 0;
+        let e = 0, eR = 0, pe = 0, peR = 0;   // pe : avancée régulière du geste (pour la fréquence)
         if (this.tab) {
           // stéréo : la droite (les pieds) fait le même geste, décalé de « so » ;
           // q.st passe en douceur de 0 (mono) à 1 (stéréo)
           const phR = this.mph - q.so / q.cyc;
-          e = this.look(this.tab, this.mph); eR = this.look(this.tab, phR - Math.floor(phR));
+          const pR = phR - Math.floor(phR);
+          e = this.look(this.tab, this.mph); eR = this.look(this.tab, pR);
+          pe = this.look(this.pt, this.mph); peR = this.look(this.pt, pR);
           if (this.old && this.x < 1) {
             const xs = this.x * this.x * (3 - 2 * this.x);
             e = this.look(this.old, this.mph) * (1 - xs) + e * xs;
-            eR = this.look(this.old, phR - Math.floor(phR)) * (1 - xs) + eR * xs;
+            eR = this.look(this.old, pR) * (1 - xs) + eR * xs;
+            pe = this.look(this.pold, this.mph) * (1 - xs) + pe * xs;
+            peR = this.look(this.pold, pR) * (1 - xs) + peR * xs;
             this.x += 1 / (1.5 * sr);
           }
+          peR = pe + (peR - pe) * q.st;
           eR = e + (eR - e) * q.st;
         }
         // suiveurs lents (pas d'à-coup d'un cycle à l'autre)
@@ -723,7 +730,7 @@ function dspSource() {
         q.flo += (p.flo - q.flo) * kp; q.fhi += (p.fhi - q.fhi) * kp; q.depth += (p.depth - q.depth) * kp;
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         q.st += (p.st - q.st) * kp; q.so += (p.so - q.so) * kp; q.waves += (p.waves - q.waves) * kp;
-        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp; q.rfl += (p.rfl - q.rfl) * kp; q.fold += (p.fold - q.fold) * kp; q.jp += (p.jp - q.jp) * kp; q.arc += (p.arc - q.arc) * kp; q.bal += (p.bal - q.bal) * kv;
+        q.bite += (p.bite - q.bite) * kp; for (let j = 0; j < 4; j++) { q.bz[j] += (p.bz[j] - q.bz[j]) * kp; q.gz[j] += (p.gz[j] - q.gz[j]) * kp; } q.grain += (p.grain - q.grain) * kp; q.gfr += (p.gfr - q.gfr) * kp; q.rfl += (p.rfl - q.rfl) * kp; q.fold += (p.fold - q.fold) * kp; q.jp += (p.jp - q.jp) * kp; q.flin += (p.flin - q.flin) * kp; q.arc += (p.arc - q.arc) * kp; q.bal += (p.bal - q.bal) * kv;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         // présence au repos : le creux ne fait jamais descendre le repos sous le seuil choisi
@@ -783,7 +790,8 @@ function dspSource() {
         const pa = Math.max(0, Math.min(1, q.arc * (q.cyc - 1))), jq = q.jp;
         const wA = pa > 0 ? (this.mph < jq ? 0.5 - 0.5 * Math.cos(Math.PI * this.mph / jq) : 0.5 - 0.5 * Math.cos(Math.PI * (1 - this.mph) / (1 - jq))) : 1;
         const aArc = 1 - 0.35 * pa * (1 - wA), fx = x => (1 - pa) * this.A * this.W * (1 - fu(x)) + pa * (1 - wA);
-        const ft = q.flo + this.fo + span - span * fx(e) + tDf;
+        // fréquence dès le haut : elle suit l'avancée régulière du geste plutôt que sa courbe
+        const ft = q.flo + this.fo + span - span * fx(e + q.flin * (pe - e)) + tDf;
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         // texture : le mordant arrondit la sinusoïde vers un carré aux coins doux
@@ -793,7 +801,7 @@ function dspSource() {
         const gw = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.gph);
         const s = sh(Math.sin(2 * Math.PI * this.cph), q.bite * zone(q.bz, e)) * (1 - 0.6 * q.grain * zone(q.gz, e) * gw) * this.v * gf * zf(1 - this.d * (1 - e)) * tAm * aArc;
         // canal droit : même calcul avec son propre geste (identique en mono)
-        const ftR = q.flo + this.fo + span - span * fx(eR) + tDf;
+        const ftR = q.flo + this.fo + span - span * fx(eR + q.flin * (peR - eR)) + tDf;
         this.f2 += (ftR - this.f2) * k * 4;
         this.cph2 += this.f2 / sr; if (this.cph2 >= 1) this.cph2 -= 1;
         const sR = sh(Math.sin(2 * Math.PI * this.cph2), q.bite * zone(q.bz, eR)) * (1 - 0.6 * q.grain * zone(q.gz, eR) * gw) * this.v * gf * zf(1 - this.d * (1 - eR)) * tAm * aArc;
@@ -804,6 +812,22 @@ function dspSource() {
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
       return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, wv: this.wv, W: this.W, wph: this.wph, lp: this.lp, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow, sf: this.sf };
+    }
+    // avancée régulière du geste : 1 en haut, 0 au fond, et entre les deux une
+    // ligne droite dans le temps (descente : dès qu'on quitte le haut ; remontée : dès qu'on quitte le fond)
+    progTab(t) {
+      const n = t.length, o = Float32Array.from(t), cls = i => t[i] >= 0.995 ? 1 : t[i] <= 0.005 ? -1 : 0;
+      let s0 = -1; for (let i = 0; i < n; i++) if (cls(i) !== 0) { s0 = i; break; }
+      if (s0 < 0) return o;
+      for (let k = 0; k < n;) {
+        const i = (s0 + k) % n; if (cls(i) !== 0) { o[i] = cls(i) > 0 ? 1 : 0; k++; continue; }
+        const from = cls((i - 1 + n) % n); let len = 0; while (len < n && cls((i + len) % n) === 0) len++;
+        const to = cls((i + len) % n);
+        for (let j = 0; j < len; j++) { const u = (j + 1) / (len + 1), x = (i + j) % n;
+          o[x] = from > 0 && to < 0 ? 1 - u : from < 0 && to > 0 ? u : t[x]; }
+        k += len;
+      }
+      return o;
     }
     // une tape : sg = +1 fermeture (pression), −1 relâchement ; dl = délai (s)
     tap(sg, dur, f, dl) { for (const t of this.taps) if (!t.on) { t.on = 1; t.dl = dl || 0; t.t = 0; t.dur = dur; t.sg = sg; t.f = f; return; } }
@@ -816,6 +840,13 @@ function dspSource() {
           for (let i = 0; i < b.length; i++) b[i] = this.old[i] * (1 - xs) + old[i] * xs;
           old = b;
         }
+        let pold = this.pt;
+        if (pold && this.pold && this.x < 1 && this.pold.length === pold.length) {
+          const xs = this.x * this.x * (3 - 2 * this.x), b = new Float32Array(pold.length);
+          for (let i = 0; i < b.length; i++) b[i] = this.pold[i] * (1 - xs) + pold[i] * xs;
+          pold = b;
+        }
+        this.pold = pold || this.progTab(m.tab); this.pt = this.progTab(m.tab);
         this.old = old; this.tab = m.tab; this.x = old ? 0 : 1;
         // creux du geste (un par impulsion) : là où l'hésitation se place
         const t = m.tab, n = t.length; this.bots = [];
@@ -860,7 +891,7 @@ const VMAX = 0.48;
 const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
-  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
+  bite: S.bite / 100, bz: ZW[S.biteW], gz: ZW[S.grainW], grain: S.grain / 100, gfr: S.gfr, fold: S.fold / 100, flin: S.flin ? 1 : 0, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
   lips: S.lips / 100, lipW: { both: 0, top: 1, bot: 2 }[S.lipW], lipDur: S.lipDur / 1000, lipRel: S.lipRel / 1000, tongue: S.tongue / 100, jp: S.jp / 100, arc: S.arc / 100, sq: S.sq / 100, sqDur: S.sqDur / 1000, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
@@ -1015,7 +1046,7 @@ function sync() {
   $('hbVal').textContent = S.hb ? S.hb + ' % du cycle' : 'aucune';
   for (const k of ['dA', 'dB', 'rA', 'rB']) $(k + 'Val').textContent = S[k] < 15 ? 'doux' : S[k] > 65 ? 'fort' : S[k] > 35 ? 'moyen' : 'plutôt doux';
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
-  $('alt').checked = S.alt; $('st').checked = S.st; $('keepRest').checked = S.keepRest; $('restBox').hidden = !S.keepRest; $('biteW').value = S.biteW; $('grainW').value = S.grainW; $('biteWBox').hidden = !S.bite; $('gfrBox').hidden = $('grainWBox').hidden = !S.grain; $('soBox').hidden = !S.st;
+  $('alt').checked = S.alt; $('st').checked = S.st; $('keepRest').checked = S.keepRest; $('flin').checked = S.flin; $('restBox').hidden = !S.keepRest; $('biteW').value = S.biteW; $('grainW').value = S.grainW; $('biteWBox').hidden = !S.bite; $('gfrBox').hidden = $('grainWBox').hidden = !S.grain; $('soBox').hidden = !S.st;
   $('soVal').textContent = S.so === 0 ? 'ensemble' : Math.abs(S.so) + ' % du cycle · ' + (S.so > 0 ? 'gauche d\'abord' : 'droite d\'abord');
   $('soHint').textContent = S.so === 0
     ? 'Les deux canaux font le même geste en même temps : comme en mono.'
@@ -1189,6 +1220,7 @@ $('helpBtn').addEventListener('click', () => setHelp(!document.body.classList.co
 try { setHelp(localStorage.getItem('wg2help') === '1'); } catch (e) {}
 $('fswap').addEventListener('click', () => { [S.flo, S.fhi] = [S.fhi, S.flo]; changed(); });
 $('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; changed(); });
+$('flin').addEventListener('change', e => { S.flin = e.target.checked; changed(); });
 for (const k of ['biteW', 'grainW', 'lipW']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
 $('rhi').addEventListener('input', e => { S.rhi = +e.target.value; if (S.rlo > S.rhi) S.rlo = S.rhi; changed(); });
