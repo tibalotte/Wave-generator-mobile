@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.58: drawing errors no longer stop the animation
+
+- The animation loop schedules the next frame first and catches any drawing error, so one failure can no longer freeze every drawing. The movement drawing (curve, points) is drawn in its own protected step.
+- If a drawing error happens (reported on iOS: curve not updating, no control points), its message is written under the movement drawing, so it can be reported.
+
 ## Version 2.57: slow drifts from v1.61
 
 New group *Dérives lentes* in *Le rythme dans le temps*. Each drift follows its own slow random spline (a new random point every 25 s, joined by Catmull-Rom, like v1.61's random variation at 0.02 Hz):
