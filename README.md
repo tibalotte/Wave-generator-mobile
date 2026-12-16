@@ -2,6 +2,16 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.57: slow drifts from v1.61
+
+New group *Dérives lentes* in *Le rythme dans le temps*. Each drift follows its own slow random spline (a new random point every 25 s, joined by Catmull-Rom, like v1.61's random variation at 0.02 Hz):
+
+- **Dérive de la fréquence** (0–20 %): the whole frequency (rest and peak) drifts up and down by up to ± this amount.
+- **Dérive du timbre** (0–100 %): part of the time, the carrier slides toward a triangle wave (2/π·asin of the sine), by up to this amount. Peak level unchanged.
+- **Relâchement du moment fort** (0–30 points): part of the time, the top of the gesture is lowered by up to this amount (e − rel·e³: the rest is untouched, the curve stays monotone), which softens both the intensity and the frequency at the strong moment.
+
+Model 1.61 now sets them like the original v1.61 preset: ± 10 % frequency, timbre up to 30 %, relaxation up to 30 points. The other models keep them off.
+
 ## Version 2.56: three or five sines in the rotation
 
 - New choice in *Rotation sans fin*: **Nombre de sinus** (five or three). With three, the sines are spread over the same width, so neighbours are further apart (width / 3) and beat faster; the sound is a little fuller (RMS 0.24 instead of 0.19 at full rotation, 100 Hz). Peak level unchanged (0.48).
