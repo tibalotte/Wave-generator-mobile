@@ -2,6 +2,11 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.56: three or five sines in the rotation
+
+- New choice in *Rotation sans fin*: **Nombre de sinus** (five or three). With three, the sines are spread over the same width, so neighbours are further apart (width / 3) and beat faster; the sound is a little fuller (RMS 0.24 instead of 0.19 at full rotation, 100 Hz). Peak level unchanged (0.48).
+- Both sets run all the time and the engine crossfades between them (about 2.5 s), so switching never clicks. The rotation wave works with both.
+
 ## Version 2.55: curve editor (like v1.61) replaces the shape sliders
 
 - **La courbe du geste**: the movement drawing is now an editor. Tap an empty spot to add a point (up to 8), drag a point to move it, long-press a point to remove it. The pale blue point (start and end of the cycle) only moves up and down. Two points at the same height make a hold. A "Courbe du modèle" button brings back the model's curve.
