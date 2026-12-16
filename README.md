@@ -2,6 +2,15 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.55: curve editor (like v1.61) replaces the shape sliders
+
+- **La courbe du geste**: the movement drawing is now an editor. Tap an empty spot to add a point (up to 8), drag a point to move it, long-press a point to remove it. The pale blue point (start and end of the cycle) only moves up and down. Two points at the same height make a hold. A "Courbe du modèle" button brings back the model's curve.
+- The points are joined by a closed monotone Hermite curve (Fritsch-Carlson): it goes through every point without overshooting, is flat at every peak and trough (never a V), then gets the same light rounding as before. The thin white line is the drawn curve; the thick blue line is the played curve (rounded, scaled from rest to peak).
+- The four models are now point sets fitted to their previous shapes (RMS difference 0.8–1.5 %). Old saved state and old *Mes réglages* are converted to points automatically.
+- Removed sliders: Tenue en haut, Descente, Tenue au fond, and the four slopes.
+- While dragging, the page layout does not move; the modified-settings list updates on release.
+- **Rotation width** now 0–100 Hz in 1 Hz steps. At 0 Hz the five sines play the same frequency (a single sine; with the rotation wave, only the intensity wave remains).
+
 ## Version 2.54: wave inside the rotation, tidier interface
 
 - **Wave inside the rotation** (new slider in *Rotation sans fin*, 0–100 %): an intensity crest travels through the five rotating sines in the opposite direction. Each sine swells as it crosses the crest, then recedes, so the whole sound swells and ebbs once per passage. Gain is compensated so the crest keeps the normal peak level (0.48); at 100 % the trough is about one third of the crest. Mono, both channels identical.
