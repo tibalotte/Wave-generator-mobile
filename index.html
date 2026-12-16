@@ -377,6 +377,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
         </div>
         <div id="rotBox">
           <div class="ctl"><label class="tog"><span>Écart = le rythme (un battement par cycle)</span><input type="checkbox" id="rsync"></label></div>
+          <div class="ctl" id="bdpBox">
+            <div class="row"><label class="name" for="bdp">Force du battement</label><span class="val" id="bdpVal"></span></div>
+            <input type="range" id="bdp" min="0" max="100" step="5">
+            <div class="ends"><span>Léger</span><span>Jusqu'au silence</span></div>
+          </div>
           <div class="ctl" id="rgBox">
             <div class="row"><label class="name" for="rg">Écart entre sinus voisins</label><span class="val" id="rgVal"></span></div>
             <input type="range" id="rg" min="0" max="1" step="0.05">
@@ -451,12 +456,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.64';
+const APP_VERSION = '2.65';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 590, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, keepRest: false, flin: false, foldW: 'both', rot: 0, rg: 0.5, rsync: true, rp: 10, rdir: 'up', rwv: 0, rn: 5, fdr: 0, tim: 0, rel: 0, rest: 15, fold: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, keepRest: false, flin: false, foldW: 'both', rot: 0, rg: 0.5, rsync: true, bdp: 15, rp: 10, rdir: 'up', rwv: 0, rn: 5, fdr: 0, tim: 0, rel: 0, rest: 15, fold: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -469,7 +474,7 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); for (const k of ['bite', 'biteW', 'biteG', 'grain', 'grainW', 'gfr']) delete S[k];
-S.keepRest = !!S.keepRest; S.flin = !!S.flin; if (!['both', 'down', 'up'].includes(S.foldW)) S.foldW = 'both'; S.rot = num(S.rot, 0, 0, 100); S.rg = Math.round(num(S.rg, 0.5, 0, 1) * 20) / 20; delete S.rw; S.rsync = S.rsync !== false; S.rp = num(S.rp, 10, 2, 40); S.rwv = num(S.rwv, 0, 0, 100); S.rn = +S.rn === 3 ? 3 : 5; S.fdr = num(S.fdr, 0, 0, 20); S.tim = num(S.tim, 0, 0, 100); S.rel = num(S.rel, 0, 0, 30); if (!['up', 'down', 'wave'].includes(S.rdir)) S.rdir = 'up'; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100);     S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100);  S.so = num(S.so, 25, -50, 50);
+S.keepRest = !!S.keepRest; S.flin = !!S.flin; if (!['both', 'down', 'up'].includes(S.foldW)) S.foldW = 'both'; S.rot = num(S.rot, 0, 0, 100); S.rg = Math.round(num(S.rg, 0.5, 0, 1) * 20) / 20; delete S.rw; S.rsync = S.rsync !== false; S.bdp = num(S.bdp, 15, 0, 100); S.rp = num(S.rp, 10, 2, 40); S.rwv = num(S.rwv, 0, 0, 100); S.rn = +S.rn === 3 ? 3 : 5; S.fdr = num(S.fdr, 0, 0, 20); S.tim = num(S.tim, 0, 0, 100); S.rel = num(S.rel, 0, 0, 30); if (!['up', 'down', 'wave'].includes(S.rdir)) S.rdir = 'up'; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100);     S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100);  S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -596,7 +601,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, rfl: 0, fold: 0, flin: 0, fwD: 1, fwR: 1, rot: 0, rwv: 0, r3: 0, rw: 100, rsync: 0, rp: 10, rdir: 1, fdr: 0, tim: 0, rel: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, rfl: 0, fold: 0, flin: 0, fwD: 1, fwR: 1, rot: 0, rwv: 0, r3: 0, rw: 20, rsync: 0, bdp: 0.15, rp: 10, rdir: 1, fdr: 0, tim: 0, rel: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0 };
       this.vvP = null; this.vvT = 0; this.vvX = 0.5;
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
@@ -615,6 +620,15 @@ function dspSource() {
       this.arcT = 0; this.arc = 0.5; this.r = 0.5; this.t = 0; this.fo = 0;
       // dérive lente : sommes de sinus lents (30 à 90 s), phases au hasard, toujours lisse
       this.dr = [0, 1, 2].map(() => [0, 1, 2].map(() => ({ f: 1 / (30 + 60 * Math.random()), ph: Math.random() * 6.283 }))); }
+    // rotation sans fin, un canal : somme des 8 sinus (5 puis 3) pondérés par rwg ;
+    // libre (écart gap Hz entre voisins, phases intégrées) ou calé sur le geste
+    // (phase de la porteuse + n·ps·Δ), en fondu selon rsy
+    rotA(ph, cph, f, dd5, dd3, gap, rsy) { let aF = 0, aS = 0; const sr = this.sr;
+      for (let j = 0; j < 8; j++) { const n = j < 5 ? 5 : 3, ps = this.rps[j];
+        if (rsy < 0.999) { ph[j] += (f + gap * n * (ps - 0.5)) / sr; ph[j] -= Math.floor(ph[j]); aF += this.rwg[j] * Math.sin(2 * Math.PI * ph[j]); }
+        if (rsy > 0.001) { const x = cph + n * ps * (n === 5 ? dd5 : dd3); aS += this.rwg[j] * Math.sin(2 * Math.PI * x); if (rsy >= 0.999) ph[j] = x - Math.floor(x); }
+      }
+      return aF + rsy * (aS - aF); }
     // dérives lentes (comme la 1.61) : un point au hasard toutes les 25 s, reliés
     // par une spline (Catmull-Rom) : la valeur (−1 … 1) change sans jamais d'à-coup
     nz(j, dt) { const n = this.nzs[j]; n.t += dt / 25; while (n.t >= 1) { n.t -= 1; n.p.shift(); n.p.push(Math.random() * 2 - 1); }
@@ -704,7 +718,7 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc, flin: p.flin, fwD: p.fwD, fwR: p.fwR, rot: p.rot, rwv: p.rwv, r3: p.r3, fdr: p.fdr, tim: p.tim, rel: p.rel, rw: p.rw };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc, flin: p.flin, fwD: p.fwD, fwR: p.fwR, rot: p.rot, rwv: p.rwv, bdp: p.bdp, r3: p.r3, fdr: p.fdr, tim: p.tim, rel: p.rel, rw: p.rw };
       const q = this.q;
       // fréquence en aller-retour : au lieu de suivre le geste, elle va du moment
       // fort au repos au milieu de la descente, puis revient ; pareil en remontant
@@ -840,28 +854,30 @@ function dspSource() {
           // l'autre en fondu (q.r3). La somme des gains sin² vaut n/2 : on la
           // ramène à 1 (la crête reste celle d'un seul sinus).
           const nrm = 1 / (1 - 0.25 * q.rwv);
-          // écart entre sinus voisins : réglé (q.rw / n), ou égal au rythme du
-          // geste (un battement par cycle) ; q.rsy passe de l'un à l'autre en douceur
+          // deux façons de faire battre les sinus voisins, en fondu de l'une à l'autre (q.rsy) :
+          //  libre : un écart fixe (q.rw / n Hz) ; ils battent à leur propre rythme ;
+          //  calé sur le geste : même fréquence, mais un petit écart de phase Δ entre
+          //  voisins, nul au moment fort (le son est plein) et le plus grand au fond ;
+          //  sa taille vient de « Force du battement » (le creux, en %, au fond).
           q.rsy = (q.rsy || 0) + ((p.rsync ? 1 : 0) - (q.rsy || 0)) * kp;
-          this.gap5 = q.rw / 5 + q.rsy * (this.r - q.rw / 5); this.gap3 = q.rw / 3 + q.rsy * (this.r - q.rw / 3);
-          // calé sur le geste : deux sinus voisins ont toujours un écart de phase
-          // égal à la position dans le cycle (mph) ; il grandit au rythme du geste,
-          // donc ils se retrouvent en phase (le son gonfle) au moment fort, à
-          // chaque cycle. Quand un sinus fait le tour (volume nul à cet instant),
-          // on le replace par rapport à son nouveau voisin : le calage ne dérive pas.
-          if (!this.rpp) this.rpp = new Float64Array(8);
-          const mR = this.mph - q.st * q.so / q.cyc;
-          for (let j = 0; j < 8; j++) { const n = j < 5 ? 5 : 3, k = j < 5 ? j : j - 5, b0 = j < 5 ? 0 : 5; let ps = this.rsp + k / n; ps -= Math.floor(ps);
-            const jump = ps - this.rpp[j]; this.rpp[j] = ps;
-            if (p.rsync && Math.abs(jump) > 0.5) {
-              const nb = b0 + (jump < 0 ? (k + 1) % n : (k - 1 + n) % n), sg = jump < 0 ? -1 : 1;
-              this.rph[j] = this.rph[nb] + sg * this.mph; this.rph[j] -= Math.floor(this.rph[j]);
-              this.rph2[j] = this.rph2[nb] + sg * mR; this.rph2[j] -= Math.floor(this.rph2[j]);
-            }
+          q.bdp += (p.bdp - q.bdp) * kp;
+          if (!this.dipA) {   // creux (0 … 1) → écart de phase Δ max, pour 5 et 3 sinus
+            this.dipA = [5, 3].map(n => { const A = [], D = [];
+              for (let m = 0; m <= 200; m++) { const a = m / 400; let s = 0;
+                for (let r = 0; r < 20; r++) { let re = 0, im = 0, gs = 0;
+                  for (let k = 0; k < n; k++) { let ps = r / 20 + k / n; ps -= Math.floor(ps); const g = Math.sin(Math.PI * ps) ** 2; gs += g; re += g * Math.cos(2 * Math.PI * n * ps * a); im += g * Math.sin(2 * Math.PI * n * ps * a); }
+                  s += Math.hypot(re, im) / gs; }
+                A.push(a); D.push(1 - s / 20); }
+              const T = new Float64Array(101); for (let d = 0; d <= 100; d++) { let m = 0; while (m < 200 && D[m + 1] < d / 100) m++; T[d] = A[m]; } return T; });
+          }
+          const dI = Math.max(0, Math.min(100, q.bdp * 100)), d0 = dI | 0, df = dI - d0, d1 = Math.min(100, d0 + 1);
+          const A5 = this.dipA[0][d0] + (this.dipA[0][d1] - this.dipA[0][d0]) * df, A3 = this.dipA[1][d0] + (this.dipA[1][d1] - this.dipA[1][d0]) * df;
+          const mR = this.mph - q.st * q.so / q.cyc, bL = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.mph), bR = 0.5 - 0.5 * Math.cos(2 * Math.PI * mR);
+          this.dL5 = A5 * bL; this.dL3 = A3 * bL; this.dR5 = A5 * bR; this.dR3 = A3 * bR;
+          for (let j = 0; j < 8; j++) { const n = j < 5 ? 5 : 3, k = j < 5 ? j : j - 5; let ps = this.rsp + k / n; ps -= Math.floor(ps);
             this.rps[j] = ps;
             this.rwg[j] = (j < 5 ? 1 - q.r3 : q.r3) * 2 / n * nrm * Math.sin(Math.PI * ps) ** 2 * (1 - q.rwv * (0.5 - 0.5 * Math.cos(2 * Math.PI * (ps - this.rcr)))); }
-          let a = 0;
-          for (let j = 0; j < 8; j++) { this.rph[j] += (this.f + (j < 5 ? 5 * this.gap5 : 3 * this.gap3) * (this.rps[j] - 0.5)) / sr; this.rph[j] -= Math.floor(this.rph[j]); a += this.rwg[j] * Math.sin(2 * Math.PI * this.rph[j]); }
+          const a = this.rotA(this.rph, this.cph, this.f, this.dL5, this.dL3, q.rw, q.rsy);
           cL += q.rot * (a - cL);
         }
         // timbre : le sinus glisse un peu vers le triangle (2/π·asin du sinus)
@@ -873,8 +889,7 @@ function dspSource() {
         this.cph2 += this.f2 / sr; if (this.cph2 >= 1) this.cph2 -= 1;
         let cR = Math.sin(2 * Math.PI * this.cph2);
         if (rotOn) {
-          let a = 0;
-          for (let j = 0; j < 8; j++) { this.rph2[j] += (this.f2 + (j < 5 ? 5 * this.gap5 : 3 * this.gap3) * (this.rps[j] - 0.5)) / sr; this.rph2[j] -= Math.floor(this.rph2[j]); a += this.rwg[j] * Math.sin(2 * Math.PI * this.rph2[j]); }
+          const a = this.rotA(this.rph2, this.cph2, this.f2, this.dR5, this.dR3, q.rw, q.rsy);
           cR += q.rot * (a - cR);
         }
         if (tw > 1e-4) cR += tw * (0.63662 * Math.asin(Math.max(-1, Math.min(1, cR))) - cR);
@@ -976,7 +991,7 @@ const VMAX = 0.48;
 const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
-  fold: S.fold / 100, flin: S.flin ? 1 : 0, fwD: S.foldW === 'up' ? 0 : 1, fwR: S.foldW === 'down' ? 0 : 1, rot: S.rot / 100, rwv: S.rwv / 100, r3: S.rn === 3 ? 1 : 0, fdr: S.fdr / 100, tim: S.tim / 100, rel: S.rel / 100, rw: S.rg * S.rn, rsync: S.rsync ? 1 : 0, rp: S.rp, rdir: S.rdir === 'down' ? -1 : S.rdir === 'wave' ? 0 : 1, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
+  fold: S.fold / 100, flin: S.flin ? 1 : 0, fwD: S.foldW === 'up' ? 0 : 1, fwR: S.foldW === 'down' ? 0 : 1, rot: S.rot / 100, rwv: S.rwv / 100, r3: S.rn === 3 ? 1 : 0, fdr: S.fdr / 100, tim: S.tim / 100, rel: S.rel / 100, rw: S.rg, rsync: S.rsync ? 1 : 0, bdp: S.bdp / 100, rp: S.rp, rdir: S.rdir === 'down' ? -1 : S.rdir === 'wave' ? 0 : 1, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
   jp: S.jp / 100, arc: S.arc / 100, sq: S.sq / 100, sqDur: S.sqDur / 1000, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
@@ -1149,7 +1164,7 @@ function sync() {
     $('modTxt').textContent = names.length ? '● ' + names.length + (names.length > 1 ? ' réglages modifiés : ' : ' réglage modifié : ') + names.join(', ') : '';
   }
   $('lagVal').textContent = S.lag ? S.lag + ' % · ' + (S.lag < 30 ? 'léger' : S.lag > 65 ? 'serpent' : 'onde') : 'd\'un bloc';
-  $('alt').checked = S.alt; $('st').checked = S.st; $('keepRest').checked = S.keepRest; $('flin').checked = S.flin; $('rdir').value = S.rdir; $('rsync').checked = S.rsync; $('rgBox').hidden = S.rsync; $('rn').value = String(S.rn); $('restBox').hidden = !S.keepRest; $('soBox').hidden = !S.st;
+  $('alt').checked = S.alt; $('st').checked = S.st; $('keepRest').checked = S.keepRest; $('flin').checked = S.flin; $('rdir').value = S.rdir; $('rsync').checked = S.rsync; $('rgBox').hidden = S.rsync; $('bdpBox').hidden = !S.rsync; $('rn').value = String(S.rn); $('restBox').hidden = !S.keepRest; $('soBox').hidden = !S.st;
   $('soVal').textContent = S.so === 0 ? 'ensemble' : Math.abs(S.so) + ' % du cycle · ' + (S.so > 0 ? 'gauche d\'abord' : 'droite d\'abord');
   $('soHint').textContent = S.so === 0
     ? 'Les deux canaux font le même geste en même temps : comme en mono.'
@@ -1159,7 +1174,7 @@ function sync() {
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Touche un endroit vide pour ajouter un point (8 au plus), glisse un point pour le déplacer, appui long pour l\'enlever. Le point bleu pâle (début et fin du cycle) monte ou descend seulement. Deux points à la même hauteur font une tenue' + (S.alt ? ' ; le rond orange déplace l\'entre-deux' : '') + '. Bleu épais : la courbe jouée (arrondie, du repos au moment fort) ; pointillé : la forme qui joue en ce moment, pendant qu\'elle passe à une nouvelle courbe ou quand le moment fort se relâche.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rg', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rg', 'bdp', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = (S.st ? 'Stéréo' : 'Mono') + (S.bal ? ' · bal. ' + (S.bal > 0 ? 'D' : 'G') : '');
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -1198,8 +1213,9 @@ function sync() {
   $('fdrVal').textContent = S.fdr ? '± ' + S.fdr + ' %' : 'aucune'; $('timVal').textContent = S.tim ? 'jusqu\'à ' + S.tim + ' %' : 'aucune'; $('relVal').textContent = S.rel ? 'jusqu\'à ' + S.rel + ' pts' : 'jamais';
   $('rwvVal').textContent = S.rwv ? S.rwv + ' %' : 'aucune';
   $('rwvHint').textContent = 'Une crête d\'intensité traverse les sinus à contre-sens : chacun gonfle en la croisant, puis se retire. L\'ensemble enfle et se retire une fois par passage (' + S.rp + ' s)' + (S.rwv ? ', de ' + Math.round(100 * (1 - S.rwv / 100 * 0.75) / (1 - S.rwv / 100 * 0.25)) + ' % à 100 % de sa force.' : '.');
+  $('bdpVal').textContent = S.bdp ? 'creux de ' + S.bdp + ' %' : 'aucun';
   $('rgVal').textContent = S.rg ? String(S.rg).replace('.', ',') + ' Hz · un battement toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s' : '0 Hz';
-  $('rotHint').textContent = !S.rsync && !S.rg ? 'Écart 0 Hz : les sinus jouent la même fréquence, ensemble ; aucune rotation, ni battement (comme un seul sinus). Avec la vague dans la rotation, il reste seulement la vague d\'intensité.' : (S.rn === 3 ? 'Trois' : 'Cinq') + ' sinus, ' + (S.rsync ? 'écartés du rythme du geste (' + fr(rMid()) + ' Hz en moyenne)' : 'à ' + String(S.rg).replace('.', ',') + ' Hz l\'un de l\'autre') + ', glissent ' + (S.rdir === 'down' ? 'du haut vers le bas' : S.rdir === 'wave' ? 'vers le haut, ralentissent, puis se déroulent vers le bas (et ainsi de suite)' : 'du bas vers le haut') + ' autour de la fréquence jouée. Chacun entre en douceur à un bout et s\'efface à l\'autre : la rotation ne finit jamais. Deux sinus voisins battent entre eux : le son enfle et se creuse lentement, ' + (S.rsync ? 'une fois par cycle, calé sur le geste : le son est plein au moment fort et se creuse au fond, même quand le rythme accélère, ralentit ou s\'arrête. Avec cinq sinus, le creux va presque jusqu\'au silence ; avec trois, il est plus doux. « Part de la rotation » règle combien on en garde.' : 'une fois toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s. Plus l\'écart est petit, plus ce mouvement est lent.');
+  $('rotHint').textContent = !S.rsync && !S.rg ? 'Écart 0 Hz : les sinus jouent la même fréquence, ensemble ; aucune rotation, ni battement (comme un seul sinus). Avec la vague dans la rotation, il reste seulement la vague d\'intensité.' : (S.rn === 3 ? 'Trois' : 'Cinq') + ' sinus, ' + (S.rsync ? 'à la même fréquence, légèrement décalés entre eux,' : 'à ' + String(S.rg).replace('.', ',') + ' Hz l\'un de l\'autre') + ', glissent ' + (S.rdir === 'down' ? 'du haut vers le bas' : S.rdir === 'wave' ? 'vers le haut, ralentissent, puis se déroulent vers le bas (et ainsi de suite)' : 'du bas vers le haut') + ' autour de la fréquence jouée. Chacun entre en douceur à un bout et s\'efface à l\'autre : la rotation ne finit jamais. Deux sinus voisins battent entre eux : le son enfle et se creuse lentement, ' + (S.rsync ? 'une fois par cycle, calé sur le geste : le son est plein au moment fort et se creuse doucement au fond (de ' + S.bdp + ' %, selon « Force du battement »), même quand le rythme accélère, ralentit ou s\'arrête.' : 'une fois toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s. Plus l\'écart est petit, plus ce mouvement est lent.');
   $('pairBox').hidden = !S.alt;
   $('jpVal').textContent = S.jp === 50 ? 'au milieu' : 'aller ' + S.jp + ' % · retour ' + (100 - S.jp) + ' %' + (S.jp < 50 ? ' (plus lent)' : ' (plus rapide)');
   $('arcVal').textContent = S.arc ? S.arc + ' %' : 'aucun';
@@ -1432,7 +1448,7 @@ $('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; c
 $('flin').addEventListener('change', e => { S.flin = e.target.checked; changed(); });
 $('rg').addEventListener('input', e => { S.rg = +e.target.value; changed(); });
 $('rsync').addEventListener('change', e => { S.rsync = e.target.checked; changed(); });
-for (const k of ['rot', 'rp', 'rwv']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+for (const k of ['rot', 'rp', 'rwv', 'bdp']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 for (const k of ['rdir']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rn').addEventListener('change', e => { S.rn = +e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
