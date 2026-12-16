@@ -451,7 +451,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.63';
+const APP_VERSION = '2.64';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -843,8 +843,22 @@ function dspSource() {
           // écart entre sinus voisins : réglé (q.rw / n), ou égal au rythme du
           // geste (un battement par cycle) ; q.rsy passe de l'un à l'autre en douceur
           q.rsy = (q.rsy || 0) + ((p.rsync ? 1 : 0) - (q.rsy || 0)) * kp;
-          this.gap5 = q.rw / 5 + q.rsy * (this.base - q.rw / 5); this.gap3 = q.rw / 3 + q.rsy * (this.base - q.rw / 3);
-          for (let j = 0; j < 8; j++) { const n = j < 5 ? 5 : 3, k = j < 5 ? j : j - 5; let ps = this.rsp + k / n; ps -= Math.floor(ps); this.rps[j] = ps;
+          this.gap5 = q.rw / 5 + q.rsy * (this.r - q.rw / 5); this.gap3 = q.rw / 3 + q.rsy * (this.r - q.rw / 3);
+          // calé sur le geste : deux sinus voisins ont toujours un écart de phase
+          // égal à la position dans le cycle (mph) ; il grandit au rythme du geste,
+          // donc ils se retrouvent en phase (le son gonfle) au moment fort, à
+          // chaque cycle. Quand un sinus fait le tour (volume nul à cet instant),
+          // on le replace par rapport à son nouveau voisin : le calage ne dérive pas.
+          if (!this.rpp) this.rpp = new Float64Array(8);
+          const mR = this.mph - q.st * q.so / q.cyc;
+          for (let j = 0; j < 8; j++) { const n = j < 5 ? 5 : 3, k = j < 5 ? j : j - 5, b0 = j < 5 ? 0 : 5; let ps = this.rsp + k / n; ps -= Math.floor(ps);
+            const jump = ps - this.rpp[j]; this.rpp[j] = ps;
+            if (p.rsync && Math.abs(jump) > 0.5) {
+              const nb = b0 + (jump < 0 ? (k + 1) % n : (k - 1 + n) % n), sg = jump < 0 ? -1 : 1;
+              this.rph[j] = this.rph[nb] + sg * this.mph; this.rph[j] -= Math.floor(this.rph[j]);
+              this.rph2[j] = this.rph2[nb] + sg * mR; this.rph2[j] -= Math.floor(this.rph2[j]);
+            }
+            this.rps[j] = ps;
             this.rwg[j] = (j < 5 ? 1 - q.r3 : q.r3) * 2 / n * nrm * Math.sin(Math.PI * ps) ** 2 * (1 - q.rwv * (0.5 - 0.5 * Math.cos(2 * Math.PI * (ps - this.rcr)))); }
           let a = 0;
           for (let j = 0; j < 8; j++) { this.rph[j] += (this.f + (j < 5 ? 5 * this.gap5 : 3 * this.gap3) * (this.rps[j] - 0.5)) / sr; this.rph[j] -= Math.floor(this.rph[j]); a += this.rwg[j] * Math.sin(2 * Math.PI * this.rph[j]); }
@@ -1185,7 +1199,7 @@ function sync() {
   $('rwvVal').textContent = S.rwv ? S.rwv + ' %' : 'aucune';
   $('rwvHint').textContent = 'Une crête d\'intensité traverse les sinus à contre-sens : chacun gonfle en la croisant, puis se retire. L\'ensemble enfle et se retire une fois par passage (' + S.rp + ' s)' + (S.rwv ? ', de ' + Math.round(100 * (1 - S.rwv / 100 * 0.75) / (1 - S.rwv / 100 * 0.25)) + ' % à 100 % de sa force.' : '.');
   $('rgVal').textContent = S.rg ? String(S.rg).replace('.', ',') + ' Hz · un battement toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s' : '0 Hz';
-  $('rotHint').textContent = !S.rsync && !S.rg ? 'Écart 0 Hz : les sinus jouent la même fréquence, ensemble ; aucune rotation, ni battement (comme un seul sinus). Avec la vague dans la rotation, il reste seulement la vague d\'intensité.' : (S.rn === 3 ? 'Trois' : 'Cinq') + ' sinus, ' + (S.rsync ? 'écartés du rythme du geste (' + fr(rMid()) + ' Hz en moyenne)' : 'à ' + String(S.rg).replace('.', ',') + ' Hz l\'un de l\'autre') + ', glissent ' + (S.rdir === 'down' ? 'du haut vers le bas' : S.rdir === 'wave' ? 'vers le haut, ralentissent, puis se déroulent vers le bas (et ainsi de suite)' : 'du bas vers le haut') + ' autour de la fréquence jouée. Chacun entre en douceur à un bout et s\'efface à l\'autre : la rotation ne finit jamais. Deux sinus voisins battent entre eux : le son enfle et se creuse lentement, ' + (S.rsync ? 'une fois par cycle : le battement suit le rythme, il accélère et ralentit avec lui (sans être calé sur le moment fort).' : 'une fois toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s. Plus l\'écart est petit, plus ce mouvement est lent.');
+  $('rotHint').textContent = !S.rsync && !S.rg ? 'Écart 0 Hz : les sinus jouent la même fréquence, ensemble ; aucune rotation, ni battement (comme un seul sinus). Avec la vague dans la rotation, il reste seulement la vague d\'intensité.' : (S.rn === 3 ? 'Trois' : 'Cinq') + ' sinus, ' + (S.rsync ? 'écartés du rythme du geste (' + fr(rMid()) + ' Hz en moyenne)' : 'à ' + String(S.rg).replace('.', ',') + ' Hz l\'un de l\'autre') + ', glissent ' + (S.rdir === 'down' ? 'du haut vers le bas' : S.rdir === 'wave' ? 'vers le haut, ralentissent, puis se déroulent vers le bas (et ainsi de suite)' : 'du bas vers le haut') + ' autour de la fréquence jouée. Chacun entre en douceur à un bout et s\'efface à l\'autre : la rotation ne finit jamais. Deux sinus voisins battent entre eux : le son enfle et se creuse lentement, ' + (S.rsync ? 'une fois par cycle, calé sur le geste : le son est plein au moment fort et se creuse au fond, même quand le rythme accélère, ralentit ou s\'arrête. Avec cinq sinus, le creux va presque jusqu\'au silence ; avec trois, il est plus doux. « Part de la rotation » règle combien on en garde.' : 'une fois toutes les ' + String(Math.round(10 / S.rg) / 10).replace('.', ',') + ' s. Plus l\'écart est petit, plus ce mouvement est lent.');
   $('pairBox').hidden = !S.alt;
   $('jpVal').textContent = S.jp === 50 ? 'au milieu' : 'aller ' + S.jp + ' % · retour ' + (100 - S.jp) + ' %' + (S.jp < 50 ? ' (plus lent)' : ' (plus rapide)');
   $('arcVal').textContent = S.arc ? S.arc + ' %' : 'aucun';
