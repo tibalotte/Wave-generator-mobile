@@ -467,7 +467,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.58';
+const APP_VERSION = '2.59';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -893,7 +893,7 @@ function dspSource() {
         this.eR = eR;
         this.e = e; this.a = 1 - this.d * (1 - e);
       }
-      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, wv: this.wv, W: this.W, wph: this.wph, lp: this.lp, rs: this.rsp, rc: this.rcr, r3: this.q.r3, rot: this.q.rot, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow, sf: this.sf };
+      return { e: this.e, f: this.f, a: this.a, ph: this.mph, r: this.r, base: this.base, fo: this.fo, d: this.d, mode: this.mode, left: this.md - this.mt, r1: this.r1, A: this.A, g: this.g, eR: this.eR, wv: this.wv, W: this.W, wph: this.wph, lp: this.lp, rs: this.rsp, rc: this.rcr, r3: this.q.r3, rl: this.q.rel * this.dRl, rot: this.q.rot, sp: this.sp, wlo: this.wlo, whi: this.whi, stop: this.stopT > 0, deep: this.deepNow, sf: this.sf };
     }
     // avancée régulière du geste : 1 en haut, 0 au fond, et entre les deux une
     // ligne droite dans le temps (descente : dès qu'on quitte le haut ; remontée : dès qu'on quitte le fond)
@@ -1002,7 +1002,16 @@ function playTab() {
   }
   return playCache.t;
 }
-function sendTab() { send({ tab: playTab().slice(), p: { cyc: cyc() } }); }
+// la courbe envoyée et la précédente : le moteur passe de l'une à l'autre en
+// fondu (1,5 s) ; le dessin montre ce passage en pointillé
+let sentTab = null, xfOld = null, xfT0 = 0;
+function sendTab() { const t = playTab().slice(); if (sentTab && t.length === sentTab.length && t.some((v, i) => v !== sentTab[i])) { xfOld = xfMix(); xfT0 = performance.now(); } sentTab = t; send({ tab: t, p: { cyc: cyc() } }); }
+// la forme jouée en ce moment (fondu en cours compris), table de N valeurs
+function xfMix() {
+  if (!sentTab) return null; const k = xfOld ? Math.min(1, (performance.now() - xfT0) / 1500) : 1;
+  if (k >= 1) { xfOld = null; return sentTab; } const x = k * k * (3 - 2 * k);
+  return sentTab.map((v, i) => xfOld[i] + (v - xfOld[i]) * x);
+}
 async function initAudio() {
   if (ctx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
@@ -1158,7 +1167,7 @@ function sync() {
   $('ptsReset').style.visibility = eqv(S.pts, MODELS[S.shape].pts) ? 'hidden' : '';
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
-    : 'Touche un endroit vide pour ajouter un point (8 au plus), glisse un point pour le déplacer, appui long pour l\'enlever. Le point bleu pâle (début et fin du cycle) monte ou descend seulement. Deux points à la même hauteur font une tenue' + (S.alt ? ' ; le rond orange déplace l\'entre-deux' : '') + '. Bleu épais : la courbe jouée (arrondie, du repos au moment fort).';
+    : 'Touche un endroit vide pour ajouter un point (8 au plus), glisse un point pour le déplacer, appui long pour l\'enlever. Le point bleu pâle (début et fin du cycle) monte ou descend seulement. Deux points à la même hauteur font une tenue' + (S.alt ? ' ; le rond orange déplace l\'entre-deux' : '') + '. Bleu épais : la courbe jouée (arrondie, du repos au moment fort) ; pointillé : la forme qui joue en ce moment, pendant qu\'elle passe à une nouvelle courbe ou quand le moment fort se relâche.';
   for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'bite', 'grain', 'gfr', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rw', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = (S.st ? 'Stéréo' : 'Mono') + (S.bal ? ' · bal. ' + (S.bal > 0 ? 'D' : 'G') : '');
@@ -1758,6 +1767,21 @@ function drawOct(ph, look) {
       for (let i = 0; i <= 200; i++) { let u = i / 200 - S.so / 100 / cyc(); u -= Math.floor(u); const y = pt + hh * (1 - look(u)); i ? og.lineTo(pl + w * i / 200, y) : og.moveTo(pl, y); }
       og.stroke(); og.setLineDash([]);
       og.fillStyle = '#a9c4ff'; og.font = '11px system-ui'; og.textAlign = 'right'; og.fillText('pointillé : canal droit', pl + w - 4, pt + 13);
+    }
+    // pointillé : la forme résultante, celle qui joue en ce moment (pendant le
+    // passage d'une courbe à l'autre, et quand le moment fort se relâche) ;
+    // seulement quand elle diffère de la courbe bleue
+    if (playing) {
+      const cur = xfMix(), rl = clock.rl || 0;
+      if (cur) {
+        const res = u => { const x = u * N, i = x | 0, f = x - i, v = cur[i % N] + (cur[(i + 1) % N] - cur[i % N]) * f; return v - rl * v * v * v; };
+        let dif = 0; for (let i = 0; i <= 50; i++) dif = Math.max(dif, Math.abs(res(i / 50) - look(i / 50)));
+        if (dif > 0.01) {
+          og.save(); og.setLineDash([5, 4]); og.strokeStyle = 'rgba(255,255,255,.75)'; og.lineWidth = 1.8; og.beginPath();
+          for (let i = 0; i <= 200; i++) { const y = pt + hh * (1 - res(i / 200)); i ? og.lineTo(pl + w * i / 200, y) : og.moveTo(pl, y); }
+          og.stroke(); og.restore();
+        }
+      }
     }
     og.strokeStyle = '#eef1f6'; og.lineWidth = 1.5; og.beginPath(); og.moveTo(pl + w * ph, pt); og.lineTo(pl + w * ph, pt + hh); og.stroke();
     og.fillStyle = '#8b95a7'; og.font = '12px system-ui'; og.textAlign = 'left'; og.fillText('fort', pl + 4, pt + 13);
