@@ -379,6 +379,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="ctl">
             <div class="row"><label class="name" for="rw">Largeur de la rotation</label><span class="val" id="rwVal"></span></div>
             <input type="range" id="rw" min="0" max="100" step="1">
+            <div class="ends"><span>0 (un seul sinus)</span><span>100 Hz</span></div>
             <div class="ends"><span>Étroite</span><span>Large</span></div>
           </div>
           <div class="ctl">
@@ -449,7 +450,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.61';
+const APP_VERSION = '2.62';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -467,7 +468,7 @@ S.rlo = Math.max(0.1, Math.min(1, +S.rlo || 0.2)); S.rhi = Math.max(S.rlo, Math.
 delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); for (const k of ['bite', 'biteW', 'biteG', 'grain', 'grainW', 'gfr']) delete S[k];
-S.keepRest = !!S.keepRest; S.flin = !!S.flin; if (!['both', 'down', 'up'].includes(S.foldW)) S.foldW = 'both'; S.rot = num(S.rot, 0, 0, 100); S.rw = num(S.rw, 100, 0, 100); S.rp = num(S.rp, 10, 2, 40); S.rwv = num(S.rwv, 0, 0, 100); S.rn = +S.rn === 3 ? 3 : 5; S.fdr = num(S.fdr, 0, 0, 20); S.tim = num(S.tim, 0, 0, 100); S.rel = num(S.rel, 0, 0, 30); if (!['up', 'down', 'wave'].includes(S.rdir)) S.rdir = 'up'; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100);     S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100);  S.so = num(S.so, 25, -50, 50);
+S.keepRest = !!S.keepRest; S.flin = !!S.flin; if (!['both', 'down', 'up'].includes(S.foldW)) S.foldW = 'both'; S.rot = num(S.rot, 0, 0, 100); S.rw = num(S.rw, 100, 0, 100); S.rw = Math.round(S.rw * 10) / 10; S.rp = num(S.rp, 10, 2, 40); S.rwv = num(S.rwv, 0, 0, 100); S.rn = +S.rn === 3 ? 3 : 5; S.fdr = num(S.fdr, 0, 0, 20); S.tim = num(S.tim, 0, 0, 100); S.rel = num(S.rel, 0, 0, 30); if (!['up', 'down', 'wave'].includes(S.rdir)) S.rdir = 'up'; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100);     S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100);  S.so = num(S.so, 25, -50, 50);
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -1139,7 +1140,7 @@ function sync() {
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Touche un endroit vide pour ajouter un point (8 au plus), glisse un point pour le déplacer, appui long pour l\'enlever. Le point bleu pâle (début et fin du cycle) monte ou descend seulement. Deux points à la même hauteur font une tenue' + (S.alt ? ' ; le rond orange déplace l\'entre-deux' : '') + '. Bleu épais : la courbe jouée (arrondie, du repos au moment fort) ; pointillé : la forme qui joue en ce moment, pendant qu\'elle passe à une nouvelle courbe ou quand le moment fort se relâche.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rw', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal']) { $(k).value = S[k]; fill($(k)); }
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = (S.st ? 'Stéréo' : 'Mono') + (S.bal ? ' · bal. ' + (S.bal > 0 ? 'D' : 'G') : '');
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -1178,7 +1179,9 @@ function sync() {
   $('fdrVal').textContent = S.fdr ? '± ' + S.fdr + ' %' : 'aucune'; $('timVal').textContent = S.tim ? 'jusqu\'à ' + S.tim + ' %' : 'aucune'; $('relVal').textContent = S.rel ? 'jusqu\'à ' + S.rel + ' pts' : 'jamais';
   $('rwvVal').textContent = S.rwv ? S.rwv + ' %' : 'aucune';
   $('rwvHint').textContent = 'Une crête d\'intensité traverse les sinus à contre-sens : chacun gonfle en la croisant, puis se retire. L\'ensemble enfle et se retire une fois par passage (' + S.rp + ' s)' + (S.rwv ? ', de ' + Math.round(100 * (1 - S.rwv / 100 * 0.75) / (1 - S.rwv / 100 * 0.25)) + ' % à 100 % de sa force.' : '.');
-  $('rwVal').textContent = S.rw + ' Hz'; $('rpVal').textContent = S.rp + ' s';
+  // largeur : le curseur est plus fin vers le bas (position² : 1 Hz à 10 %, 2 Hz à 14 %, 25 Hz à 50 %)
+  $('rw').value = Math.round(10 * Math.sqrt(S.rw)); fill($('rw'));
+  $('rwVal').textContent = String(S.rw).replace('.', ',') + ' Hz' + (S.rw ? ' · ' + String(Math.round(S.rw / S.rn * 100) / 100).replace('.', ',') + (S.rw / S.rn >= 2 ? ' battements/s' : ' battement/s') : ''); $('rpVal').textContent = S.rp + ' s';
   $('rotHint').textContent = !S.rw ? 'Largeur 0 Hz : les sinus jouent la même fréquence, ensemble ; aucune rotation, ni battement (comme un seul sinus). Avec la vague dans la rotation, il reste seulement la vague d\'intensité.' : (S.rn === 3 ? 'Trois' : 'Cinq') + ' sinus décalés glissent ' + (S.rdir === 'down' ? 'du haut vers le bas' : S.rdir === 'wave' ? 'vers le haut, ralentissent, puis se déroulent vers le bas (et ainsi de suite)' : 'du bas vers le haut') + ' d\'une bande de ' + S.rw + ' Hz centrée sur la fréquence jouée (par ex. ' + Math.round(S.fhi - S.rw / 2) + ' → ' + Math.round(S.fhi + S.rw / 2) + ' Hz au moment fort). Chacun entre en douceur à un bout et s\'efface à l\'autre : la rotation ne finit jamais. Les sinus voisins, à ' + Math.round(S.rw / S.rn) + ' Hz l\'un de l\'autre, battent entre eux : une pulsation d\'environ ' + Math.round(S.rw / S.rn) + ' battements par seconde, presque jusqu\'à zéro, qui rend la rotation plus douce en moyenne (environ −45 % à 100 %). Moins de rotation adoucit la pulsation ; une bande plus étroite la rend plus lente.';
   $('pairBox').hidden = !S.alt;
   $('jpVal').textContent = S.jp === 50 ? 'au milieu' : 'aller ' + S.jp + ' % · retour ' + (100 - S.jp) + ' %' + (S.jp < 50 ? ' (plus lent)' : ' (plus rapide)');
@@ -1410,7 +1413,8 @@ try { setHelp(localStorage.getItem('wg2help') === '1'); } catch (e) {}
 $('fswap').addEventListener('click', () => { [S.flo, S.fhi] = [S.fhi, S.flo]; changed(); });
 $('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; changed(); });
 $('flin').addEventListener('change', e => { S.flin = e.target.checked; changed(); });
-for (const k of ['rot', 'rw', 'rp', 'rwv']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+$('rw').addEventListener('input', e => { const x = +e.target.value; S.rw = x <= 20 ? Math.round(x * x / 10) / 10 : Math.round(x * x / 100); changed(); });
+for (const k of ['rot', 'rp', 'rwv']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 for (const k of ['rdir']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rn').addEventListener('change', e => { S.rn = +e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });

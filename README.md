@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.62: finer rotation width at the low end
+
+- The *Largeur de la rotation* slider is now finer near zero: width = position² / 100 (1 Hz at 10 %, 2 Hz at 14 %, 4 Hz at 20 %, 25 Hz at 50 %, 100 Hz at the end), in 0.1 Hz steps below 4 Hz. The value shows the width and the resulting beat rate between neighbouring sines (width / number of sines), e.g. "2 Hz · 0,4 battement/s".
+
 ## Version 2.61: textures removed
 
 - *Mordant* (bite) and *grain* are gone: controls, engine code, the ring's grain shimmer in the drawing, and the keys in saved state and *Mes réglages*. The carrier is the pure sine (or the endless rotation), with the slow timbre drift as the only change of timbre.
