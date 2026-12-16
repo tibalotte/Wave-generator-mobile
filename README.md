@@ -2,6 +2,10 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.60: curve editor usable on iOS
+
+- The curve drawing can no longer be selected: no text selection, magnifier or "Copier / Chercher" menu during a long press (CSS user-select and touch-callout off, touchstart default prevented on the canvas, as in v1.61's editor).
+
 ## Version 2.59: dashed line for the shape playing right now
 
 - While playing, the movement drawing shows a dashed white line: the shape actually playing at this moment. It appears while the engine fades from the previous curve to a newly edited one (1.5 s), and when the strong moment relaxes (slow drift), as in v1.61's editor. It is hidden when it matches the blue played curve.

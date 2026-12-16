@@ -34,6 +34,7 @@ canvas{display:block;width:100%}
 .fmodes button[aria-pressed="true"]{border-color:var(--acc);color:var(--ink);box-shadow:0 0 0 1px var(--acc) inset}
 .fmodes canvas{width:100%;height:34px}
 #fct{width:100%;height:120px;border-radius:10px;background:var(--bg);border:1px solid var(--line);display:block}
+#oct,.octWrap{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 #oct{touch-action:none;height:160px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--sf);border:1px solid var(--line);border-radius:10px;padding:3px}
 .seg button{border:0;background:transparent;color:var(--soft);font:inherit;font-size:.84rem;font-weight:500;padding:9px 6px;min-height:40px;border-radius:7px;cursor:pointer}
@@ -467,7 +468,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.59';
+const APP_VERSION = '2.60';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -1392,6 +1393,8 @@ function octMove(h, u, yv) {
   const pick = ({ x, y }) => { let best = null, bd = 22;
     for (const h of octH) { const d = Math.hypot(h.x - x, h.y - y); if (d < bd) { bd = d; best = h; } } return best; };
   const toU = ({ x, y }) => { const b = octBox; return b ? { u: Math.max(0, Math.min(1, (x - b.pl) / b.w)), v: 1 - (y - b.pt) / b.hh } : null; };
+  // iOS : empêcher la sélection, la loupe et le menu (Copier…) pendant l'appui long
+  oc.addEventListener('touchstart', ev => ev.preventDefault(), { passive: false });
   oc.addEventListener('contextmenu', ev => ev.preventDefault());
   oc.addEventListener('pointerdown', ev => {
     const p = pos(ev), h = pick(p), q = toU(p); if (!q) return;
