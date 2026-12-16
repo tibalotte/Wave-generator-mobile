@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.63: rotation spacing in 0–1 Hz, or locked to the rhythm
+
+- The rotation is now set by the **gap between neighbouring sines** (*Écart entre sinus voisins*, 0–1 Hz in 0.05 Hz steps, default 0.5 Hz) instead of the total width. The gap is the beat rate: at 0.5 Hz the sound swells and hollows once every 2 s, a slow movement. The total band is gap × number of sines.
+- New option, on by default: **Écart = le rythme** (one beat per cycle). The gap follows the gesture's current rhythm (paliers and glides included) and changes smoothly with it. Measured envelope: main component at 0.50 Hz for a 0.5 Hz rhythm and at 0.25 Hz for 0.25 Hz, with small side bands from the passage. The beat is not phase-locked to the strong moment.
+- Engine: each voice set uses its own spacing (5 × gap or 3 × gap), so the gap stays the same with three or five sines.
+
 ## Version 2.62: finer rotation width at the low end
 
 - The *Largeur de la rotation* slider is now finer near zero: width = position² / 100 (1 Hz at 10 %, 2 Hz at 14 %, 4 Hz at 20 %, 25 Hz at 50 %, 100 Hz at the end), in 0.1 Hz steps below 4 Hz. The value shows the width and the resulting beat rate between neighbouring sines (width / number of sines), e.g. "2 Hz · 0,4 battement/s".
