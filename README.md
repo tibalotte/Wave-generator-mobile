@@ -2,6 +2,13 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.53: endless rotation (Shepard-style carrier)
+
+- **Rotation sans fin** (*Le son*, 0–100 %): the carrier becomes five sines spaced by 1/5 that glide through a band centred on the played frequency (e.g. 550 → 650 Hz around 600 Hz). Each fades in at one end and fades out at the other (sin² gain, zero at both ends, so nothing clicks), so the rotation never ends. The slider mixes it with the single sine.
+- **Largeur de la rotation** (20–300 Hz), **Durée d'un passage** (2–40 s) and **Sens**: rises forever, falls forever, or winds up then unwinds (it slows to a stop and turns back, two passages each way).
+- The gains always sum to 2.5, so the peak never exceeds a single sine. Neighbouring sines beat against each other at width ÷ 5 (20 beats/s for 100 Hz): the intensity pulses almost to zero and feels about 45 % softer on average at 100 %.
+- The frequency graph shows the five sines as dots on the right, sized by their volume.
+
 ## Version 2.52: choose where the frequency moves, with a picture
 
 - **Comment la fréquence bouge** (*Le son*): four illustrated cards replace the old slider.
