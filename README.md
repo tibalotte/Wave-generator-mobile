@@ -2,6 +2,13 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.54: wave inside the rotation, tidier interface
+
+- **Wave inside the rotation** (new slider in *Rotation sans fin*, 0–100 %): an intensity crest travels through the five rotating sines in the opposite direction. Each sine swells as it crosses the crest, then recedes, so the whole sound swells and ebbs once per passage. Gain is compensated so the crest keeps the normal peak level (0.48); at 100 % the trough is about one third of the crest. Mono, both channels identical.
+- **Lips and tongue removed** (controls and engine code). The squeeze at the bottom (*Écrasement au fond*) stays.
+- **Collapsible groups**: secondary settings now sit in groups closed by default, each with a short status in its title: *Pentes*, *Onde et alternance*, *Écrasement au fond* (Le mouvement); *Arrêts, coups profonds*, *La séance* (Le rythme); *Rotation sans fin*, *Texture : mordant et grain*, *Autres nuances* (Le son). A group holding a modified setting shows the orange count in its title and opens by itself when the page loads. The old "Affiner les pentes" toggle is replaced by its group.
+- Desktop grid no longer stretches *Le mouvement* over two rows.
+
 ## Version 2.53: endless rotation (Shepard-style carrier)
 
 - **Rotation sans fin** (*Le son*, 0–100 %): the carrier becomes five sines spaced by 1/5 that glide through a band centred on the played frequency (e.g. 550 → 650 Hz around 600 Hz). Each fades in at one end and fades out at the other (sin² gain, zero at both ends, so nothing clicks), so the rotation never ends. The slider mixes it with the single sine.
