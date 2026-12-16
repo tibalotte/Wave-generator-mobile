@@ -467,7 +467,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.57';
+const APP_VERSION = '2.58';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -1477,7 +1477,7 @@ const cv = $('viz'), g = cv.getContext('2d');
 const VIZ_SPAN = 10;                 // secondes d'historique affichées
 const vizHist = [];                  // { t, a, aR, env, d, f, pr, tag }
 let vizShimmer = 0, vizShimmerT = 0;
-function frame() {
+function frameBody() {
   const d = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
@@ -1701,6 +1701,38 @@ function frame() {
   // Forme de l'impulsion : la courbe réellement jouée (bleu épais), mise à
   // jour à chaque réglage ; avec un décalage, la tête (orange) et les pieds
   // (gris) dont elle est la somme.
+  try { drawOct(ph, look); } catch (err) { const m = String(err && err.message || err); if (m !== drawErr) { drawErr = m; $('octHint').textContent = 'Erreur d\'affichage (courbe) : ' + m; } }
+  if ($('fct').clientWidth > 0) drawFreqBig(anim ? ph : null);
+  // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
+  const rh = $('rateHint'), live = playing && clock.mode;
+  const pc = r => Math.max(0, Math.min(100, (r - 0.1) / 0.9 * 100));
+  $('rMk').style.left = pc(live ? clock.base : rMid()) + '%';
+  const showWin = live && S.ramp && S.rlo !== S.rhi;
+  $('rWin').hidden = !showWin;
+  if (showWin) { $('rWin').style.left = pc(clock.wlo) + '%'; $('rWin').style.width = Math.max(1, pc(clock.whi) - pc(clock.wlo)) + '%'; }
+  // fondu en cours (entrée ou sortie)
+  if (!$('volHint').classList.contains('warn')) {
+    const gg = clock.g == null ? (playing ? 1 : 0) : clock.g;
+    $('volHint').textContent = gg > 0.005 && gg < 0.995 ? (playing ? 'Fondu d\'entrée… ' : 'Fondu de sortie… ') + Math.round(gg * 100) + ' %' : 'Glisser le bouton ou utiliser − / +';
+  }
+  // vagues de séance : où en est la vague
+  if (S.waves) $('wavesHint').textContent = live && clock.W != null
+    ? 'Vague ' + (holding ? 'figée' : clock.wph < 0.5 ? 'qui monte' : 'qui se retire') + ' · effort ×' + clock.W.toFixed(2)
+    : "L'effort (profondeur et ampleur) monte puis se retire, sans toucher l'intensité.";
+  $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : S.shape === 'v161' ? 'dérive' : 'paliers';
+  $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
+  $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : S.rlo === S.rhi ? fr(S.rlo) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
+  if (live && clock.stop) rh.textContent = 'Arrêt au moment fort…';
+  else if (live && holding) rh.textContent = 'Figé à ' + fr(clock.base) + ' Hz : le rythme ne change plus (F ou Figer pour reprendre).';
+  else if (rLo() === rHi()) rh.textContent = live && Math.abs(clock.base - rLo()) > 0.01 ? 'Glisse doucement vers ' + fr(rLo()) + ' Hz' : 'Rythme constant.';
+  else if (live) rh.textContent = (clock.deep ? 'Coup profond · ' : '') + (clock.mode === 'hold'
+    ? 'Palier à ' + fr(clock.base) + ' Hz · encore ' + Math.max(0, Math.round(clock.left)) + ' s'
+    : 'Glisse doucement vers ' + fr(clock.r1) + ' Hz');
+  else rh.textContent = 'Des paliers constants, puis une glissade lente vers un autre rythme de la plage. Plus lent = plus profond.';
+}
+// le dessin du mouvement : la courbe jouée, la courbe dessinée et ses points
+function drawOct(ph, look) {
+  const d = devicePixelRatio || 1;
   if ($('oct').clientWidth > 0) {
     const oc = $('oct'), og = oc.getContext('2d'), OW = oc.clientWidth, OH = oc.clientHeight;
     if (oc.width !== Math.round(OW * d)) { oc.width = Math.round(OW * d); oc.height = Math.round(OH * d); }
@@ -1748,34 +1780,13 @@ function frame() {
       og.fillStyle = h.k === 'J' ? '#ffaa50' : h.k === 0 ? '#a9c4ff' : '#eef1f6'; og.fill(); og.strokeStyle = '#0e1116'; og.lineWidth = 2; og.stroke();
     }
   }
-  if ($('fct').clientWidth > 0) drawFreqBig(anim ? ph : null);
-  // rythme : palier ou glissade en cours, fenêtre de la séance, arrêts
-  const rh = $('rateHint'), live = playing && clock.mode;
-  const pc = r => Math.max(0, Math.min(100, (r - 0.1) / 0.9 * 100));
-  $('rMk').style.left = pc(live ? clock.base : rMid()) + '%';
-  const showWin = live && S.ramp && S.rlo !== S.rhi;
-  $('rWin').hidden = !showWin;
-  if (showWin) { $('rWin').style.left = pc(clock.wlo) + '%'; $('rWin').style.width = Math.max(1, pc(clock.whi) - pc(clock.wlo)) + '%'; }
-  // fondu en cours (entrée ou sortie)
-  if (!$('volHint').classList.contains('warn')) {
-    const gg = clock.g == null ? (playing ? 1 : 0) : clock.g;
-    $('volHint').textContent = gg > 0.005 && gg < 0.995 ? (playing ? 'Fondu d\'entrée… ' : 'Fondu de sortie… ') + Math.round(gg * 100) + ' %' : 'Glisser le bouton ou utiliser − / +';
-  }
-  // vagues de séance : où en est la vague
-  if (S.waves) $('wavesHint').textContent = live && clock.W != null
-    ? 'Vague ' + (holding ? 'figée' : clock.wph < 0.5 ? 'qui monte' : 'qui se retire') + ' · effort ×' + clock.W.toFixed(2)
-    : "L'effort (profondeur et ampleur) monte puis se retire, sans toucher l'intensité.";
-  $('rStat').textContent = holding ? 'Figé' : S.rlo === S.rhi ? 'constant' : S.shape === 'v161' ? 'dérive' : 'paliers';
-  $('sDot').style.left = ((live && clock.sp) || 0) * 100 + '%';
-  $('rateVal').textContent = live ? fr(clock.base) + ' Hz' : S.rlo === S.rhi ? fr(S.rlo) + ' Hz' : fr(S.rlo) + '–' + fr(S.rhi) + ' Hz';
-  if (live && clock.stop) rh.textContent = 'Arrêt au moment fort…';
-  else if (live && holding) rh.textContent = 'Figé à ' + fr(clock.base) + ' Hz : le rythme ne change plus (F ou Figer pour reprendre).';
-  else if (rLo() === rHi()) rh.textContent = live && Math.abs(clock.base - rLo()) > 0.01 ? 'Glisse doucement vers ' + fr(rLo()) + ' Hz' : 'Rythme constant.';
-  else if (live) rh.textContent = (clock.deep ? 'Coup profond · ' : '') + (clock.mode === 'hold'
-    ? 'Palier à ' + fr(clock.base) + ' Hz · encore ' + Math.max(0, Math.round(clock.left)) + ' s'
-    : 'Glisse doucement vers ' + fr(clock.r1) + ' Hz');
-  else rh.textContent = 'Des paliers constants, puis une glissade lente vers un autre rythme de la plage. Plus lent = plus profond.';
+}
+// une erreur d'affichage n'arrête jamais l'animation ; elle s'écrit sous le
+// dessin du mouvement (utile pour la signaler)
+let drawErr = '';
+function frame() {
   requestAnimationFrame(frame);
+  try { frameBody(); } catch (err) { const m = String(err && err.message || err); if (m !== drawErr) { drawErr = m; $('octHint').textContent = 'Erreur d\'affichage : ' + m; } }
 }
 requestAnimationFrame(frame);
 }
