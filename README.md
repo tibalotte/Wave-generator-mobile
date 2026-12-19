@@ -2,6 +2,17 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.66: vibration in soft bursts
+
+New group *Vibration en rafales* in *Le son*, off by default (at 0 % the signal is exactly the v2.65 sine, sample for sample).
+
+- **Part de la vibration** (0–100 %): the carrier is cut into soft bursts, like the pulses of an ET312 but with rounded edges (Tukey window). The peak never goes above the plain sine; the average is lower, so raise the intensity slowly.
+- **Rafales par seconde** (15–60, default 40): below about 30–35 /s each burst is felt on its own, 35–55 /s is a flutter, above that the bursts start to blend (felt-rate bands from the restim wiki).
+- **Forme des rafales** (0–100 %, default 40 %): from a round beat (sin² over the whole period, no silence) to a short burst (30 % of the period, then silence). A burst always keeps at least 4 carrier cycles, so the spectrum stays around the carrier.
+- **Où, la vibration**: everywhere, with the gesture (full at the strong moment, fading out at rest) or at rest.
+- **Irrégularité** (0–100 %): the gap between bursts varies at random, up to ± 35 %; the burst itself stays the same.
+- Every change glides in over about 2.5 s, like the other sound settings. Measured: no DC (worst 50 ms mean 0.004 of a 0.5 peak, the same as the plain sine), energy below 60 Hz under 0.05 %, largest sample step identical to the plain sine (no click), envelope at the set rate (40 → 40 Hz, 60 → 60 Hz).
+
 ## Version 2.65: light, delicate rotation beat
 
 - With *Écart = le rythme*, the sines now share the carrier frequency and differ only by a small phase offset between neighbours: zero at the strong moment (full sound), largest at the bottom. The new slider **Force du battement** (0–100 %, default 15 %) sets the hollow at the bottom directly; an internal table converts it to the phase offset for five or three sines, so the depth is the same with both.
