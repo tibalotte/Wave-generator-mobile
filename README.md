@@ -2,6 +2,15 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.67: program toward the peak, gentle arrival at the strong moment
+
+- **Programme vers le sommet** (*Le rythme dans le temps*, off by default; when off the sound is exactly v2.66, sample for sample). Your settings stay the base: they are the top of each wave. The program only softens them elsewhere, never goes above them: intensity down to 85 %, less of the burst vibration, rhythm toward the slow end of your range. Warm-up with the soft sine (15 % of the duration), then N waves (3–8, default 5) that each rise (75 % of the wave) to a higher top than the last, then ebb gently (25 %) to a higher rest. The last wave rises to your full settings: the peak, held as long as you want. *Avancer* at the peak starts a slow 3-minute descent, then it stays there. *Durée jusqu'au sommet*: 8–40 min (default 15).
+- **Reculer / Avancer** (pilot column, or the ← → keys) move to the previous or next step; every jump glides over about 5–15 s. *Figer* keeps the current step. While on, the program replaces *Montée sur la séance*.
+- The intensity follows the level so that the felt sensation rises evenly: amplitude^3.5 follows the level in a straight line (Stevens's power law gives an exponent of 3.5 for electric current), instead of a straight amplitude ramp that feels like it speeds up at the end.
+- **Arrivée douce au moment fort** (*Le mouvement*, 0–100 %, default 0): the gesture value becomes 1 − (1 − e)^p, p from 1 to 3, for the frequency, the dip and the vibration zone. The sound leaves rest a bit sooner and slows down as it nears the strong moment. Measured on a rise from 610 to 525 Hz (frequency at 0 / 25 / 50 / 75 / 100 % of the rise): off 610 → 598 → 568 → 538 → 525; 50 % 610 → 588 → 547 → 527 → 525. The rhythm and the drawing do not change.
+- *Rafales par seconde* now goes up to 80.
+- Measured with a typical setting (vibration at rest, 60 /s, 525–610 Hz): peak never above the plain settings, no DC, largest sample step equal to the plain settings (no click), level never changes by more than 2.4 % in one second, also when jumping steps.
+
 ## Version 2.66: vibration in soft bursts
 
 New group *Vibration en rafales* in *Le son*, off by default (at 0 % the signal is exactly the v2.65 sine, sample for sample).
