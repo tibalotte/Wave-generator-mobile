@@ -444,11 +444,23 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           <div class="hint" id="burHint"></div>
         </div>
         <div id="burBox">
-          <div class="ctl">
+          <div class="ctl"><label class="tog"><span>Rafales calées sur le geste</span><input type="checkbox" id="bsync"></label>
+            <div class="hint">Le nombre de rafales suit le rythme du geste : quand le geste ralentit ou accélère, les rafales aussi, et chacune tombe toujours au même endroit du mouvement, comme un coup de langue. Sinon, les rafales ont leur propre rythme, en rafales par seconde.</div></div>
+          <div class="ctl" id="brateBox">
             <div class="row"><label class="name" for="brate">Rafales par seconde</label><span class="val" id="brateVal"></span></div>
-            <input type="range" id="brate" min="15" max="80" step="1">
-            <div class="ends"><span>Coups séparés</span><span>Frémissement</span></div>
+            <input type="range" id="brate" min="0" max="100" step="1">
+            <div class="ends"><span>Une toutes les 4 s</span><span>80 /s</span></div>
             <div class="hint" id="brateHint"></div>
+          </div>
+          <div id="bsyncBox">
+            <div class="ctl"><div class="row"><label class="name" for="bpc">Rafales par cycle</label></div><select id="bpc"><option value="0.25">Une tous les 4 cycles</option><option value="0.5">Une tous les 2 cycles</option><option value="1">Une par cycle</option><option value="2">Deux par cycle</option><option value="3">Trois par cycle</option><option value="4">Quatre par cycle</option><option value="6">Six par cycle</option><option value="8">Huit par cycle</option></select>
+              <div class="hint" id="bpcHint"></div></div>
+            <div class="ctl">
+              <div class="row"><label class="name" for="boff">Où tombe la rafale</label><span class="val" id="boffVal"></span></div>
+              <input type="range" id="boff" min="0" max="95" step="5">
+              <div class="ends"><span>Début du cycle</span><span>Fin du cycle</span></div>
+              <div class="hint">0 % : la rafale est centrée sur le début du cycle (le haut de la courbe, le moment fort). 50 % : le milieu du cycle. Avec plusieurs rafales par cycle, elles sont espacées également à partir de là.</div>
+            </div>
           </div>
           <div class="ctl">
             <div class="row"><label class="name" for="bshape">Forme des rafales</label><span class="val" id="bshapeVal"></span></div>
@@ -458,11 +470,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
           </div>
           <div class="ctl"><div class="row"><label class="name" for="bzone">Où, la vibration</label></div><select id="bzone"><option value="all">Partout</option><option value="strong">Avec le geste : pleine au moment fort</option><option value="rest">Au repos</option></select>
             <div class="hint" id="bzoneHint"></div></div>
-          <div class="ctl">
+          <div class="ctl" id="bjitBox">
             <div class="row"><label class="name" for="bjit">Irrégularité</label><span class="val" id="bjitVal"></span></div>
             <input type="range" id="bjit" min="0" max="100" step="5">
             <div class="ends"><span>Régulière</span><span>Irrégulière</span></div>
-            <div class="hint">L'écart entre deux rafales varie un peu au hasard (jusqu'à ± 35 %). Ça peut engourdir moins vite et piquer moins aux changements.</div>
+            <div class="hint">L'écart entre deux rafales varie un peu au hasard (jusqu'à ± 35 %). Ça peut engourdir moins vite et piquer moins aux changements. Seulement quand les rafales ont leur propre rythme.</div>
           </div>
         </div>
         </div></details>
@@ -519,12 +531,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.67';
+const APP_VERSION = '2.68';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
 const DEF = { shape: 'pieuvre', vol: 30, rlo: 0.2, rhi: 0.4, flo: 590, fhi: 600, depth: 20,  hes: 20, vari: 30,
-  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, keepRest: false, flin: false, foldW: 'both', rot: 0, rg: 0.5, rsync: true, bdp: 15, rp: 10, rdir: 'up', rwv: 0, rn: 5, fdr: 0, tim: 0, rel: 0, rest: 15, fold: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0, bur: 0, brate: 40, bshape: 40, bzone: 'all', bjit: 0, prog: false, progDur: 15, progN: 5, soft: 0 };
+  trend: 0, ramp: false, rampDur: 15, stops: 0, deep: 0, amp: 60, st: false, so: 25, waves: 0, wper: 5, keepRest: false, flin: false, foldW: 'both', rot: 0, rg: 0.5, rsync: true, bdp: 15, rp: 10, rdir: 'up', rwv: 0, rn: 5, fdr: 0, tim: 0, rel: 0, rest: 15, fold: 0, sq: 0, sqDur: 900, jp: 50, arc: 0, bal: 0, bur: 0, brate: 40, bshape: 40, bzone: 'all', bjit: 0, prog: false, progDur: 15, progN: 5, soft: 0, bsync: false, bpc: 1, boff: 0 };
 const S = Object.assign({}, DEF);
 try { Object.assign(S, JSON.parse(localStorage.getItem('wg2') || '{}')); } catch (e) {}
 S.depth = Math.max(0, Math.min(60, +S.depth || 0));
@@ -538,7 +550,7 @@ delete S.rate; delete S.arcMin; delete S.down;
 S.trend = num(S.trend, 0, -50, 50); S.rampDur = num(S.rampDur, 15, 5, 45);
 S.stops = num(S.stops, 0, 0, 100); S.deep = num(S.deep, 0, 0, 100); S.amp = num(S.amp, 60, 0, 100); S.ramp = !!S.ramp; S.st = !!S.st; S.waves = num(S.waves, 0, 0, 100); S.wper = num(S.wper, 5, 2, 10); for (const k of ['bite', 'biteW', 'biteG', 'grain', 'grainW', 'gfr']) delete S[k];
 S.keepRest = !!S.keepRest; S.flin = !!S.flin; if (!['both', 'down', 'up'].includes(S.foldW)) S.foldW = 'both'; S.rot = num(S.rot, 0, 0, 100); S.rg = Math.round(num(S.rg, 0.5, 0, 1) * 20) / 20; delete S.rw; S.rsync = S.rsync !== false; S.bdp = num(S.bdp, 15, 0, 100); S.rp = num(S.rp, 10, 2, 40); S.rwv = num(S.rwv, 0, 0, 100); S.rn = +S.rn === 3 ? 3 : 5; S.fdr = num(S.fdr, 0, 0, 20); S.tim = num(S.tim, 0, 0, 100); S.rel = num(S.rel, 0, 0, 30); if (!['up', 'down', 'wave'].includes(S.rdir)) S.rdir = 'up'; S.rest = num(S.rest, 15, 5, 60); S.fold = num(S.fold, 0, 0, 100);     S.sq = num(S.sq, 0, 0, 100); S.sqDur = num(S.sqDur, 900, 400, 2000); S.bal = num(S.bal, 0, -100, 100);  S.so = num(S.so, 25, -50, 50);
-S.bur = num(S.bur, 0, 0, 100); S.brate = num(S.brate, 40, 15, 80); S.prog = !!S.prog; S.soft = num(S.soft, 0, 0, 100); S.progDur = num(S.progDur, 15, 8, 40); S.progN = Math.round(num(S.progN, 5, 3, 8)); S.bshape = num(S.bshape, 40, 0, 100); S.bjit = num(S.bjit, 0, 0, 100); if (!['all', 'strong', 'rest'].includes(S.bzone)) S.bzone = 'all';
+S.bur = num(S.bur, 0, 0, 100); S.brate = num(S.brate, 40, 0.25, 80); S.bsync = !!S.bsync; S.bpc = [0.25, 0.5, 1, 2, 3, 4, 6, 8].includes(+S.bpc) ? +S.bpc : 1; S.boff = num(S.boff, 0, 0, 95); S.prog = !!S.prog; S.soft = num(S.soft, 0, 0, 100); S.progDur = num(S.progDur, 15, 8, 40); S.progN = Math.round(num(S.progN, 5, 3, 8)); S.bshape = num(S.bshape, 40, 0, 100); S.bjit = num(S.bjit, 0, 0, 100); if (!['all', 'strong', 'rest'].includes(S.bzone)) S.bzone = 'all';
 // v2.18 : une seule forme réglable. Les modèles (Pieuvre, Succion, Baleine,
 // 1.61) placent les curseurs du mouvement ; ensuite on ajuste librement.
 const MODELS = {
@@ -665,7 +677,7 @@ function dspSource() {
   const sm = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   class Gen {
     constructor(sr) { this.sr = sr; this.cph = 0; this.mph = 0; this.tab = null; this.old = null; this.x = 1; this.bot = 0.5;
-      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, rfl: 0, fold: 0, flin: 0, fwD: 1, fwR: 1, rot: 0, rwv: 0, r3: 0, rw: 20, rsync: 0, bdp: 0.15, rp: 10, rdir: 1, fdr: 0, tim: 0, rel: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0, bur: 0, brate: 40, bshape: 0.4, bzS: 0, bzR: 0, bjit: 0, prog: 0, progDur: 900, progN: 5, soft: 0 };
+      this.p = { vol: 0, rlo: 0.2, rhi: 0.4, flo: 550, fhi: 600, depth: 0.2, on: 0, hes: 0, vari: 0, cyc: 1, trend: 0, ramp: 0, rampDur: 900, stops: 0, deep: 0, hold: 0, amp: 0.6, st: 0, so: 0.25, waves: 0, wper: 300, rfl: 0, fold: 0, flin: 0, fwD: 1, fwR: 1, rot: 0, rwv: 0, r3: 0, rw: 20, rsync: 0, bdp: 0.15, rp: 10, rdir: 1, fdr: 0, tim: 0, rel: 0, sq: 0, sqDur: 0.9, jp: 0.5, arc: 0, bal: 0, vv: 0, bur: 0, brate: 40, bshape: 0.4, bzS: 0, bzR: 0, bjit: 0, prog: 0, progDur: 900, progN: 5, soft: 0, bsync: 0, bpc: 1, boff: 0 };
       this.vvP = null; this.vvT = 0; this.vvX = 0.5;
       this.gph = 0;
       // lèvres et langue : petites tapes accrochées au geste (6 places, sans allocation)
@@ -678,6 +690,7 @@ function dspSource() {
       this.A = 1;
       // vibration en rafales : temps dans la rafale, durée de la période et de la rafale en cours
       this.bt = 0; this.bT = 0.025; this.bL = 0.01; this.bEnv = 1;
+      this.bph = 0; this.bJ = 1; this.bsph = 0; this.mcyc = 0;   // rafales : phase libre, irrégularité, phase calée sur le geste, compteur de cycles
       // programme vers le sommet : temps du programme, niveau (0 … 1) lissé,
       // part du programme (0 = éteint, 1 = actif, en fondu), retombée
       this.pgT = 0; this.pgL = 0; this.pgOn = 0; this.pgTgt = 0; this.pgDn = -1; this.pgFrom = 1; this.pgSeg = 0; this.pgPh = 'warm'; this.pgWas = 0;
@@ -754,6 +767,7 @@ function dspSource() {
     drift(j) { let v = 0; for (const o of this.dr[j]) v += Math.sin(6.283 * o.f * this.t + o.ph); return v / 2.2; }
     look(t, ph) { const n = t.length, x = ph * n, i = x | 0, f = x - i; return t[i % n] + (t[(i + 1) % n] - t[i % n]) * f; }
     newCycle() {
+      this.mcyc = (this.mcyc + 1) % 8;
       const p = this.p, rnd = () => Math.random() * 2 - 1;
       this.c.rm = 1 + p.vari * 0.03 * rnd();       // durée du cycle : ± 3 % (les paliers restent réguliers)
       // effort du mouvement (sa puissance) : ± 15 %, le même pour le creux et
@@ -838,7 +852,7 @@ function dspSource() {
       const sr = this.sr, p = this.p, k = 1 - Math.exp(-1 / (0.05 * sr)), ks = 1 - Math.exp(-1 / (1.2 * sr)), kst = 1 - Math.exp(-1 / (0.3 * sr)), kc = 1 - Math.exp(-1 / (1.5 * sr));
       // les réglages changés à la main arrivent en douceur : le signal prend le temps
       const kp = 1 - Math.exp(-1 / (2.5 * sr)), kv = 1 - Math.exp(-1 / (0.3 * sr));
-      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc, flin: p.flin, fwD: p.fwD, fwR: p.fwR, rot: p.rot, rwv: p.rwv, bdp: p.bdp, r3: p.r3, fdr: p.fdr, tim: p.tim, rel: p.rel, rw: p.rw, soft: p.soft, bur: p.bur, brate: p.brate, bshape: p.bshape, bzS: p.bzS, bzR: p.bzR, bjit: p.bjit };
+      if (!this.q) this.q = { flo: p.flo, fhi: p.fhi, depth: p.depth, vari: p.vari, amp: p.amp, cyc: p.cyc, st: p.st, so: p.so, waves: p.waves, bal: p.bal, rfl: p.rfl, fold: p.fold, jp: p.jp, arc: p.arc, flin: p.flin, fwD: p.fwD, fwR: p.fwR, rot: p.rot, rwv: p.rwv, bdp: p.bdp, r3: p.r3, fdr: p.fdr, tim: p.tim, rel: p.rel, rw: p.rw, soft: p.soft, bsy: p.bsync, bur: p.bur, brate: p.brate, bshape: p.bshape, bzS: p.bzS, bzR: p.bzR, bjit: p.bjit };
       const q = this.q;
       // fréquence en aller-retour : au lieu de suivre le geste, elle va du moment
       // fort au repos au milieu de la descente, puis revient ; pareil en remontant
@@ -912,7 +926,7 @@ function dspSource() {
         q.vari += (p.vari - q.vari) * kp; q.amp += (p.amp - q.amp) * kp; q.cyc += (p.cyc - q.cyc) * kc;
         q.st += (p.st - q.st) * kp; q.so += (p.so - q.so) * kp; q.waves += (p.waves - q.waves) * kp;
         q.rfl += (p.rfl - q.rfl) * kp; q.fold += (p.fold - q.fold) * kp; q.jp += (p.jp - q.jp) * kp; q.flin += (p.flin - q.flin) * kp; q.fwD += (p.fwD - q.fwD) * kp; q.fwR += (p.fwR - q.fwR) * kp; q.rot += (p.rot - q.rot) * kp; q.rwv += (p.rwv - q.rwv) * kp; q.r3 += (p.r3 - q.r3) * kp; q.fdr += (p.fdr - q.fdr) * kp; q.tim += (p.tim - q.tim) * kp; q.rel += (p.rel - q.rel) * kp; q.rw += (p.rw - q.rw) * kp; q.arc += (p.arc - q.arc) * kp; q.bal += (p.bal - q.bal) * kv;
-        q.soft += (p.soft - q.soft) * kp; q.bur += (p.bur - q.bur) * kp; q.brate += (p.brate - q.brate) * kp; q.bshape += (p.bshape - q.bshape) * kp; q.bzS += (p.bzS - q.bzS) * kp; q.bzR += (p.bzR - q.bzR) * kp; q.bjit += (p.bjit - q.bjit) * kp;
+        q.soft += (p.soft - q.soft) * kp; q.bsy += (p.bsync - q.bsy) * kp; q.bur += (p.bur - q.bur) * kp; q.brate += (p.brate - q.brate) * kp; q.bshape += (p.bshape - q.bshape) * kp; q.bzS += (p.bzS - q.bzS) * kp; q.bzR += (p.bzR - q.bzR) * kp; q.bjit += (p.bjit - q.bjit) * kp;
         // plus c'est rapide, moins c'est profond : réglé pour 0,5 /s, ×(0,5 / rythme)^0,9
         const base = this.rc * this.s.rm; this.base = base;
         // présence au repos : le creux ne fait jamais descendre le repos sous le seuil choisi
@@ -1017,18 +1031,31 @@ function dspSource() {
         // chaque rafale varie au hasard (jusqu'à ± 35 %), la rafale elle-même reste pareille.
         let bG = 1, bGR = 1;
         if (q.bur > 1e-3) {
-          this.bt += 1 / sr;
-          if (this.bt >= this.bT) {
-            this.bt -= this.bT; if (this.bt > 0.01) this.bt = 0;
-            const T0 = 1 / q.brate;
-            this.bT = T0 * (1 + q.bjit * 0.35 * (Math.random() * 2 - 1));
-            const dMin = Math.min(1, 4 * q.brate / Math.max(200, this.f));
-            this.bL = Math.min(this.bT, Math.max(dMin, 1 - 0.7 * q.bshape) * T0);
-            this.bAl = 1 - 0.5 * q.bshape;
+          // fenêtre de Tukey : bords en cosinus, plat au milieu ; u de 0 à 1 dans la rafale
+          const al = 1 - 0.5 * q.bshape, dNom = Math.max(0, 1 - 0.7 * q.bshape);
+          const tk = u => u >= 1 || u < 0 ? 0 : u < al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * u / al) : u > 1 - al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (1 - u) / al) : 1;
+          const fq = Math.max(200, this.f);
+          let w = 0, wF = 0, wS = 0;
+          // libre : de 0,25 à 80 rafales par seconde. La phase avance en continu, donc un
+          // changement de rythme ne coupe jamais une rafale. Irrégularité : chaque période
+          // dure un peu plus ou un peu moins (± 35 %), la rafale elle-même reste pareille.
+          if (q.bsy < 0.999) {
+            this.bph += q.brate / (this.bJ * sr);
+            if (this.bph >= 1) { this.bph -= Math.floor(this.bph); this.bJ = 1 + q.bjit * 0.35 * (Math.random() * 2 - 1); }
+            const fr = Math.min(1, Math.max(Math.min(1, 4 * q.brate / fq), dNom) / this.bJ);
+            wF = tk(this.bph / fr);
           }
-          const u = this.bt / this.bL, al = this.bAl || 1;
-          let w = 0;
-          if (u < 1) w = u < al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * u / al) : u > 1 - al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (1 - u) / al) : 1;
+          // calée sur le geste : bpc rafales par cycle (¼ … 8), centrées à boff dans le cycle
+          // (0 = début du cycle, le moment fort). La phase suit l'avancée du geste (hésitations
+          // et arrêts compris) et glisse doucement vers sa place quand on change un réglage.
+          if (q.bsy > 0.001) {
+            const rS = this.r * p.bpc, frS = Math.max(Math.min(1, 4 * rS / fq), dNom);
+            let tgt = (this.mcyc + this.mph) * p.bpc - p.boff * p.bpc + frS / 2; tgt -= Math.floor(tgt);
+            let er = tgt - this.bsph; er -= Math.round(er);
+            this.bsph += rS / sr + er * (1 - Math.exp(-1 / (1.2 * sr))); this.bsph -= Math.floor(this.bsph);
+            wS = tk(this.bsph / frS);
+          }
+          w = wF + (wS - wF) * q.bsy;
           this.bEnv = w;
           // où : partout, avec le geste (plein au moment fort, effacé au repos) ou au repos
           const zw = x => { const y = x < 0 ? 0 : x > 1 ? 1 : x, ys = y * y * (3 - 2 * y); return 1 - q.bzS - q.bzR + q.bzS * ys + q.bzR * (1 - ys); };
@@ -1148,7 +1175,7 @@ const VMAX = 0.48;
 const params = () => ({ vol: VMAX * S.vol / 100, rlo: rLo(), rhi: rHi(), flo: S.flo, fhi: S.fhi, depth: S.depth / 100, on: playing ? 1 : 0,
   hes: S.hes / 100, vari: S.vari / 100, trend: S.trend, ramp: S.ramp ? 1 : 0, rampDur: S.rampDur * 60,
   stops: S.stops / 100, deep: S.deep / 100, hold: holding ? 1 : 0, amp: S.amp / 100, st: S.st ? 1 : 0, so: S.so / 100, waves: S.waves / 100, wper: S.wper * 60,
-  fold: S.fold / 100, flin: S.flin ? 1 : 0, fwD: S.foldW === 'up' ? 0 : 1, fwR: S.foldW === 'down' ? 0 : 1, rot: S.rot / 100, rwv: S.rwv / 100, bur: S.bur / 100, brate: S.brate, bshape: S.bshape / 100, bzS: S.bzone === 'strong' ? 1 : 0, bzR: S.bzone === 'rest' ? 1 : 0, bjit: S.bjit / 100, prog: S.prog ? 1 : 0, soft: S.soft / 100, progDur: S.progDur * 60, progN: S.progN, r3: S.rn === 3 ? 1 : 0, fdr: S.fdr / 100, tim: S.tim / 100, rel: S.rel / 100, rw: S.rg, rsync: S.rsync ? 1 : 0, bdp: S.bdp / 100, rp: S.rp, rdir: S.rdir === 'down' ? -1 : S.rdir === 'wave' ? 0 : 1, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
+  fold: S.fold / 100, flin: S.flin ? 1 : 0, fwD: S.foldW === 'up' ? 0 : 1, fwR: S.foldW === 'down' ? 0 : 1, rot: S.rot / 100, rwv: S.rwv / 100, bur: S.bur / 100, brate: S.brate, bshape: S.bshape / 100, bzS: S.bzone === 'strong' ? 1 : 0, bzR: S.bzone === 'rest' ? 1 : 0, bjit: S.bjit / 100, bsync: S.bsync ? 1 : 0, bpc: S.bpc, boff: S.boff / 100, prog: S.prog ? 1 : 0, soft: S.soft / 100, progDur: S.progDur * 60, progN: S.progN, r3: S.rn === 3 ? 1 : 0, fdr: S.fdr / 100, tim: S.tim / 100, rel: S.rel / 100, rw: S.rg, rsync: S.rsync ? 1 : 0, bdp: S.bdp / 100, rp: S.rp, rdir: S.rdir === 'down' ? -1 : S.rdir === 'wave' ? 0 : 1, rfl: S.keepRest ? VMAX * S.rest / 100 : 0,
   jp: S.jp / 100, arc: S.arc / 100, sq: S.sq / 100, sqDur: S.sqDur / 1000, bal: S.bal / 100, vv: S.shape === 'v161' ? 1 : 0 });
 const rMid = () => (rLo() + rHi()) / 2;
 function send(m) { if (node) node.port.postMessage(m); else if (gen) gen.msg(m); }
@@ -1282,6 +1309,10 @@ function syncPlay() {
 const $ = id => document.getElementById(id);
 function fill(r) { const p = (r.value - r.min) / (r.max - r.min) * 100; r.style.setProperty('--p', p + '%'); }
 const fr = x => x.toFixed(2).replace('.', ',');
+// rafales par seconde sur une échelle logarithmique : 0,25 à 80 /s
+const bVal = pos => { const v = 0.25 * Math.pow(320, pos / 100); return v < 1 ? Math.round(v * 20) / 20 : v < 10 ? Math.round(v * 10) / 10 : Math.round(v); };
+const bPos = v => Math.round(100 * Math.log(Math.max(0.25, v) / 0.25) / Math.log(320));
+const bTxt = v => v < 1 ? 'une toutes les ' + String(Math.round(10 / v) / 10).replace('.', ',') + ' s' : String(v).replace('.', ',') + ' /s';
 function sync() {
   document.querySelectorAll('#shape button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === S.shape)));
   const NM = { pieuvre: 'Pieuvre', succion: 'Succion', baleine: 'Baleine', v161: '1.61' };
@@ -1313,7 +1344,7 @@ function sync() {
       gSeance: () => [S.ramp && 'montée ' + S.rampDur + ' min', S.waves && 'vagues ' + S.wper + ' min'].filter(Boolean).join(' · ') || 'aucune',
       gRot: () => S.rot ? S.rot + ' %' + (S.rwv ? ' · vague' : '') : 'désactivée',
       gProg: () => S.prog ? S.progDur + ' min · ' + S.progN + ' vagues' : 'désactivé',
-      gBur: () => S.bur ? S.bur + ' % · ' + S.brate + '/s' + (S.bzone === 'strong' ? ' · avec le geste' : S.bzone === 'rest' ? ' · au repos' : '') : 'désactivée',
+      gBur: () => S.bur ? S.bur + ' % · ' + (S.bsync ? (S.bpc < 1 ? '1 tous les ' + (1 / S.bpc) + ' cycles' : S.bpc + ' par cycle') : bTxt(S.brate)) + (S.bzone === 'strong' ? ' · avec le geste' : S.bzone === 'rest' ? ' · au repos' : '') : 'désactivée',
       gMore: () => [S.flin && 'fréquence régulière', S.keepRest && 'présence ' + S.rest + ' %'].filter(Boolean).join(' · ')
     };
     document.querySelectorAll('details.grp').forEach(gp => { const n = gp.querySelectorAll('.ctl.mod').length, t = GST[gp.id] ? GST[gp.id]() : '';
@@ -1333,7 +1364,8 @@ function sync() {
   $('octHint').textContent = S.lag
     ? 'Bleu : la courbe jouée. Orange : la tête ; gris : les pieds, qui font le même geste ' + S.lag + ' % du cycle plus tard. Ce qu\'on entend est leur somme (la tête compte le plus).'
     : 'Touche un endroit vide pour ajouter un point (8 au plus), glisse un point pour le déplacer, appui long pour l\'enlever. Le point bleu pâle (début et fin du cycle) monte ou descend seulement. Deux points à la même hauteur font une tenue' + (S.alt ? ' ; le rond orange déplace l\'entre-deux' : '') + '. Bleu épais : la courbe jouée (arrondie, du repos au moment fort) ; pointillé : la forme qui joue en ce moment, pendant qu\'elle passe à une nouvelle courbe ou quand le moment fort se relâche.';
-  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rg', 'bdp', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal', 'bur', 'brate', 'bshape', 'bjit', 'progDur', 'progN', 'soft']) { $(k).value = S[k]; fill($(k)); }
+  for (const k of ['vol', 'rlo', 'rhi', 'trend', 'rampDur', 'stops', 'deep', 'flo', 'fhi', 'depth', 'lag', 'hes', 'vari', 'amp', 'so', 'waves', 'wper', 'rest', 'fold', 'sq', 'sqDur', 'jp', 'arc', 'rot', 'rg', 'bdp', 'rp', 'rwv', 'fdr', 'tim', 'rel', 'bal', 'bur', 'bshape', 'bjit', 'progDur', 'progN', 'soft', 'boff']) { $(k).value = S[k]; fill($(k)); }
+  $('brate').value = bPos(S.brate); fill($('brate'));
   $('ramp').checked = S.ramp;
   $('volVal').textContent = S.vol + ' %'; $('bVol').textContent = S.vol + ' %'; $('mSt').textContent = (S.st ? 'Stéréo' : 'Mono') + (S.bal ? ' · bal. ' + (S.bal > 0 ? 'D' : 'G') : '');
   // rythme : manuel (une valeur) ou automatique (une plage)
@@ -1377,8 +1409,11 @@ function sync() {
   $('burHint').textContent = S.bur
     ? 'Le sinus est découpé en petites rafales aux bords arrondis. La crête ne dépasse jamais celle du sinus seul, mais en moyenne c\'est plus faible : remonte l\'intensité lentement, par petits pas.'
     : 'À 0, c\'est le sinus habituel, sans aucun changement.';
-  $('brateVal').textContent = S.brate + ' /s';
-  $('brateHint').textContent = S.brate < 33 ? 'Sous 30 à 35 par seconde, chaque rafale se sent à part : de petits coups.' : S.brate <= 55 ? 'Entre 35 et 55 par seconde, les rafales se mêlent en frémissement.' : 'Au-dessus de 55 par seconde, les rafales commencent à se fondre en sensation lisse.';
+  $('brateVal').textContent = bTxt(S.brate);
+  $('bsync').checked = S.bsync; $('bpc').value = String(S.bpc); $('brateBox').hidden = S.bsync; $('bjitBox').hidden = S.bsync; $('bsyncBox').hidden = !S.bsync;
+  $('boffVal').textContent = S.boff + ' %';
+  { const rm = (S.rlo + S.rhi) / 2, bps = rm * S.bpc; $('bpcHint').textContent = 'Avec ton rythme (' + fr(S.rlo) + ' à ' + fr(S.rhi) + ' Hz), ça donne environ ' + bTxt(Math.round(bps * 100) / 100) + '.'; }
+  $('brateHint').textContent = S.brate < 2 ? 'Très lent : chaque rafale est une vague qu\'on sent venir et repartir.' : S.brate < 12 ? 'Lent : des pulsations bien séparées, comme des petits coups.' : S.brate < 33 ? 'Sous 30 à 35 par seconde, chaque rafale se sent à part : de petits coups.' : S.brate <= 55 ? 'Entre 35 et 55 par seconde, les rafales se mêlent en frémissement.' : 'Au-dessus de 55 par seconde, les rafales commencent à se fondre en sensation lisse.';
   $('bshapeVal').textContent = S.bshape <= 10 ? 'ronde' : S.bshape >= 90 ? 'courte' : S.bshape + ' %';
   $('bzoneHint').textContent = S.bzone === 'strong' ? 'La vibration monte avec le geste, pleine au moment fort, et s\'efface au repos.' : S.bzone === 'rest' ? 'La vibration est pleine au repos et s\'efface au moment fort.' : 'La vibration est la même tout le long du geste.';
   $('bjitVal').textContent = S.bjit ? S.bjit + ' %' : 'aucune';
@@ -1623,7 +1658,10 @@ $('keepRest').addEventListener('change', e => { S.keepRest = e.target.checked; c
 $('flin').addEventListener('change', e => { S.flin = e.target.checked; changed(); });
 $('rg').addEventListener('input', e => { S.rg = +e.target.value; changed(); });
 $('rsync').addEventListener('change', e => { S.rsync = e.target.checked; changed(); });
-for (const k of ['rot', 'rp', 'rwv', 'bdp', 'bur', 'brate', 'bshape', 'bjit', 'progDur', 'progN', 'soft']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
+$('brate').addEventListener('input', e => { S.brate = bVal(+e.target.value); changed(); });
+$('bsync').addEventListener('change', e => { S.bsync = e.target.checked; changed(); });
+$('bpc').addEventListener('change', e => { S.bpc = +e.target.value; changed(); });
+for (const k of ['rot', 'rp', 'rwv', 'bdp', 'bur', 'bshape', 'bjit', 'progDur', 'progN', 'soft', 'boff']) $(k).addEventListener('input', e => { S[k] = +e.target.value; changed(); });
 for (const k of ['rdir', 'bzone']) $(k).addEventListener('change', e => { S[k] = e.target.value; changed(); });
 $('rn').addEventListener('change', e => { S.rn = +e.target.value; changed(); });
 $('rlo').addEventListener('input', e => { S.rlo = +e.target.value; if (S.rhi < S.rlo) S.rhi = S.rlo; changed(); });
