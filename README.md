@@ -2,6 +2,13 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.68: slow bursts, and bursts locked to the gesture
+
+- **Rafales par seconde** now goes from one burst every 4 s (0.25 /s) to 80 /s, on a logarithmic slider (one burst every 4 s, every 2 s, 1 /s, 3 /s, 15 /s, 60 /s…). Below 1 /s the value reads "une toutes les … s".
+- **Rafales calées sur le geste** (new switch in *Vibration en rafales*): the bursts follow the gesture's rhythm instead of their own. **Rafales par cycle**: one every 4 cycles, one every 2 cycles, 1, 2, 3, 4, 6 or 8 per cycle. **Où tombe la rafale** (0–95 % of the cycle): where the burst is centred, 0 % = the start of the cycle (the top of the curve, the strong moment). The bursts follow the gesture's real progress, hesitations and stops included, so they always fall at the same place in the movement and speed up or slow down with it. A changed setting glides into place (about 1 s); switching between free and locked bursts crossfades over about 2.5 s.
+- Free bursts now advance with a continuous phase, so changing the rate never cuts a burst. *Irrégularité* only applies to free bursts.
+- Measured on the engine: at 0 % vibration the output is v2.67 sample for sample; free rates 0.25, 1 and 3 /s measured at 0.250, 1.000 and 3.000 /s; locked bursts give exactly 1, 2 or ½ burst per cycle, centred where set (0 % → cycle start, 50 % → middle); peak never above the plain sine, no DC, largest sample step equal to the plain sine (no click), also while switching modes and changing the count mid-play.
+
 ## Version 2.67: program toward the peak, gentle arrival at the strong moment
 
 - **Programme vers le sommet** (*Le rythme dans le temps*, off by default; when off the sound is exactly v2.66, sample for sample). Your settings stay the base: they are the top of each wave. The program only softens them elsewhere, never goes above them: intensity down to 85 %, less of the burst vibration, rhythm toward the slow end of your range. Warm-up with the soft sine (15 % of the duration), then N waves (3–8, default 5) that each rise (75 % of the wave) to a higher top than the last, then ebb gently (25 %) to a higher rest. The last wave rises to your full settings: the peak, held as long as you want. *Avancer* at the peak starts a slow 3-minute descent, then it stays there. *Durée jusqu'au sommet*: 8–40 min (default 15).
