@@ -377,11 +377,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
         <div class="secReset" id="r_pFreq" hidden><button type="button" class="small" data-sec="pFreq">↺ Remettre cette section comme le modèle</button></div>
         <div class="ctl">
         <div class="row"><label class="name" for="flo">Fréquence au repos</label><span class="val" id="floVal"></span></div>
-        <input type="range" id="flo" min="300" max="1000" step="5">
+        <input type="range" id="flo" min="100" max="1000" step="5">
         </div>
         <div class="ctl">
         <div class="row"><label class="name" for="fhi">Fréquence au moment fort</label><span class="val" id="fhiVal"></span></div>
-        <input type="range" id="fhi" min="300" max="1000" step="5">
+        <input type="range" id="fhi" min="100" max="1000" step="5">
+        <div class="pgstat" id="lowFHint" hidden>Sous 300 Hz, les nerfs peuvent suivre chaque cycle du sinus : la sensation devient une pulsation plus marquée, et un petit transfo rend moins bien les graves. Baisse l'intensité avant de descendre, puis remonte-la doucement.</div>
         </div>
         <div class="ctl"><button type="button" class="small" id="fswap">⇅ Inverser les deux fréquences</button></div>
         <div class="ctl">
@@ -531,7 +532,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
 
 <script>
 {
-const APP_VERSION = '2.68';
+const APP_VERSION = '2.69';
 document.getElementById('ver').textContent = 'v' + APP_VERSION;
 
 // ---------- Réglages (les seuls) ----------
@@ -972,7 +973,8 @@ function dspSource() {
         const aArc = 1 - 0.35 * pa * (1 - wA), fx = (x, a) => (1 - pa) * this.A * this.W * (1 - fu(x, a)) + pa * (1 - wA);
         const aF = q.fwR + (q.fwD - q.fwR) * dn, aFR = q.fwR + (q.fwD - q.fwR) * dnR;   // aller-retour : touché dans ce mouvement ?
         // fréquence dès le haut : elle suit l'avancée régulière du geste plutôt que sa courbe
-        const ft = (q.flo + this.fo + span - span * fx(e + q.flin * (pe - e), aF) + tDf) * (1 + q.fdr * this.dF);
+        // jamais sous 60 Hz, même avec les dérives et l'écrasement (sans effet au-dessus)
+        const ft = Math.max(60, (q.flo + this.fo + span - span * fx(e + q.flin * (pe - e), aF) + tDf) * (1 + q.fdr * this.dF));
         this.f += (ft - this.f) * k * 4;
         this.cph += this.f / sr; if (this.cph >= 1) this.cph -= 1;
         // rotation sans fin : 5 sinus décalés de 1/5 glissent dans une bande centrée
@@ -1034,7 +1036,7 @@ function dspSource() {
           // fenêtre de Tukey : bords en cosinus, plat au milieu ; u de 0 à 1 dans la rafale
           const al = 1 - 0.5 * q.bshape, dNom = Math.max(0, 1 - 0.7 * q.bshape);
           const tk = u => u >= 1 || u < 0 ? 0 : u < al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * u / al) : u > 1 - al / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * (1 - u) / al) : 1;
-          const fq = Math.max(200, this.f);
+          const fq = Math.max(60, this.f);   // au moins 4 cycles de porteuse par rafale, aussi dans les graves
           let w = 0, wF = 0, wS = 0;
           // libre : de 0,25 à 80 rafales par seconde. La phase avance en continu, donc un
           // changement de rythme ne coupe jamais une rafale. Irrégularité : chaque période
@@ -1067,7 +1069,7 @@ function dspSource() {
         const pgE = this.pgEff(), pv = pgE >= 1 ? 1 : Math.pow(0.566 + 0.434 * pgE, 1 / 3.5);
         const s = cL * this.v * pv * gf * zf(1 - this.d * (1 - e)) * tAm * aArc * bG;
         // canal droit : même calcul avec son propre geste (identique en mono)
-        const ftR = (q.flo + this.fo + span - span * fx(eR + q.flin * (peR - eR), aFR) + tDf) * (1 + q.fdr * this.dF);
+        const ftR = Math.max(60, (q.flo + this.fo + span - span * fx(eR + q.flin * (peR - eR), aFR) + tDf) * (1 + q.fdr * this.dF));
         this.f2 += (ftR - this.f2) * k * 4;
         this.cph2 += this.f2 / sr; if (this.cph2 >= 1) this.cph2 -= 1;
         let cR = Math.sin(2 * Math.PI * this.cph2);
@@ -1382,7 +1384,7 @@ function sync() {
   $('wavesVal').textContent = S.waves ? S.waves + ' %' : 'aucune';
   $('wperBox').hidden = !S.waves; $('wperVal').textContent = S.wper + ' min';
   $('mAuto').textContent = S.rlo === S.rhi ? 'Rythme constant' : S.ramp ? 'Paliers · Montée ' + S.rampDur + ' min' : 'Paliers et glissades';
-  $('floVal').textContent = S.flo + ' Hz';
+  $('floVal').textContent = S.flo + ' Hz'; $('lowFHint').hidden = Math.min(S.flo, S.fhi) >= 300;
   $('fhiVal').textContent = S.fhi + ' Hz';
   $('mFreq').textContent = S.flo + '–' + S.fhi + ' Hz · ' + S.depth + ' %';
   const aAt = r => Math.round(100 * Math.max(0.25, Math.min(1, Math.pow(0.25 / r, 1.2 * S.amp / 100))));

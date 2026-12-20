@@ -2,6 +2,12 @@
 
 A minimal web app (one `index.html`, no dependencies) that plays a single sine carrier whose frequency glides between two values in a smooth, repeating pulse. Open it at https://tibalotte.github.io/Wave-generator-mobile/.
 
+## Version 2.69: frequencies down to 100 Hz
+
+- *Fréquence au repos* and *Fréquence au moment fort* now go down to 100 Hz (was 300 Hz). Below 300 Hz a short note appears under the sliders: nerves can follow each cycle of the sine there, so the sensation becomes a more marked pulsing, and a small transformer passes low frequencies less well; lower the intensity before going down, then raise it slowly.
+- The played frequency never goes below 60 Hz, even with the drift and the squeeze (no effect above that). Bursts keep at least 4 carrier cycles at low frequencies too.
+- Measured on the engine: at 300 Hz and above the output is v2.68 sample for sample; at 200, 150 and 100 Hz the played frequency stays where set, peak never above the plain sine, no DC, no click.
+
 ## Version 2.68: slow bursts, and bursts locked to the gesture
 
 - **Rafales par seconde** now goes from one burst every 4 s (0.25 /s) to 80 /s, on a logarithmic slider (one burst every 4 s, every 2 s, 1 /s, 3 /s, 15 /s, 60 /s…). Below 1 /s the value reads "une toutes les … s".
